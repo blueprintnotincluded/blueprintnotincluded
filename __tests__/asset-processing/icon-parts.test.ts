@@ -8,6 +8,7 @@ import {
   FRONTEND_UI_IMAGE_DIR,
   ICON_PARTS,
   IconPartsSpec,
+  iconPartSizeProblems,
   iconPartsRecord,
   syncIconParts,
 } from '../../app/api/batch/icon-parts';
@@ -129,6 +130,18 @@ describe('Icon parts (icon_parts)', function () {
         message = (e as Error).message;
       }
       expect(message).to.match(/Pole\.png is 20x40.*measured on 20x44/);
+      expect(fs.existsSync(destDir), 'nothing written').to.equal(false);
+    });
+
+    it('reports size and missing-icon problems without writing', async () => {
+      expect(await iconPartSizeProblems(srcDir, specs)).to.deep.equal([]);
+      const problems = await iconPartSizeProblems(srcDir, {
+        Pole: { ...specs.Pole, icon: { w: 20, h: 44 } },
+        Absent: specs.Pole,
+      });
+      expect(problems).to.have.length(2);
+      expect(problems[0]).to.match(/^Absent\.png does not exist/);
+      expect(problems[1]).to.match(/^Pole\.png is 20x40/);
     });
   });
 

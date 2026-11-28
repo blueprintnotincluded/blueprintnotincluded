@@ -117,6 +117,32 @@ export function iconPartsRecord(
   });
 }
 
+/**
+ * Every icon in `srcDir` that is missing or is not the size its cuts were
+ * measured on, as one message each. Reads only, so a dry run can ask.
+ */
+export async function iconPartSizeProblems(
+  srcDir: string,
+  specs: { [prefabId: string]: IconPartsSpec } = ICON_PARTS
+): Promise<string[]> {
+  const problems: string[] = [];
+  for (const prefabId of Object.keys(specs).sort()) {
+    const spec = specs[prefabId];
+    const iconFile = path.join(srcDir, prefabId + '.png');
+    if (!fs.existsSync(iconFile)) {
+      problems.push(`${prefabId}.png does not exist`);
+      continue;
+    }
+    const meta = await sharp(iconFile).metadata();
+    if (meta.width !== spec.icon.w || meta.height !== spec.icon.h)
+      problems.push(
+        `${prefabId}.png is ${meta.width}x${meta.height}, but its cuts were measured on ` +
+          `${spec.icon.w}x${spec.icon.h}. The art changed: measure ICON_PARTS.${prefabId} again.`
+      );
+  }
+  return problems;
+}
+
 export interface IconPartsStats {
   written: number;
   unchanged: number;
@@ -133,6 +159,9 @@ export async function syncIconParts(
   destDir: string,
   specs: { [prefabId: string]: IconPartsSpec } = ICON_PARTS
 ): Promise<IconPartsStats> {
+  const problems = await iconPartSizeProblems(srcDir, specs);
+  if (problems.length) throw new Error('icon parts: ' + problems.join('; '));
+
   fs.mkdirSync(destDir, { recursive: true });
   const stats: IconPartsStats = { written: 0, unchanged: 0, removed: 0 };
 
@@ -145,13 +174,6 @@ export async function syncIconParts(
   for (const prefabId of Object.keys(specs).sort()) {
     const spec = specs[prefabId];
     const iconFile = path.join(srcDir, prefabId + '.png');
-    if (!fs.existsSync(iconFile)) throw new Error(`icon parts: ${iconFile} does not exist`);
-    const meta = await sharp(iconFile).metadata();
-    if (meta.width !== spec.icon.w || meta.height !== spec.icon.h)
-      throw new Error(
-        `icon parts: ${prefabId}.png is ${meta.width}x${meta.height}, but its cuts were ` +
-          `measured on ${spec.icon.w}x${spec.icon.h}. The art changed: measure ICON_PARTS.${prefabId} again.`
-      );
 
     const dir = path.join(destDir, prefabId);
     fs.mkdirSync(dir, { recursive: true });
