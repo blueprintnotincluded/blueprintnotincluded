@@ -1244,14 +1244,13 @@ describe('Blueprint preview images', function () {
       expect(channels[3].max).to.equal(0);
     });
 
-    it('leaves og.png unaffected by framing while still changing card.webp', async function () {
+    // An unfurl has no CSS to paint a ground behind a transparent image, so
+    // og.png carries the board ground and, where framing allows, the grid.
+    it('puts og.png on the board ground, with the grid on cell boundaries', async function () {
       this.timeout(10000);
       const size = 64;
-      // Mostly transparent, with a small opaque block in a corner: enough
-      // content for the og trim step to have something to keep, but plenty
-      // of transparent area left for a composited grid line to actually
-      // change a pixel (a fully-opaque master would hide the grid entirely
-      // — it's drawn *behind* the artwork).
+      // A 16x16 opaque block in the top-left corner: two cells at tileSize 8,
+      // so the trim keeps exactly the block and the cell boundaries are known.
       const raw = Buffer.alloc(size * size * 4);
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
@@ -1262,34 +1261,45 @@ describe('Blueprint preview images', function () {
       }
       const framing = { tileSize: 8, offsetPx: { x: 0, y: 0 } };
       const loadMdb = async () => ({ items: [] });
-      // Distinct ids (not the shared `blueprintId` fixture, and distinct from
-      // each other) so the two renders can't shadow one another through the
-      // durable Mongo row: getVariant treats a `modifiedAt: null` row as
-      // fresh regardless of source, so if both used the same id the second
-      // render would just read back the first one's bytes from Mongo.
+      // Distinct ids, so the two renders cannot read each other's Mongo row.
       const idWithGrid = new Types.ObjectId().toString();
       const idNoGrid = new Types.ObjectId().toString();
-
-      const cacheDirWithGrid = tempCacheDir('preview-og-grid-');
       const withGrid = new PreviewImageService({
-        cacheDir: cacheDirWithGrid,
+        cacheDir: tempCacheDir('preview-og-grid-'),
         disabled: false,
         renderMasterFn: async () => ({ raw, width: size, height: size, framing }),
       });
-      const cardWithGrid = await withGrid.getVariant(idWithGrid, null, 'card.webp', loadMdb);
-      const ogWithGrid = await withGrid.getVariant(idWithGrid, null, 'og.png', loadMdb);
-
-      const cacheDirNoGrid = tempCacheDir('preview-og-nogrid-');
       const noGrid = new PreviewImageService({
-        cacheDir: cacheDirNoGrid,
+        cacheDir: tempCacheDir('preview-og-nogrid-'),
         disabled: false,
         renderMasterFn: async () => ({ raw, width: size, height: size }),
       });
-      const cardNoGrid = await noGrid.getVariant(idNoGrid, null, 'card.webp', loadMdb);
-      const ogNoGrid = await noGrid.getVariant(idNoGrid, null, 'og.png', loadMdb);
+      const pixels = async (buffer: Buffer) =>
+        sharp(buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const at = (img: { data: Buffer; info: { width: number; channels: number } }, x: number, y: number) => {
+        const i = (y * img.info.width + x) * img.info.channels;
+        return [img.data[i], img.data[i + 1], img.data[i + 2]];
+      };
 
-      expect(ogWithGrid!.buffer.equals(ogNoGrid!.buffer)).to.equal(true);
-      expect(cardWithGrid!.buffer.equals(cardNoGrid!.buffer)).to.equal(false);
+      const plain = await pixels(
+        (await noGrid.getVariant(idNoGrid, null, 'og.png', loadMdb))!.buffer
+      );
+      expect([plain.info.width, plain.info.height]).to.deep.equal([1200, 630]);
+      // The ground everywhere outside the artwork, not white.
+      expect(at(plain, 0, 0)).to.deep.equal([0x7b, 0x82, 0x8a]);
+      expect(at(plain, 1199, 629)).to.deep.equal([0x7b, 0x82, 0x8a]);
+      // The artwork itself, centred: 16 px scaled by 570/16 to 570x570.
+      expect(at(plain, 600, 315)).to.deep.equal([0, 200, 0]);
+
+      const gridded = await pixels(
+        (await withGrid.getVariant(idWithGrid, null, 'og.png', loadMdb))!.buffer
+      );
+      // One cell is 8 * 570/16 = 285 px, and the artwork's left edge (x 315)
+      // is a cell boundary, so a line falls at x 30 and none at x 172.
+      const brightest = (x: number) =>
+        Math.max(...[x - 1, x, x + 1].map(c => at(gridded, c, 10)[0]));
+      expect(brightest(30)).to.be.greaterThan(0x7b + 5);
+      expect(at(gridded, 172, 10)).to.deep.equal([0x7b, 0x82, 0x8a]);
     });
   });
 });

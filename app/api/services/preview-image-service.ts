@@ -4,7 +4,7 @@
 //
 //   card.webp  480x480   browse/profile cards
 //   hero.webp  1200x1200 details page hero
-//   og.png     1200x630  Open Graph unfurl (letterboxed on white)
+//   og.png     1200x630  Open Graph unfurl (on the board ground and grid)
 //
 // Storage is two-tier (spec/social/preview-images-perf-2.md Phase 3):
 //   L1 = local disk, under <cacheDir>/v<PREVIEW_RENDER_VERSION>/<blueprint id>;
@@ -35,6 +35,9 @@ const CARD_SIZE = 480;
 const OG_WIDTH = 1200;
 const OG_HEIGHT = 630;
 const OG_MARGIN = 30;
+// The board ground the default skin paints behind cards (--bni-thumbbg in
+// frontend/src/bni-skin.css), baked into the unfurl, which has no CSS.
+const OG_GROUND = { r: 0x7b, g: 0x82, b: 0x8a };
 const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
 
 // The render version lives in lib (preview-url.ts) because the frontend puts it
@@ -675,6 +678,64 @@ export class PreviewImageService {
       .toBuffer();
   }
 
+  /**
+   * The Open Graph unfurl: the master's content, trimmed of its transparent
+   * framing, fitted into a 1200x630 card with a margin, on the site's own
+   * board ground and cell grid. A card and the details hero get that ground
+   * from CSS behind a transparent image; an unfurl has no CSS, so it is baked
+   * in. It was white until 2026-11, which washed out the translucent pipes
+   * and read as a blank page in Discord's dark theme.
+   */
+  private async renderOg(
+    master: ReturnType<typeof sharp>,
+    framing: PreviewFraming | undefined
+  ): Promise<Buffer> {
+    const { data, info } = await master
+      .clone()
+      .trim({ background: TRANSPARENT, threshold: 1 })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const scale = Math.min(
+      (OG_WIDTH - OG_MARGIN * 2) / info.width,
+      (OG_HEIGHT - OG_MARGIN * 2) / info.height
+    );
+    const width = Math.max(1, Math.round(info.width * scale));
+    const height = Math.max(1, Math.round(info.height * scale));
+    const left = Math.round((OG_WIDTH - width) / 2);
+    const top = Math.round((OG_HEIGHT - height) / 2);
+    const artwork = await sharp(data, {
+      raw: { width: info.width, height: info.height, channels: info.channels as 4 },
+    })
+      .resize(width, height, { fit: 'fill' })
+      .png()
+      .toBuffer();
+
+    // The grid follows the artwork through the trim (sharp reports the
+    // removed margin as a negative offset) and the scale, so its lines still
+    // fall on cell boundaries.
+    const layers: { input: Buffer; left: number; top: number }[] = [];
+    if (framing) {
+      const ogFraming: PreviewFraming = {
+        tileSize: framing.tileSize,
+        offsetPx: {
+          x: framing.offsetPx.x + (info.trimOffsetLeft ?? 0) + left / scale,
+          y: framing.offsetPx.y + (info.trimOffsetTop ?? 0) + top / scale,
+        },
+      };
+      const svg = buildPreviewGridSvg(OG_WIDTH, OG_HEIGHT, ogFraming, scale);
+      if (svg) layers.push({ input: Buffer.from(svg), left: 0, top: 0 });
+    }
+    layers.push({ input: artwork, left, top });
+
+    return sharp({
+      create: { width: OG_WIDTH, height: OG_HEIGHT, channels: 4, background: OG_GROUND },
+    })
+      .composite(layers)
+      .flatten({ background: OG_GROUND })
+      .png()
+      .toBuffer();
+  }
+
   private async renderAllVariants(
     blueprintId: string,
     modifiedAt: Date | null | undefined,
@@ -729,34 +790,7 @@ export class PreviewImageService {
     const hero = this.compositeGrid(master.clone(), masterSize, masterSize, framing, 1).then(buf =>
       sharp(buf).webp({ quality: 82 }).toBuffer()
     );
-    // OG: trim the transparent framing margins, letterbox onto white at the
-    // real unfurl aspect ratio. Deliberately built from `master` directly
-    // (never grid-composited) — the letterbox trim depends on the master
-    // staying fully transparent outside its content.
-    const og = master
-      .clone()
-      .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 1 })
-      .raw()
-      .toBuffer({ resolveWithObject: true })
-      .then(({ data, info }) =>
-        sharp(data, {
-          raw: { width: info.width, height: info.height, channels: info.channels as 4 },
-        })
-          .resize(OG_WIDTH - OG_MARGIN * 2, OG_HEIGHT - OG_MARGIN * 2, {
-            fit: 'contain',
-            background: { r: 255, g: 255, b: 255, alpha: 1 },
-          })
-          .extend({
-            top: OG_MARGIN,
-            bottom: OG_MARGIN,
-            left: OG_MARGIN,
-            right: OG_MARGIN,
-            background: { r: 255, g: 255, b: 255, alpha: 1 },
-          })
-          .flatten({ background: { r: 255, g: 255, b: 255 } })
-          .png()
-          .toBuffer()
-      );
+    const og = this.renderOg(master, framing);
 
     const [cardBuf, heroBuf, ogBuf] = await Promise.all([card, hero, og]);
     const variantBuffers: { variant: PreviewVariant; buffer: Buffer }[] = [

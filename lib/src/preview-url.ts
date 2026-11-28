@@ -13,7 +13,9 @@
 // connection-sprite scale (a transit tube drew at under half size, as separate
 // chunks) without a bump, so images rendered before it kept the old picture;
 // and a column of fire poles is now one pole.
-export const PREVIEW_RENDER_VERSION = 4;
+// 5: the Open Graph image sits on the board ground and cell grid instead of
+// plain white.
+export const PREVIEW_RENDER_VERSION = 5;
 
 export type PreviewImageVariant = 'card.webp' | 'hero.webp' | 'og.png';
 
