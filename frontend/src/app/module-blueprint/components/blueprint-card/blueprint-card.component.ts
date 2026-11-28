@@ -8,7 +8,7 @@ import {
   moddedTooltip,
   roomTooltip,
 } from "../../utils/chip-tooltip";
-import { dlcLabel } from "../../../../../../lib/index";
+import { dlcLabel, previewImageUrl } from "../../../../../../lib/index";
 import { roomTypeLabel } from "../../utils/room-labels";
 import { categoryLabel } from "../../utils/category-labels";
 import { ContentLocaleService } from "../../services/content-locale.service";
@@ -101,10 +101,7 @@ export class BlueprintCardComponent {
   }
 
   cardPreviewUrl(): string {
-    const version = this.item.modifiedAt
-      ? new Date(this.item.modifiedAt).getTime()
-      : 0;
-    return `/api/blueprints/${this.item.id}/preview/card.webp?v=${version}`;
+    return previewImageUrl(this.item.id, "card.webp", this.item.modifiedAt);
   }
 
   // Fallback img src for when the preview request errors: the stored

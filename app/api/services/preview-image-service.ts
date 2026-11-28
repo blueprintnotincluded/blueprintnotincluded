@@ -7,8 +7,10 @@
 //   og.png     1200x630  Open Graph unfurl (letterboxed on white)
 //
 // Storage is two-tier (spec/social/preview-images-perf-2.md Phase 3):
-//   L1 = local disk, keyed by blueprint id; fresh while the file is newer
-//        than the blueprint's modifiedAt. Ephemeral — redeploys discard it.
+//   L1 = local disk, under <cacheDir>/v<PREVIEW_RENDER_VERSION>/<blueprint id>;
+//        fresh while the file is newer than the blueprint's modifiedAt. In
+//        production it is a named volume and survives redeploys, so the
+//        version is in the path: a bump leaves every older file unread.
 //   L2 = Mongo (previewimages collection); fresh while the row's
 //        sourceModifiedAt >= the blueprint's modifiedAt. Survives redeploys.
 // Reads go disk → Mongo (hydrating disk) → render; renders write both, so
@@ -18,7 +20,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import mongoose from 'mongoose';
 import sharp from 'sharp';
-import { RocketInteriorCell, RocketInteriorModule } from '../../../lib';
+import { PREVIEW_RENDER_VERSION, RocketInteriorCell, RocketInteriorModule } from '../../../lib';
 import { PreviewImageModel } from '../models/preview-image';
 import { runInBackground } from './background-tasks';
 import { buildPreviewGridSvg, PreviewFraming } from './preview-grid';
@@ -35,20 +37,13 @@ const OG_HEIGHT = 630;
 const OG_MARGIN = 30;
 const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
 
-// Bumped whenever the render pipeline's *output* changes in a way existing
-// rows can't retroactively reflect (e.g. this PR's baked-in grid) — forces
-// every blueprint to re-render once, rather than keep serving pre-change
-// bytes indefinitely under the ordinary modifiedAt freshness rule. Read at
-// write time only: the ephemeral L1 disk cache doesn't carry a version (it's
-// wiped on every redeploy anyway; see the file header), just the durable L2
-// Mongo rows that actually outlive a deploy.
-// 3: dig commands are drawn — every captured blueprint carries them, so its
-// stored preview is out of date even though the blueprint itself is not.
-// 4: connectables and the fire pole. The 2026-10-18 import corrected the
-// connection-sprite scale (a transit tube drew at under half size, as separate
-// chunks) without a bump, so rows rendered before it kept the old picture; and
-// a column of fire poles is now one pole.
-export const PREVIEW_RENDER_VERSION = 4;
+// The render version lives in lib (preview-url.ts) because the frontend puts it
+// in every preview url. L2 rows carry it as renderVersion; L1 files carry it in
+// their directory (l1VersionDir), because the production L1 is a volume that
+// outlives deploys. Until 2026-11 L1 was assumed to be wiped on redeploy and
+// carried no version, so bumps 3 and 4 re-rendered nothing a page had already
+// been served from disk.
+export { PREVIEW_RENDER_VERSION };
 
 const RENDER_TIMEOUT_MS = 30_000;
 const WORKER_START_TIMEOUT_MS = 60_000;
@@ -210,6 +205,7 @@ export class PreviewImageService {
   private renderQueueTail: Promise<unknown> = Promise.resolve();
   private renderQueueDepth = 0;
 
+  // The versioned L1 root: <cache root>/v<PREVIEW_RENDER_VERSION>.
   private readonly cacheDir: string;
   private readonly idleShutdownMs: number;
   private readonly renderMasterFn: RenderMasterFn;
@@ -225,10 +221,16 @@ export class PreviewImageService {
     maxRenderItems?: number;
     disabled?: boolean;
   }) {
-    this.cacheDir =
+    const cacheRoot =
       options?.cacheDir ??
       process.env.PREVIEW_CACHE_DIR ??
       path.resolve(__dirname, '../../../preview-cache');
+    this.cacheDir = PreviewImageService.l1VersionDir(cacheRoot);
+    // Files from earlier render versions are never read again; free the space
+    // in the background. A failure only leaves them on disk.
+    runInBackground(PreviewImageService.pruneStaleL1(cacheRoot)).catch(e =>
+      console.log('preview cache: pruning earlier render versions failed:', e)
+    );
     // Shut the worker down after 5 minutes of quiet (0 disables).
     //
     // This used to default to 0 -- keep the worker resident, because "a warm
@@ -266,6 +268,34 @@ export class PreviewImageService {
     this.disabled =
       options?.disabled ??
       (process.env.PREVIEW_RENDER_DISABLED === '1' || process.env.NODE_ENV === 'test');
+  }
+
+  /** Where the current render version keeps its L1 files, under the cache root. */
+  public static l1VersionDir(cacheRoot: string): string {
+    return path.join(cacheRoot, 'v' + PREVIEW_RENDER_VERSION);
+  }
+
+  /**
+   * Remove what earlier render versions left in the cache root: the older
+   * `v<N>` directories and the pre-versioning layout, one directory per
+   * blueprint id at the root. Only names of those two shapes are touched.
+   */
+  public static async pruneStaleL1(cacheRoot: string): Promise<number> {
+    const current = path.basename(PreviewImageService.l1VersionDir(cacheRoot));
+    let entries: string[];
+    try {
+      entries = await fs.promises.readdir(cacheRoot);
+    } catch {
+      return 0;
+    }
+    let removed = 0;
+    for (const entry of entries) {
+      if (entry === current) continue;
+      if (!/^v\d+$/.test(entry) && !/^[0-9a-f]{24}$/i.test(entry)) continue;
+      await fs.promises.rm(path.join(cacheRoot, entry), { recursive: true, force: true });
+      removed++;
+    }
+    return removed;
   }
 
   private variantPath(blueprintId: string, variant: PreviewVariant): string {

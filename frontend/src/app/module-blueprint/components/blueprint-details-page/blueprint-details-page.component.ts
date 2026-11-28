@@ -25,7 +25,7 @@ import {
   modChipTooltip,
   roomTooltip,
 } from "../../utils/chip-tooltip";
-import { dlcLabel } from "../../../../../../lib/index";
+import { dlcLabel, previewImageUrl } from "../../../../../../lib/index";
 import { roomTypeLabel } from "../../utils/room-labels";
 import { categoryLabel, subcategoryLabel } from "../../utils/category-labels";
 import sanitize from "sanitize-filename";
@@ -348,10 +348,11 @@ export class BlueprintDetailsPageComponent implements OnInit {
   previewFailed = false;
 
   heroPreviewUrl(): string {
-    const version = this.details?.modifiedAt
-      ? new Date(this.details.modifiedAt).getTime()
-      : 0;
-    return `/api/blueprints/${this.details?.id}/preview/hero.webp?v=${version}`;
+    return previewImageUrl(
+      this.details?.id,
+      "hero.webp",
+      this.details?.modifiedAt,
+    );
   }
 
   openVersionHistory() {

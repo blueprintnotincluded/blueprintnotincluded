@@ -14,6 +14,7 @@ import { AuthenticationService } from "../../services/authentification-service";
 import { ModsService } from "../../services/mods-service";
 import { TranslationService } from "../../services/translation.service";
 import { ContentLocaleService } from "../../services/content-locale.service";
+import { PREVIEW_RENDER_VERSION } from "../../../../../../lib/index";
 
 function makeDetails(overrides: any = {}) {
   return {
@@ -188,7 +189,7 @@ describe("BlueprintDetailsPageComponent", () => {
     expect(img.properties["src"]).toBe(
       `/api/blueprints/bp1/preview/hero.webp?v=${new Date(
         "2026-07-01",
-      ).getTime()}`,
+      ).getTime()}.${PREVIEW_RENDER_VERSION}`,
     );
 
     img.triggerEventHandler("error", {});
@@ -224,7 +225,7 @@ describe("BlueprintDetailsPageComponent", () => {
     expect(img.properties["src"]).toBe(
       `/api/blueprints/bp2/preview/hero.webp?v=${new Date(
         "2026-07-01",
-      ).getTime()}`,
+      ).getTime()}.${PREVIEW_RENDER_VERSION}`,
     );
   });
 

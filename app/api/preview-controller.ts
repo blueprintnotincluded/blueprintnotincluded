@@ -6,6 +6,7 @@ import {
   PreviewImageService,
   PreviewRenderData,
   PreviewVariant,
+  PREVIEW_RENDER_VERSION,
   PREVIEW_VARIANTS,
 } from './services/preview-image-service';
 import { optionalViewer } from './utils/optionalViewer';
@@ -41,7 +42,10 @@ export class PreviewController {
 
       const modifiedAt = blueprint.modifiedAt ?? null;
 
-      const etag = `"${id}-${modifiedAt ? new Date(modifiedAt).getTime() : 0}-${variant}"`;
+      // The render version is part of the tag: without it, a bump re-renders
+      // the image but every cache that already holds the old one (Cloudflare,
+      // browsers) revalidates, gets a 304 and keeps serving the old bytes.
+      const etag = `"${id}-${modifiedAt ? new Date(modifiedAt).getTime() : 0}-v${PREVIEW_RENDER_VERSION}-${variant}"`;
       if (req.headers['if-none-match'] === etag) {
         res.set({ ETag: etag });
         return res.status(304).end();

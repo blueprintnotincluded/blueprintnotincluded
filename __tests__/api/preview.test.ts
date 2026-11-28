@@ -98,6 +98,7 @@ describe('Blueprint preview images', function () {
       expect(response.status).to.equal(200);
       expect(response.headers['content-type']).to.match(/image\/png/);
       expect(response.headers['etag']).to.contain(blueprintId);
+      expect(response.headers['etag']).to.contain(`-v${PREVIEW_RENDER_VERSION}-`);
       expect(response.body.length).to.be.greaterThan(0);
     });
 
@@ -109,6 +110,23 @@ describe('Blueprint preview images', function () {
         .get(`/api/blueprints/${blueprintId}/preview/card.webp`)
         .set('If-None-Match', first.headers['etag']);
       expect(response.status).to.equal(304);
+
+      // A tag from before a render-version bump is not a match, so a cache
+      // holding the old image gets the new one instead of a 304.
+      const oldTag = first.headers['etag'].replace(
+        `-v${PREVIEW_RENDER_VERSION}-`,
+        `-v${PREVIEW_RENDER_VERSION - 1}-`
+      );
+      const preBump = await TestSetup.request()
+        .get(`/api/blueprints/${blueprintId}/preview/card.webp`)
+        .set('If-None-Match', oldTag);
+      expect(preBump.status).to.equal(200);
+      // The tag production served before the version was in it at all.
+      const unversioned = first.headers['etag'].replace(`-v${PREVIEW_RENDER_VERSION}-`, '-');
+      const legacy = await TestSetup.request()
+        .get(`/api/blueprints/${blueprintId}/preview/card.webp`)
+        .set('If-None-Match', unversioned);
+      expect(legacy.status).to.equal(200);
     });
 
     it('marks versioned urls immutable and bare urls revalidatable', async function () {
@@ -174,6 +192,59 @@ describe('Blueprint preview images', function () {
       );
       expect(rerendered.status).to.equal(200);
       expect(renderCount).to.equal(2);
+    });
+
+    // Production keeps the L1 cache on a volume that outlives deploys, so a
+    // render-version bump has to reach it too, not only the Mongo rows.
+    it('re-renders instead of serving an L1 file left by an earlier render version', async function () {
+      this.timeout(10000);
+      const cacheRoot = tempCacheDir('preview-l1-version-');
+      const stale = Buffer.from('stale preview bytes');
+      // The pre-versioning layout and the previous version's directory.
+      for (const dir of [blueprintId, 'v' + (PREVIEW_RENDER_VERSION - 1) + '/' + blueprintId]) {
+        fs.mkdirSync(path.join(cacheRoot, dir), { recursive: true });
+        fs.writeFileSync(path.join(cacheRoot, dir, 'card.webp'), stale);
+      }
+      const fakeMaster = await sharp({
+        create: { width: 8, height: 8, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } },
+      })
+        .png()
+        .toBuffer();
+      let renders = 0;
+      const service = new PreviewImageService({
+        cacheDir: cacheRoot,
+        disabled: false,
+        renderMasterFn: async () => {
+          renders++;
+          return fakeMaster;
+        },
+      });
+
+      // Modified long ago: by the mtime rule alone, either stale file is fresh.
+      const result = await service.getVariant(blueprintId, new Date(0), 'card.webp', async () => ({
+        blueprintItems: [{ id: 'Generator' }],
+      }));
+      expect(renders).to.equal(1);
+      expect(result!.buffer.equals(stale)).to.equal(false);
+      expect(
+        fs.existsSync(
+          path.join(PreviewImageService.l1VersionDir(cacheRoot), blueprintId, 'card.webp')
+        )
+      ).to.equal(true);
+    });
+
+    it('prunes only what earlier render versions left in the cache root', async function () {
+      const cacheRoot = tempCacheDir('preview-l1-prune-');
+      const current = path.basename(PreviewImageService.l1VersionDir(cacheRoot));
+      for (const dir of [current, 'v1', '0123456789abcdef01234567', 'lost+found', 'notes'])
+        fs.mkdirSync(path.join(cacheRoot, dir));
+
+      expect(await PreviewImageService.pruneStaleL1(cacheRoot)).to.equal(2);
+      expect(fs.readdirSync(cacheRoot).sort()).to.deep.equal(
+        [current, 'lost+found', 'notes'].sort()
+      );
+      // A cache root that does not exist yet is not an error.
+      expect(await PreviewImageService.pruneStaleL1(path.join(cacheRoot, 'absent'))).to.equal(0);
     });
 
     it('derives variants from a raw-pixel master (the render worker format)', async function () {
@@ -783,9 +854,19 @@ describe('Blueprint preview images', function () {
       const service = PreviewImageService.instance;
       await service.prerender(blueprintId, new Date(), async () => ({ items: [] }));
       expect(renderCount).to.equal(1);
-      expect(fs.existsSync(path.join(cacheDir, blueprintId, 'og.png'))).to.equal(true);
-      expect(fs.existsSync(path.join(cacheDir, blueprintId, 'card.webp'))).to.equal(true);
-      expect(fs.existsSync(path.join(cacheDir, blueprintId, 'hero.webp'))).to.equal(true);
+      expect(
+        fs.existsSync(path.join(PreviewImageService.l1VersionDir(cacheDir), blueprintId, 'og.png'))
+      ).to.equal(true);
+      expect(
+        fs.existsSync(
+          path.join(PreviewImageService.l1VersionDir(cacheDir), blueprintId, 'card.webp')
+        )
+      ).to.equal(true);
+      expect(
+        fs.existsSync(
+          path.join(PreviewImageService.l1VersionDir(cacheDir), blueprintId, 'hero.webp')
+        )
+      ).to.equal(true);
 
       // A read against the pre-rendered cache never touches the renderer.
       const result = await service.getVariant(
@@ -814,7 +895,9 @@ describe('Blueprint preview images', function () {
       });
       // Resolves, never rejects: no unhandled rejection escapes the save path.
       await service.prerender(blueprintId, new Date(), async () => ({ items: [] }));
-      expect(fs.existsSync(path.join(cacheDir, blueprintId))).to.equal(false);
+      expect(
+        fs.existsSync(path.join(PreviewImageService.l1VersionDir(cacheDir), blueprintId))
+      ).to.equal(false);
     });
 
     it('saving a blueprint pre-renders its previews with the saved data', async function () {
@@ -833,7 +916,9 @@ describe('Blueprint preview images', function () {
 
       // The prerender is fire-and-forget after the response.
       await drainBackgroundTasks();
-      expect(fs.existsSync(path.join(cacheDir, savedId, 'og.png'))).to.equal(true);
+      expect(
+        fs.existsSync(path.join(PreviewImageService.l1VersionDir(cacheDir), savedId, 'og.png'))
+      ).to.equal(true);
       expect(renderCount).to.equal(1);
       expect(renderedMdbs[0]).to.deep.equal({
         ...data,
@@ -851,7 +936,9 @@ describe('Blueprint preview images', function () {
       const forkId = response.body.id;
 
       await drainBackgroundTasks();
-      expect(fs.existsSync(path.join(cacheDir, forkId, 'og.png'))).to.equal(true);
+      expect(
+        fs.existsSync(path.join(PreviewImageService.l1VersionDir(cacheDir), forkId, 'og.png'))
+      ).to.equal(true);
       expect(renderCount).to.equal(1);
       expect(renderedMdbs[0]).to.deep.equal({
         ...testData.blueprints.popularBlueprint.data,
@@ -880,7 +967,9 @@ describe('Blueprint preview images', function () {
       expect(after.getTime()).to.be.greaterThan(before.getTime());
 
       await drainBackgroundTasks();
-      expect(fs.existsSync(path.join(cacheDir, blueprintId, 'og.png'))).to.equal(true);
+      expect(
+        fs.existsSync(path.join(PreviewImageService.l1VersionDir(cacheDir), blueprintId, 'og.png'))
+      ).to.equal(true);
       expect(renderCount).to.equal(1);
       expect(renderedMdbs[0]).to.deep.equal({
         ...restoredData,
@@ -1017,7 +1106,11 @@ describe('Blueprint preview images', function () {
       expect(renderCount).to.equal(0);
 
       // Hydrated: the next read is a disk (L1) hit.
-      expect(fs.existsSync(path.join(cacheDir, blueprintId, 'card.webp'))).to.equal(true);
+      expect(
+        fs.existsSync(
+          path.join(PreviewImageService.l1VersionDir(cacheDir), blueprintId, 'card.webp')
+        )
+      ).to.equal(true);
     });
 
     it('re-renders when the durable rows are stale', async function () {

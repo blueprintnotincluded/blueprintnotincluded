@@ -2,6 +2,7 @@ import { Component, OnInit, ViewChild, ElementRef } from "@angular/core";
 import {
   BlueprintListItem,
   BlueprintListResponse,
+  previewImageUrl,
 } from "../../../../../../../lib/index";
 import { BlueprintService } from "src/app/module-blueprint/services/blueprint-service";
 import { Dialog } from "primeng/dialog";
@@ -105,8 +106,7 @@ export class DialogBrowseComponent implements OnInit {
   }
 
   previewUrl(item: BlueprintListItem): string {
-    const version = item.modifiedAt ? new Date(item.modifiedAt).getTime() : 0;
-    return `/api/blueprints/${item.id}/preview/card.webp?v=${version}`;
+    return previewImageUrl(item.id, "card.webp", item.modifiedAt);
   }
 
   // Fallback img src when the preview errors — list responses carry the
