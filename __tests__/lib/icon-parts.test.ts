@@ -87,6 +87,26 @@ describe('Icon parts: buildings that join to their own kind', function () {
     ]);
   });
 
+  // The tileable pass only hides; a cap comes back because the item asks for
+  // its visibility to be rebuilt on the next draw.
+  it('asks for a redraw when a neighbour appears or goes, and not otherwise', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: column('FirePole', 2) });
+    const [lower, upper] = [...blueprint.blueprintItems].sort(
+      (a, b) => a.position.y - b.position.y
+    );
+
+    lower.updateTileables(blueprint);
+    lower.reloadCamera = false;
+    lower.updateTileables(blueprint);
+    expect(lower.reloadCamera, 'unchanged neighbours').to.equal(false);
+
+    blueprint.destroyBlueprintItem(upper);
+    lower.updateTileables(blueprint);
+    expect(lower.reloadCamera, 'neighbour removed').to.equal(true);
+    expect(visibleParts(blueprint, 'FirePole')).to.deep.equal([['body', 'cap_top', 'cap_bottom']]);
+  });
+
   it('leaves a building with no pieces on its single icon', () => {
     const blueprint = new Blueprint();
     blueprint.importFromMdb({ blueprintItems: column('Ladder', 2) });

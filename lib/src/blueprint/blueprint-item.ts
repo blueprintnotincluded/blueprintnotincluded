@@ -620,6 +620,7 @@ export class BlueprintItem {
 
   private updateTileableParts: boolean = false;
   public updateTileables(blueprint: Blueprint) {
+    const before = this.tileable.join();
     for (let i = 0; i < 4; i++) this.tileable[i] = false;
 
     // TODO fix beach chair
@@ -659,6 +660,11 @@ export class BlueprintItem {
 
       this.updateTileableParts = true;
     }
+
+    // applyTileablesToDrawPart only ever hides. When a neighbour goes away the
+    // cap it was hiding has to come back, so have the next draw rebuild every
+    // part's visibility from scratch (cameraChanged) before the hides re-apply.
+    if (this.tileable.join() !== before) this.reloadCamera = true;
   }
 
   // This is used by the build tool, TODO something cleaner

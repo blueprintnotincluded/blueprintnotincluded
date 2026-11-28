@@ -54,7 +54,7 @@ import { Overlay } from '../../../lib/src/enums/overlay';
 import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
 import { ElementState } from '../../../lib/src/enums/element-state';
 import { syncSiteIconThumbnails } from './icon-thumbnails';
-import { iconPartsRecord, syncSiteIconParts } from './icon-parts';
+import { iconPartSizeProblems, iconPartsRecord, syncSiteIconParts } from './icon-parts';
 import { optimizePng } from './png-optimize';
 import {
   ROOM_BOUNDARY_DOORS,
@@ -1097,6 +1097,15 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
           ')'
       : ''
   );
+  // Icons that are cut into pieces (icon-parts.ts) must still be the render the
+  // cuts were measured on. Checked here, on the export, so a dry run reports it
+  // too; a real import would otherwise only find out at the icon_parts sync.
+  const iconPartProblems = await iconPartSizeProblems(uiImageDir);
+  console.log(
+    '  icons whose cuts no longer fit     :',
+    iconPartProblems.length,
+    iconPartProblems.length ? '(' + iconPartProblems.join('; ') + ')' : ''
+  );
   console.log('  po_string.json present             :', hasPoStrings);
   console.log(
     '  ui_image_rects.json present        :',
@@ -1401,6 +1410,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     pinnedIconsMissingPng.length +
     pinnedIconsNotInExport.length +
     pinnedIconsExportChanged.length +
+    iconPartProblems.length +
     (hasUiImageRects ? 0 : 1) +
     (hasPoStrings ? 0 : 1);
   if (problems > 0) {
