@@ -278,10 +278,11 @@ export class PreviewImageService {
   /**
    * Remove what earlier render versions left in the cache root: the older
    * `v<N>` directories and the pre-versioning layout, one directory per
-   * blueprint id at the root. Only names of those two shapes are touched.
+   * blueprint id at the root. Only names of those two shapes are touched, and
+   * a newer version's directory is kept, so a rolled-back build does not
+   * discard the cache the release it replaced will want back.
    */
   public static async pruneStaleL1(cacheRoot: string): Promise<number> {
-    const current = path.basename(PreviewImageService.l1VersionDir(cacheRoot));
     let entries: string[];
     try {
       entries = await fs.promises.readdir(cacheRoot);
@@ -290,8 +291,11 @@ export class PreviewImageService {
     }
     let removed = 0;
     for (const entry of entries) {
-      if (entry === current) continue;
-      if (!/^v\d+$/.test(entry) && !/^[0-9a-f]{24}$/i.test(entry)) continue;
+      const version = /^v(\d+)$/.exec(entry);
+      const stale = version
+        ? Number(version[1]) < PREVIEW_RENDER_VERSION
+        : /^[0-9a-f]{24}$/i.test(entry);
+      if (!stale) continue;
       await fs.promises.rm(path.join(cacheRoot, entry), { recursive: true, force: true });
       removed++;
     }
