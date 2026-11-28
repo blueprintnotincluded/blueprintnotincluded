@@ -10264,7 +10264,7 @@
       "permittedRotations": 0,
       "viewMode": 0,
       "tileableLeftRight": false,
-      "tileableTopBottom": false,
+      "tileableTopBottom": true,
       "connectionSprites": false,
       "connectionScale": {
         "x": 1,
@@ -10278,6 +10278,37 @@
         "w": 1.07,
         "h": 2.02
       },
+      "iconParts": [
+        {
+          "name": "body",
+          "rect": {
+            "x": -0.025,
+            "y": 0,
+            "w": 1.07,
+            "h": 1.05
+          }
+        },
+        {
+          "name": "cap_top",
+          "rect": {
+            "x": -0.025,
+            "y": 0.63,
+            "w": 1.07,
+            "h": 1.35
+          },
+          "hideWhenConnected": "up"
+        },
+        {
+          "name": "cap_bottom",
+          "rect": {
+            "x": -0.025,
+            "y": -0.04,
+            "w": 1.07,
+            "h": 0.32
+          },
+          "hideWhenConnected": "down"
+        }
+      ],
       "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],

@@ -9,6 +9,7 @@ import { ZIndex } from './enums/z-index';
 import { Overlay } from './enums/overlay';
 import {
   BBuilding,
+  BIconPart,
   BuildingAttachPoint,
   BuildingSettingsInfo,
   RocketModuleInfo,
@@ -107,6 +108,11 @@ export class OniItem {
   connectionScale: Vector2 = new Vector2(1, 1);
   // optional flat-icon placement rectangle in cells (see BBuilding.uiImageRect)
   uiImageRect?: { x: number; y: number; w: number; h: number };
+  // pieces drawn instead of the flat icon when placed (see BBuilding.iconParts)
+  iconParts: BIconPart[] = [];
+  public static iconPartId(prefabId: string, name: string): string {
+    return 'iconpart_' + prefabId + '_' + name;
+  }
   static connectionSpriteCount = 16;
   public static connectionSpriteId(prefabId: string, bitmask: number): string {
     return 'connection_' + prefabId + '_' + bitmask;
@@ -204,6 +210,12 @@ export class OniItem {
       ? new Vector2(original.connectionScale.x, original.connectionScale.y)
       : new Vector2(1, 1);
     this.uiImageRect = original.uiImageRect ? { ...original.uiImageRect } : undefined;
+    this.iconParts = (original.iconParts ?? []).map(part => ({ ...part, rect: { ...part.rect } }));
+    for (const part of this.iconParts)
+      ImageSource.AddImagePixi(
+        OniItem.iconPartId(this.id, part.name),
+        StringHelpers.iconPartUrl(this.id, part.name)
+      );
     if (this.connectionSprites) {
       for (let bitmask = 0; bitmask < OniItem.connectionSpriteCount; bitmask++) {
         const id = OniItem.connectionSpriteId(this.id, bitmask);

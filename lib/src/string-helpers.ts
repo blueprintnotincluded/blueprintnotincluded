@@ -14,6 +14,11 @@ export class StringHelpers {
     return 'assets/ui_image/' + name + '.png';
   }
 
+  // One piece of an icon that is drawn in pieces (app/api/batch/icon-parts.ts).
+  public static iconPartUrl(prefabId: string, name: string): string {
+    return 'assets/icon_parts/' + prefabId + '/' + name + '.png';
+  }
+
   // The same art for <img> use at menu size. `npm run import:2024` renders one
   // per ui_image PNG (app/api/batch/icon-thumbnails.ts); a build menu that
   // showed the canvas art at 48px pulled hundreds of KB per icon.

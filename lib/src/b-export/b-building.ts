@@ -10,6 +10,13 @@ import { BuildLocationRule } from '../enums/build-location-rule';
 import { AreaOfEffect } from '../area-of-effect';
 
 // A building (exported from the game)
+export interface BIconPart {
+  name: string;
+  rect: { x: number; y: number; w: number; h: number };
+  // Hidden while the same building occupies the neighbouring cell on this side.
+  hideWhenConnected?: 'left' | 'right' | 'up' | 'down';
+}
+
 export class BBuilding {
   name: string = '';
   prefabId: string = '';
@@ -86,6 +93,13 @@ export class BBuilding {
   // (see BBuildingDef2024.uiImageRect). When present the renderer draws the icon at this
   // rectangle (allowing overhang) instead of stretching it to fill the footprint box.
   uiImageRect?: { x: number; y: number; w: number; h: number };
+
+  // OPTIONAL pieces the placed building is drawn from instead of its single icon, for
+  // buildings whose end caps disappear when copies touch (the fire pole). Written by
+  // the converter from app/api/batch/icon-parts.ts; each piece is its own PNG,
+  // assets/icon_parts/<prefabId>/<name>.png, drawn into `rect` (cells, the uiImageRect
+  // convention), in array order, back to front.
+  iconParts?: BIconPart[];
 
   // Steam workshop id of the source mod; undefined ⇒ vanilla building.
   mod?: string;

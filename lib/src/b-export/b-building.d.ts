@@ -8,6 +8,16 @@ import { Vector2 } from '../vector2';
 import { ZIndex } from '../enums/z-index';
 import { BuildLocationRule } from '../enums/build-location-rule';
 import { AreaOfEffect } from '../area-of-effect';
+export interface BIconPart {
+    name: string;
+    rect: {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+    };
+    hideWhenConnected?: 'left' | 'right' | 'up' | 'down';
+}
 export declare class BBuilding {
     name: string;
     prefabId: string;
@@ -49,6 +59,7 @@ export declare class BBuilding {
         w: number;
         h: number;
     };
+    iconParts?: BIconPart[];
     mod?: string;
     modTitle?: string;
     attachableTo?: string;

@@ -7,7 +7,7 @@ import { SpriteModifierGroup } from './drawing/sprite-modifier-group';
 import { PermittedRotations } from './enums/permitted-rotations';
 import { ZIndex } from './enums/z-index';
 import { Overlay } from './enums/overlay';
-import { BBuilding, BuildingAttachPoint, BuildingSettingsInfo, RocketModuleInfo } from './b-export/b-building';
+import { BBuilding, BIconPart, BuildingAttachPoint, BuildingSettingsInfo, RocketModuleInfo } from './b-export/b-building';
 import { BuildMenuCategory } from './b-export/b-build-order';
 import { BuildLocationRule } from './enums/build-location-rule';
 import { AreaOfEffect } from './area-of-effect';
@@ -69,6 +69,8 @@ export declare class OniItem {
         w: number;
         h: number;
     };
+    iconParts: BIconPart[];
+    static iconPartId(prefabId: string, name: string): string;
     static connectionSpriteCount: number;
     static connectionSpriteId(prefabId: string, bitmask: number): string;
     get isPartOfCircuit(): boolean;
