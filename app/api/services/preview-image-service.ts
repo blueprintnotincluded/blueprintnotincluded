@@ -44,7 +44,11 @@ const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
 // Mongo rows that actually outlive a deploy.
 // 3: dig commands are drawn — every captured blueprint carries them, so its
 // stored preview is out of date even though the blueprint itself is not.
-export const PREVIEW_RENDER_VERSION = 3;
+// 4: connectables and the fire pole. The 2026-10-18 import corrected the
+// connection-sprite scale (a transit tube drew at under half size, as separate
+// chunks) without a bump, so rows rendered before it kept the old picture; and
+// a column of fire poles is now one pole.
+export const PREVIEW_RENDER_VERSION = 4;
 
 const RENDER_TIMEOUT_MS = 30_000;
 const WORKER_START_TIMEOUT_MS = 60_000;
