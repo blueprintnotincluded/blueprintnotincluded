@@ -236,12 +236,14 @@ describe('Blueprint preview images', function () {
     it('prunes only what earlier render versions left in the cache root', async function () {
       const cacheRoot = tempCacheDir('preview-l1-prune-');
       const current = path.basename(PreviewImageService.l1VersionDir(cacheRoot));
-      for (const dir of [current, 'v1', '0123456789abcdef01234567', 'lost+found', 'notes'])
+      // A newer version's directory is what a rolled-back build finds.
+      const newer = 'v' + (PREVIEW_RENDER_VERSION + 1);
+      for (const dir of [current, newer, 'v1', '0123456789abcdef01234567', 'lost+found', 'notes'])
         fs.mkdirSync(path.join(cacheRoot, dir));
 
       expect(await PreviewImageService.pruneStaleL1(cacheRoot)).to.equal(2);
       expect(fs.readdirSync(cacheRoot).sort()).to.deep.equal(
-        [current, 'lost+found', 'notes'].sort()
+        [current, newer, 'lost+found', 'notes'].sort()
       );
       // A cache root that does not exist yet is not an error.
       expect(await PreviewImageService.pruneStaleL1(path.join(cacheRoot, 'absent'))).to.equal(0);
