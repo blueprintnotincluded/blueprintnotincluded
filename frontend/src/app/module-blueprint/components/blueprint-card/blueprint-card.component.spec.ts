@@ -5,6 +5,7 @@ import { By } from "@angular/platform-browser";
 import { BlueprintCardComponent } from "./blueprint-card.component";
 import { QueuedPreviewDirective } from "../../directives/queued-preview.directive";
 import { ContentLocaleService } from "../../services/content-locale.service";
+import { PREVIEW_RENDER_VERSION } from "../../../../../../lib/index";
 
 function makeItem(overrides: any = {}) {
   return {
@@ -133,7 +134,7 @@ describe("BlueprintCardComponent", () => {
 
     const img = fixture.debugElement.query(By.css(".bni-card__thumb img"));
     expect(img.nativeElement.getAttribute("src")).toBe(
-      "/api/blueprints/bp-1/preview/card.webp?v=1700000000000",
+      `/api/blueprints/bp-1/preview/card.webp?v=1700000000000.${PREVIEW_RENDER_VERSION}`,
     );
   });
 

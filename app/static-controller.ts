@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { isbot } from 'isbot';
 
 import { OpenGraphMeta, WebsiteMeta } from './websiteMeta';
+import { previewImageUrl } from '../lib/index';
 import { BlueprintModel } from './api/models/blueprint';
 import { UserModel } from './api/models/user';
 import {
@@ -120,9 +121,8 @@ export class StaticController {
           return;
         }
         // Server-rendered OG image at the real unfurl size; versioned by
-        // modifiedAt so crawlers re-fetch after edits.
-        const version = blueprint.modifiedAt ? new Date(blueprint.modifiedAt).getTime() : 0;
-        const ogImageUrl = `${process.env.HOST}/api/blueprints/${id}/preview/og.png?v=${version}`;
+        // modifiedAt and the render version so crawlers re-fetch after either.
+        const ogImageUrl = `${process.env.HOST}${previewImageUrl(id, 'og.png', blueprint.modifiedAt)}`;
         const blueprintMeta = {
           'og:title': blueprint.name,
           'og:description': blueprintDescription(blueprint.data, id, blueprint.modifiedAt),
