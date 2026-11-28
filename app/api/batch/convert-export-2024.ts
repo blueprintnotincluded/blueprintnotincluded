@@ -54,6 +54,7 @@ import { Overlay } from '../../../lib/src/enums/overlay';
 import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
 import { ElementState } from '../../../lib/src/enums/element-state';
 import { syncSiteIconThumbnails } from './icon-thumbnails';
+import { iconPartsRecord, syncSiteIconParts } from './icon-parts';
 import { optimizePng } from './png-optimize';
 import {
   ROOM_BOUNDARY_DOORS,
@@ -1474,6 +1475,12 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     path.join(frontendAssets, 'ui_thumb')
   );
   await syncAssetDir(connectionDir, path.join(frontendAssets, 'connection_sprites'), 'connection_sprites');
+  // The pieces cut from the icons of buildings that join to their own kind
+  // (icon-parts.ts), from the icons just synced.
+  await syncSiteIconParts(
+    path.join(frontendAssets, 'ui_image'),
+    path.join(frontendAssets, 'icon_parts')
+  );
   // ui_image_facade/ is intentionally NOT synced: 988 facade/permit PNGs that no
   // current code path references. To enable, add a syncAssetDir call for
   // path.join(opts.exportDir, 'ui_image_facade') -> frontend/src/assets/ui_image_facade.
@@ -2005,6 +2012,7 @@ function buildingRecord(
   uiImageRect: UiImageRect | undefined,
   unknownCapacityUnits: Set<string>
 ): any {
+  const iconParts = iconPartsRecord(b.name, uiImageRect) ?? [];
   return {
     DefaultAnimState: b.defaultAnimState,
     name: b.nameString, // rich-text display name (legacy stored rich-text here too)
@@ -2030,8 +2038,14 @@ function buildingRecord(
       ? ROCKET_MODULE_PERMITTED_ROTATIONS
       : b.permittedRotations,
     viewMode: overlayFromViewMode(b.viewMode, unknownViewModes),
-    tileableLeftRight: false,
-    tileableTopBottom: false,
+    // The export carries no tileable flags. They are set for the buildings whose
+    // icon is drawn in pieces (icon-parts.ts): the sides a piece is hidden on.
+    tileableLeftRight: iconParts.some(
+      (p) => p.hideWhenConnected === 'left' || p.hideWhenConnected === 'right'
+    ),
+    tileableTopBottom: iconParts.some(
+      (p) => p.hideWhenConnected === 'up' || p.hideWhenConnected === 'down'
+    ),
     connectionSprites: connectable,
     connectionScale,
     dlcIds: normalizeDlcIds(b.kPrefabID?.requiredDlcIds),
@@ -2041,6 +2055,7 @@ function buildingRecord(
     // Optional flat-icon placement (cells, footprint-relative). Passed through from the
     // export when present; absent ⇒ renderer stretches the icon to the footprint (legacy).
     ...(uiImageRect ? { uiImageRect } : {}),
+    ...(iconParts.length ? { iconParts } : {}),
     buildLocationRule: b.buildLocationRule,
     utilities: utilitiesRecord(b, unknownConnectionTypes),
     ...(b.areasOfEffect?.length ? { areasOfEffect: b.areasOfEffect } : {}),

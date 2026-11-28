@@ -46,6 +46,7 @@
     "import:2024": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/convert-export-2024.ts",
     "import:2024:dry-run": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/convert-export-2024.ts --dry-run",
     "icons:thumbs": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/icon-thumbnails.ts",
+    "icons:parts": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/icon-parts.ts",
     "import:2024:strings": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/convert-export-2024.ts --strings-only",
     "migrate:status": "migrate-mongo status",
     "migrate:up": "migrate-mongo up",

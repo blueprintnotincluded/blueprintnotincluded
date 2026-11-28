@@ -10,6 +10,13 @@ export declare class DrawPart {
     sprite: any;
     flatIconId: string;
     connectionTag: SpriteTag | null;
+    rect: {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+    } | null;
+    tileableTag: SpriteTag | null;
     private alpha_;
     get alpha(): number;
     set alpha(value: number);

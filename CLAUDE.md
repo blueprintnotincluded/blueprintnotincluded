@@ -106,6 +106,12 @@ run the single repeatable step:
   `npm run icons:thumbs` regenerates the thumbnails alone; a test fails when the two sets
   disagree. Committed, like `ui_image/` — not a build step, so the frontend build needs no
   image library.
+- `FirePole` is drawn from pieces cut out of its icon (`app/api/batch/icon-parts.ts` →
+  `frontend/src/assets/icon_parts/`, `iconParts` in the database) so a column shows one top
+  cap and one foot, as in game. `npm run icons:parts` regenerates the pieces alone. Thirteen
+  other buildings the game joins the same way (ladders, lockers, planter boxes, tempshift
+  plates) still draw every cap and need new art from the export:
+  `app/api/batch/convert-export-2024.md`, "Buildings that join to their own kind".
 - `npm run import:2024:dry-run` - Validate + report counts only; writes/copies nothing.
 - The committed runtime DB artifact is the loose `database-2024.json` (readable diffs).
   The `database-2024-<hash>.zip` is a **gitignored** build derivative: the backend reads

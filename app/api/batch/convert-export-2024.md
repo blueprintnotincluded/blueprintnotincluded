@@ -296,6 +296,54 @@ as a **fallback** for an export without the file, or a connectable the file has 
 for; the import log names each one (`connection scale measured from 15.png: N (...)`).
 Remove it once no export without the sidecar will be imported again.
 
+## Buildings that join to their own kind (`iconParts`)
+
+Not connectables: these have no `connection_sprites/` dir. The game builds them from a body
+symbol plus `cap_*` symbols and its `AnimTileable` component hides a cap while the same
+building occupies the cell on that side. The export renders one composite icon per building
+with every cap showing, so a column of fire poles drew as a stack of complete poles, each
+with its own ball, plank and rubber foot.
+
+The 2020 export flagged fourteen of them (`tileableLeftRight` / `tileableTopBottom`, which
+the 2024 export does not carry), with these caps:
+
+| caps | buildings |
+|---|---|
+| top + bottom | `FirePole`, `Ladder`, `LadderFast` |
+| top | `LadderBed` |
+| left + right | `AlgaeHabitat`, `BeachChair`, `CrownMoulding`, `DiningTable`, `JetSuitLocker`, `PlanterBox`, `SuitLocker`, `SuitMarker` |
+| all four | `PixelPack`, `ThermalBlock` |
+
+Buildings added to the game since 2020 may belong on the list; nothing in the current
+export says.
+
+**`FirePole` is fixed from the art we have** (`app/api/batch/icon-parts.ts`, `ICON_PARTS`).
+Its always-drawn symbol is a bare length of pole, and the composite shows a clean stretch
+of it between the plank and the foot. The import cuts three PNGs out of the icon into
+`frontend/src/assets/icon_parts/FirePole/` (`body`, `cap_top`, `cap_bottom`; committed,
+like `ui_image/`) and writes an `iconParts` array on the building: per piece its `name`,
+the `rect` it is drawn into (cells, the `uiImageRect` convention) and `hideWhenConnected`
+(`up` / `down` / `left` / `right`). `tileableTopBottom` / `tileableLeftRight` are set from
+those sides. `BlueprintItem` builds one draw part per piece in place of the single icon,
+back to front, and the existing tileable pass (`updateTileables` →
+`applyTileablesToDrawPart`) hides the tagged ones. The body is stretched over the cell and
+5% into the one above so two bodies never show a seam. A lone pole looks the same as the
+icon; the build menu still shows the icon.
+
+The cuts are pixel rows of one specific render, so `ICON_PARTS` records the icon size they
+were measured on and the import fails when the PNG is any other size. `npm run icons:parts`
+regenerates the PNGs alone; a test fails when the table, the database and the committed
+PNGs disagree.
+
+**The other thirteen still draw every cap.** Cutting works only when the body symbol is
+visible on its own somewhere in the composite and is uniform along the joining axis. A
+ladder's top plank covers a third of its rails and rungs, a locker's side caps overlap its
+front, and a tempshift plate's caps are its whole border, so the capless art is not in the
+icon. They need the export to render it: either the cap symbols as separate PNGs with
+their placement, or one render per neighbour state the way `connection_sprites/` does
+(`<prefabId>/<mask>.png`, same `left=1/right=2/up=4/down=8` bits). `iconParts` can carry
+the first form unchanged.
+
 ## Utility connection ports (plumbing / power / automation / shipping indicators)
 
 Each building carries `utilities[]` — the input/output ports the editor draws as little
@@ -538,6 +586,8 @@ Rendering uses the 2024 flat-icon model, not the retired multi-sprite atlas.
   per-building `connectionScale` is the canvas ÷ cell ratio from the export's
   `connection_sprite_cells.json`, fixed at import time. The build/select
   menu keeps the single canonical icon (`iconUrl`).
+- **Icon parts** (`FirePole`): a building the game draws without its end caps when copies
+  of it touch. See "Buildings that join to their own kind" below.
 - **Utility ports** (316/480 buildings): `BBuildingDef2024.utilities[]` carries each
   input/output port as `{offset, type, isSecondary}`. The U59 export emits `type` as the
   `ConnectionType` enum _name_ (string); the converter maps it to the int via

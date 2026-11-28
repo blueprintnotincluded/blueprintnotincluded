@@ -8,6 +8,7 @@ import { DrawPart } from '../drawing/draw-part';
 import { OniBuilding } from '../io/oni/oni-building';
 import { BniBuilding, BniBuildingData } from '../io/bni/bni-building';
 import { MdbBuilding } from '../io/mdb/mdb-building';
+import { SpriteTag } from '../enums/sprite-tag';
 import { CameraService } from '../drawing/camera-service';
 import { PixiUtil } from '../drawing/pixi-util';
 export declare class BlueprintItem {
@@ -74,6 +75,9 @@ export declare class BlueprintItem {
     toBniBuilding(): BniBuilding;
     getSelectedElementsTag(): number[];
     prepareBoundingBox(): void;
+    static tileableTagBySide: {
+        [side: string]: SpriteTag;
+    };
     private updateTileableParts;
     updateTileables(blueprint: Blueprint): void;
     setInvisible(): void;

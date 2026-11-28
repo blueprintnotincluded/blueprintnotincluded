@@ -477,6 +477,22 @@ export class BlueprintItem {
         part.visible = false;
         this.drawParts.push(part);
       }
+    } else if (this.drawParts.length === 0 && this.oniItem.iconParts?.length) {
+      // The icon in pieces, back to front. A piece tagged with a side is hidden
+      // by applyTileablesToDrawPart while the same building is on that side.
+      const count = this.oniItem.iconParts.length;
+      this.oniItem.iconParts.forEach((iconPart, index) => {
+        const part = new DrawPart();
+        part.flatIconId = OniItem.iconPartId(this.oniItem.id, iconPart.name);
+        part.rect = iconPart.rect;
+        part.tileableTag =
+          iconPart.hideWhenConnected != null
+            ? BlueprintItem.tileableTagBySide[iconPart.hideWhenConnected]
+            : null;
+        part.zIndex = 1.0 - (count - 1 - index) / (count * 2);
+        part.visible = false;
+        this.drawParts.push(part);
+      });
     } else if (this.drawParts.length === 0 && this.oniItem.flatIconId) {
       const flatPart = new DrawPart();
       flatPart.flatIconId = this.oniItem.flatIconId;
@@ -594,6 +610,13 @@ export class BlueprintItem {
 
     //console.log(this.tileIndexes);
   }
+
+  static tileableTagBySide: { [side: string]: SpriteTag } = {
+    left: SpriteTag.tileable_left,
+    right: SpriteTag.tileable_right,
+    up: SpriteTag.tileable_up,
+    down: SpriteTag.tileable_down,
+  };
 
   private updateTileableParts: boolean = false;
   public updateTileables(blueprint: Blueprint) {

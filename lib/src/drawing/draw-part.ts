@@ -19,6 +19,13 @@ export class DrawPart {
   // null for plain (single) flat icons and for atlas-backed parts.
   connectionTag: SpriteTag | null = null;
 
+  // For a piece of an icon drawn in pieces (OniItem.iconParts): where it goes, in
+  // cells relative to the footprint, in place of the item's uiImageRect.
+  rect: { x: number; y: number; w: number; h: number } | null = null;
+  // The tileable tag this piece carries, so BlueprintItem.applyTileablesToDrawPart
+  // hides it when the matching neighbour is the same building. null: always drawn.
+  tileableTag: SpriteTag | null = null;
+
   private alpha_: number = 0;
   get alpha() {
     return this.alpha_;
@@ -83,12 +90,12 @@ export class DrawPart {
             this.sprite.y = 0;
             this.sprite.width = w * 100 * s.x;
             this.sprite.height = h * 100 * s.y;
-          } else if (oniItem.uiImageRect) {
+          } else if (this.rect ?? oniItem.uiImageRect) {
             // Placement metadata present: draw the icon into its cell rectangle relative to
             // the footprint, so art that overhangs the footprint extends past it instead of
             // being stretched to fit. For the default rect {0,0,w,h} this is identical to the
             // footprint branch below.
-            const p = DrawPart.flatIconPlacement(w, oniItem.uiImageRect);
+            const p = DrawPart.flatIconPlacement(w, (this.rect ?? oniItem.uiImageRect)!);
             this.sprite.anchor.set(p.anchorX, p.anchorY);
             this.sprite.x = p.x;
             this.sprite.y = p.y;
@@ -179,6 +186,8 @@ export class DrawPart {
     if (this.flatIconId) {
       if (this.connectionTag != null)
         return tag === this.connectionTag || tag === SpriteTag.solid || tag === SpriteTag.place;
+      if (this.tileableTag != null && (tag === this.tileableTag || tag === SpriteTag.tileable))
+        return true;
       return tag === SpriteTag.solid || tag === SpriteTag.place;
     }
     return this.spriteModifier.hasTag(tag);
