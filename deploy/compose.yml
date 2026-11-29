@@ -183,6 +183,12 @@ services:
     environment:
       BETTERSTACK_SOURCE_TOKEN: ${BETTERSTACK_SOURCE_TOKEN:-}
       BETTERSTACK_INGEST_HOST: ${BETTERSTACK_INGEST_HOST:-}
+      # Vector 0.57+ leaves ${NAME} in its config unexpanded unless this is
+      # set. Without it the sink URI keeps the variable's name as its host,
+      # which fails the HTTP sink's static-host check, and Vector exits 78 at every
+      # start (2026-11: it never shipped a line). The values come from this
+      # project's own .env, not from events, so the expansion is ours.
+      VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: "true"
       # Its own errors only (a rejected batch, an unreachable host); they
       # stay in this container's json-file log and are not shipped.
       VECTOR_LOG: warn
