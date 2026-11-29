@@ -21,6 +21,11 @@
 // counts as a view of that blueprint, as any visitor's would.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// The repository root, so the default output lands in the same place from any
+// working directory.
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const BASE_DEFAULT = 'https://blueprintnotincluded.org';
 
@@ -46,6 +51,7 @@ const STABLE_SPRITES_MS = 3000; // editor: sprite counts unchanged this long
 const LOAD_TIMEOUT_MS = 90000;
 const VIEWPORT = { width: 1440, height: 900 };
 const CDP_TIMEOUT_MS = 60000;
+const LONG_LIVED_MS = 15000;
 
 // ---------------------------------------------------------------- arguments
 
@@ -91,6 +97,7 @@ function parseArgs(argv) {
 // ---------------------------------------------------------------- Browserbase
 
 const BB = 'https://api.browserbase.com/v1';
+const HTTP_TIMEOUT_MS = 30000; // covers the body read too: the signal stays armed
 
 async function bbCreateSession(region) {
   const key = process.env.BROWSERBASE_API_KEY;
@@ -101,6 +108,7 @@ async function bbCreateSession(region) {
     method: 'POST',
     headers: { 'X-BB-API-Key': key, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
   });
   if (!r.ok) throw new Error(`Browserbase session create: ${r.status} ${await r.text()}`);
   return r.json();
@@ -118,6 +126,7 @@ async function bbRelease(session) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });
     if (!r.ok)
       console.error(
@@ -135,11 +144,21 @@ class Cdp {
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(url);
       const cdp = new Cdp(ws);
-      ws.addEventListener('open', () => resolve(cdp));
+      const timer = setTimeout(() => {
+        reject(new Error(`CDP connect: no handshake within ${CDP_TIMEOUT_MS} ms`));
+        ws.close();
+      }, CDP_TIMEOUT_MS);
+      ws.addEventListener('open', () => {
+        clearTimeout(timer);
+        resolve(cdp);
+      });
       ws.addEventListener('error', e =>
         reject(new Error(`CDP connect failed: ${e.message || e.type}`))
       );
-      ws.addEventListener('close', () => reject(new Error('CDP socket closed before it opened')));
+      ws.addEventListener('close', () => {
+        clearTimeout(timer);
+        reject(new Error('CDP socket closed before it opened'));
+      });
     });
   }
   constructor(ws) {
@@ -261,6 +280,10 @@ const COLLECT = `(() => {
   const previews = { aboveFold: fold.length, aboveFoldLoaded: fold.filter(x => x != null).length,
     aboveFoldDone: fold.length && fold.every(x => x != null) ? Math.max(...fold) : null,
     inDocument: document.querySelectorAll('img[src*="/preview/"]').length };
+  // The earliest preview image that rendered; aborted fetches don't count.
+  const loaded = [...document.querySelectorAll('img')].filter(i => (i.currentSrc || i.src || '').includes('/preview/') && i.complete && i.naturalWidth > 0)
+    .map(i => endOf[i.currentSrc || i.src]).filter(x => x != null);
+  previews.firstLoaded = loaded.length ? Math.min(...loaded) : null;
   // Frame rate over the last 3 s: the editor redraws every frame, so this is
   // what panning and tools feel like once the blueprint is in.
   const now = performance.now();
@@ -453,7 +476,6 @@ async function measureLoad(
   let spriteSigSince = Date.now();
   for (;;) {
     await new Promise(r => setTimeout(r, 500));
-    let now = Date.now();
     let spritesStable = true;
     if (caseDef.kind === 'editor') {
       const sig = await s('Runtime.evaluate', {
@@ -464,22 +486,30 @@ async function measureLoad(
         r => r.result.value,
         () => ''
       );
+      // Timestamped when the count was observed, after the evaluate returned.
+      const seen = Date.now();
       if (sig !== spriteSig) {
         spriteSig = sig;
-        spriteSigSince = now;
+        spriteSigSince = seen;
       }
-      spritesStable = sig !== '' && now - spriteSigSince >= STABLE_SPRITES_MS;
+      spritesStable = sig !== '' && seen - spriteSigSince >= STABLE_SPRITES_MS;
     }
     // Network state read after the evaluate above, so nothing that arrived
     // while it was pending is missed.
-    now = Date.now();
-    const inflight = [...reqs.values()].filter(r => !r.done && now - r.started < 15000).length;
-    const quiet = inflight === 0 && now - lastActivity >= QUIET_MS;
-    if (quiet && spritesStable && now - t0 > 2000) break;
+    const now = Date.now();
     if (now - t0 > LOAD_TIMEOUT_MS) {
       timedOut = true;
       break;
     }
+    // A request open for over 15 s is treated as long-lived (analytics
+    // beacons, keep-alive fetches) and stops holding the load open. Requests
+    // still open when the load ends are counted as `requests.unfinished`, so
+    // their missing bytes are visible.
+    const inflight = [...reqs.values()].filter(
+      r => !r.done && now - r.started < LONG_LIVED_MS
+    ).length;
+    const quiet = inflight === 0 && now - lastActivity >= QUIET_MS;
+    if (quiet && spritesStable && now - t0 > 2000) break;
   }
 
   const page = await evalJson(COLLECT);
@@ -494,16 +524,27 @@ async function measureLoad(
 
   for (const [id, r] of reqs)
     if (r.rawStatus === undefined && rawStatus.has(id)) r.rawStatus = rawStatus.get(id);
-  return summarizeLoad({ reqs, page, caseDef, base, timedOut, jsCoverage });
+  // The final main document (after any redirect hops). An error page such as
+  // a 503 is a failed sample, not a fast load.
+  const doc = reqs.get(nav.loaderId);
+  const documentStatus = doc ? doc.status : null;
+  const load = summarizeLoad({ reqs, page, caseDef, base, timedOut, jsCoverage });
+  load.documentStatus = documentStatus;
+  if (documentStatus >= 400) load.failedDocument = true;
+  return load;
 }
 
 function coverageSummary(result, scripts, base) {
   const out = {};
   for (const sc of result) {
-    if (!sc.url || !sc.url.startsWith(base) || !/\.js$/.test(new URL(sc.url).pathname)) continue;
-    const name = new URL(sc.url).pathname
-      .replace(/^\//, '')
-      .replace(/[.-][0-9a-f]{16,}\.js$/, '.js');
+    let parsed;
+    try {
+      parsed = new URL(sc.url);
+    } catch {
+      continue;
+    }
+    if (parsed.origin !== new URL(base).origin || !/\.js$/.test(parsed.pathname)) continue;
+    const name = u.pathname.replace(/^\//, '').replace(/[.-][0-9a-f]{16,}\.js$/, '.js');
     const len = (scripts.get(sc.scriptId) || {}).length || 0;
     if (!len) continue;
     // Function-granularity ranges: nested ranges override their parent, so walk
@@ -533,6 +574,7 @@ function summarizeLoad({ reqs, page, caseDef, base, timedOut, jsCoverage }) {
   let cached = 0;
   let revalidated = 0;
   let failed = 0;
+  const unfinished = rows.filter(r => !r.done).length;
   const encodings = {};
   const cfCache = {};
   for (const r of rows) {
@@ -596,7 +638,7 @@ function summarizeLoad({ reqs, page, caseDef, base, timedOut, jsCoverage }) {
   };
   let previews = null;
   if (caseDef.kind === 'social') {
-    timings.firstPreview = endOf(/\/api\/blueprints\/[^/]+\/preview\//);
+    timings.firstPreview = round(page && page.previews && page.previews.firstLoaded);
     timings.aboveFoldPreviews = round(page && page.previews && page.previews.aboveFoldDone);
     previews = page && page.previews;
   }
@@ -638,6 +680,7 @@ function summarizeLoad({ reqs, page, caseDef, base, timedOut, jsCoverage }) {
       fromCache: cached,
       revalidated304: revalidated,
       failed,
+      unfinished,
     },
     transfer,
     decoded,
@@ -658,12 +701,12 @@ const round = x => (typeof x === 'number' && isFinite(x) ? Math.round(x) : null)
 
 // ---------------------------------------------------------------- one case
 
-async function runCase(name, args) {
+// Pushes each load into `loads` as it completes, so a later failure keeps it.
+async function runCase(name, args, loads) {
   const caseDef = CASES[name];
   const url = args.base + caseDef.path;
   const session = await bbCreateSession(args.region);
   console.error(`[${name}] session ${session.id} (${args.region})`);
-  const loads = [];
   let cdp = null;
   try {
     cdp = await Cdp.connect(session.connectUrl);
@@ -696,7 +739,7 @@ async function runCase(name, args) {
           ...r,
         });
         console.error(
-          `[${name}] run ${run} ${cache}: ${r.requests.total} req, ${(r.transfer / 1024).toFixed(0)} KB, ${JSON.stringify(r.timings)}${r.timedOut ? ' TIMEOUT' : ''}`
+          `[${name}] run ${run} ${cache}: ${r.requests.total} req, ${(r.transfer / 1024).toFixed(0)} KB, ${JSON.stringify(r.timings)}${r.timedOut ? ' TIMEOUT' : ''}${r.failedDocument ? ` HTTP ${r.documentStatus}` : ''}`
         );
       }
       await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
@@ -732,7 +775,6 @@ async function runCase(name, args) {
     if (cdp) cdp.close();
     await bbRelease(session);
   }
-  return loads;
 }
 
 // ---------------------------------------------------------------- summary
@@ -753,7 +795,9 @@ export function summarize(loads) {
   const out = {};
   for (const l of loads) {
     if (l.cache === 'coverage') {
-      (out[l.case] = out[l.case] || {}).coverage = l.jsCoverage;
+      const c = (out[l.case] = out[l.case] || {});
+      c.coverage = l.jsCoverage;
+      c.coverageTimedOut = !!l.timedOut;
       continue;
     }
     const key = l.cache;
@@ -762,16 +806,21 @@ export function summarize(loads) {
   }
   const summary = {};
   for (const [name, c] of Object.entries(out)) {
-    summary[name] = { path: CASES[name] ? CASES[name].path : null, coverage: c.coverage || null };
+    summary[name] = {
+      path: CASES[name] ? CASES[name].path : null,
+      coverage: c.coverage || null,
+      coverageTimedOut: c.coverageTimedOut || false,
+    };
     for (const cache of ['cold', 'warm']) {
-      // Medians from completed loads only; a timed-out load is counted, not averaged in.
+      // Medians from completed loads only; a timed-out load, or one whose
+      // document came back as an HTTP error, is counted, not averaged in.
       const all = c[cache] || [];
-      const ls = all.filter(l => !l.timedOut);
+      const ls = all.filter(l => !l.timedOut && !l.failedDocument);
       if (!all.length) continue;
       if (!ls.length) {
         summary[name][`${cache}TimedOut`] = all.length;
         console.error(
-          `warning: ${name} ${cache}: all ${all.length} loads timed out; no completed sample`
+          `warning: ${name} ${cache}: none of ${all.length} loads completed (timed out or HTTP error); no sample`
         );
         continue;
       }
@@ -779,7 +828,8 @@ export function summarize(loads) {
       const timingKeys = [...new Set(ls.flatMap(l => Object.keys(l.timings)))];
       summary[name][cache] = {
         runs: all.length,
-        timedOut: all.length - ls.length,
+        timedOut: all.filter(l => l.timedOut).length,
+        failedDocument: all.filter(l => l.failedDocument).length,
         requests: spread(ls.map(l => l.requests.total)),
         requestsNetwork: spread(ls.map(l => l.requests.network)),
         revalidated304: spread(ls.map(l => l.requests.revalidated304)),
@@ -969,7 +1019,7 @@ export function printMarkdown(summary, compareTo) {
           const f = n =>
             v[n] && v[n].bytes ? `${Math.round((100 * v[n].usedBytes) / v[n].bytes)}%` : '–';
           return [
-            c,
+            summary[c].coverageTimedOut ? `${c} (timed out, partial)` : c,
             tot ? `${kb(used)} / ${kb(tot)} (${Math.round((100 * used) / tot)}%)` : '–',
             f('main.js'),
             f('scripts.js'),
@@ -1049,33 +1099,49 @@ export function printMarkdown(summary, compareTo) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  // Read before measuring, in case --out names the same file.
   const compareTo = args.compare ? JSON.parse(fs.readFileSync(args.compare, 'utf8')).summary : null;
   let data;
+  let failure = null;
   if (args.summarize) {
     data = JSON.parse(fs.readFileSync(args.summarize, 'utf8'));
   } else {
+    const measuredAt = new Date().toISOString();
+    // An explicit --out is relative to the working directory; the default is
+    // unique per run (UTC timestamp) under the repository's perf-results/.
+    const out = args.out
+      ? path.resolve(args.out)
+      : path.join(
+          REPO_ROOT,
+          'perf-results',
+          `${measuredAt.replace(/[:.]/g, '-').replace(/-\d{3}Z$/, 'Z')}-${args.region}.json`
+        );
+    if (args.compare && path.resolve(args.compare) === out)
+      throw new Error('--out names the --compare file; that would overwrite the baseline');
     const loads = [];
-    for (const name of args.cases) loads.push(...(await runCase(name, args)));
+    try {
+      for (const name of args.cases) await runCase(name, args, loads);
+    } catch (e) {
+      failure = e;
+    }
     data = {
-      measuredAt: new Date().toISOString(),
+      measuredAt,
       base: args.base,
       region: args.region,
       runs: args.runs,
       blueprints: BLUEPRINTS,
       loads,
     };
+    if (failure) data.partial = { error: String(failure.message || failure) };
     data.summary = summarize(loads);
-    const out =
-      args.out || path.join('perf-results', `${data.measuredAt.slice(0, 10)}-${args.region}.json`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, JSON.stringify(data, null, 1));
-    console.error(`wrote ${out}`);
+    console.error(`wrote ${out}${failure ? ' (partial: the run failed, see below)' : ''}`);
   }
   console.log(
     `Measured ${data.measuredAt} against ${data.base}, Browserbase region ${data.region}, ${data.runs} runs per case`
   );
   console.log(printMarkdown(data.summary || summarize(data.loads), compareTo));
+  if (failure) throw failure;
 }
 
 main().catch(e => {
