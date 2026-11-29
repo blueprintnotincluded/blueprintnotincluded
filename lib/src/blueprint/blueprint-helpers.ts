@@ -3,11 +3,16 @@ import { BlueprintItemWire } from './blueprint-item-wire';
 import { BlueprintItemTile } from './blueprint-item-tile';
 import { BlueprintItemElement } from './blueprint-item-element';
 import { OniItem } from '../oni-item';
+import { currentPrefabId } from './replaced-prefab-ids';
 
 export class BlueprintHelpers {
   static createInstance(id: string): BlueprintItem | null {
     let newTemplateItem;
     let oniItem: OniItem;
+
+    // A building whose mod was replaced loads as its replacement, under the new id, so
+    // the blueprint saves and exports with that id (REPLACED_PREFAB_IDS).
+    id = currentPrefabId(id);
 
     // OniItem.getOniItem throws rather than returning undefined, so a
     // building id absent from the current database (legacy save, stripped

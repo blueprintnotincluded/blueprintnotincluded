@@ -1,4 +1,4 @@
-import { deriveBlueprintMods, OniItem } from '../../../lib/index';
+import { currentPrefabId, deriveBlueprintMods, OniItem } from '../../../lib/index';
 
 // Server-side mod derivation: the client never supplies `mods` — this is the
 // only writer (same policy as `rooms`). Requires the game database to be
@@ -19,7 +19,7 @@ function getModByPrefabId(): Map<string, string> {
 export function deriveMods(data: unknown): string[] {
   try {
     const items = (data as { blueprintItems?: { id?: unknown }[] })?.blueprintItems ?? [];
-    const prefabIds = items.map(b => String(b.id));
+    const prefabIds = items.map(b => currentPrefabId(String(b.id)));
     return deriveBlueprintMods(prefabIds, getModByPrefabId());
   } catch {
     return [];

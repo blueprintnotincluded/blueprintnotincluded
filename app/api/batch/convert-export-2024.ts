@@ -160,11 +160,10 @@ export const PINNED_ICONS: { [prefabId: string]: PinnedIcon } = {};
 // records take over. A carried mod that the previous database does not have, or whose
 // build-menu category or icon has gone, fails the import too.
 //
-// Added for the U60 (2026-11-22) export, which came before these four mods updated.
+// Added for the U60 (2026-11-22) export, which came before these three mods updated.
 // ---------------------------------------------------------------------------
 export const RETAINED_MODS: { [modId: string]: string } = {
   '2094698134': 'Airlock Door',
-  '1840755803': 'Buildable Natural Tile',
   '1887986467': 'Smart Pumps',
   '3113986230': 'Wall Pumps',
 };
