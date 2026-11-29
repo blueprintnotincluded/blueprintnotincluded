@@ -2,16 +2,19 @@
 
 Two tools measure what the site costs a visitor: one loads production pages in
 a real browser, the other breaks the production bundle down by source. Their
-output is per-run data and stays out of git: it goes to `perf-results/`
-(gitignored). Compare a change against a run you made before it, from the same
-region, rather than against numbers written down here.
+output is per-run data and stays out of git. Page-load runs go to
+`perf-results/` at the repository root (gitignored), one file per run named
+by its UTC start time and region. The bundle breakdown goes to
+`frontend/dist/perf/bundle-breakdown.json`, beside the build it describes.
+Compare a change against a run you made before it, from the same region,
+rather than against numbers written down here.
 
 ## Page loads: `scripts/perf/measure-pages.mjs`
 
 ```bash
 # 6 cases × 3 runs × (cold + warm) + one coverage load per case: 42 loads,
 # about 7 minutes and under 10 browser-minutes. Needs BROWSERBASE_API_KEY.
-node scripts/perf/measure-pages.mjs                      # writes perf-results/<date>-us-east-1.json
+node scripts/perf/measure-pages.mjs                      # writes perf-results/<UTC time>-us-east-1.json
 node scripts/perf/measure-pages.mjs --compare perf-results/<earlier>.json
 node scripts/perf/measure-pages.mjs --region ap-southeast-1 --runs 1 --cases discover,editor-large
 node scripts/perf/measure-pages.mjs --summarize perf-results/<file>.json   # re-print, loads nothing
@@ -26,7 +29,12 @@ DevTools Protocol; it needs nothing beyond Node 24. For each run it:
 
 A load counts as finished once no request has started or finished for 3 s. On
 the editor, the sprite counts must also have stayed unchanged for 3 s. A load
-is cut off at 90 s. It changes nothing on the site, but every editor and
+is cut off at 90 s. A request open for more than 15 s counts as long-lived
+(analytics, keep-alive) and doesn't hold the load open; requests still open at
+the end are counted in `requests.unfinished`. A load that times out, or whose
+document is an HTTP error, is counted but left out of the medians. If a case
+fails partway, the loads finished so far are still written, marked `partial`,
+and the script exits non-zero. It changes nothing on the site, but every editor and
 details load counts as a view of that blueprint. Keep the volume to a few
 dozen loads.
 
