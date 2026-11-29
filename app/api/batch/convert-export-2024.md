@@ -262,7 +262,9 @@ the mod last loaded in.
 It audits itself like a pin. The import reports `retained mods` and fails when a listed mod
 is in the export again (drop the entry; the fresh records take over), when the previous
 database has no such mod, when one of its prefabs now comes from somewhere else, when its
-build-menu category is gone, or when a kept icon is missing from `frontend/src/assets/ui_image/`.
+build-menu category is gone, or when a kept icon is missing from `frontend/src/assets/ui_image/`. Any of these stops the import
+before it writes anything, because the files it would replace are the only copy the next
+run can carry the mod from.
 
 **Retained today** (since the U60 export of 2026-11-22): Airlock Door `2094698134`,
 Buildable Natural Tile `1840755803`, Smart Pumps `1887986467`, Wall Pumps `3113986230`.
