@@ -1588,6 +1588,14 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     iconPartProblems.length +
     (hasUiImageRects ? 0 : 1) +
     (hasPoStrings ? 0 : 1);
+  // A retained mod that could not be carried stops the import before anything is
+  // written: the database and ui_image/ about to be replaced are the only snapshot the
+  // next run can carry the mod from, and writing would drop it from both.
+  if (retainedMods.problems.length || retainedIconsMissing.length) {
+    console.log('--- import stopped before writing: a retained mod could not be carried (see above) ---');
+    process.exitCode = 1;
+    return;
+  }
   if (problems > 0) {
     console.log('--- import completed WITH WARNINGS:', problems, 'issue(s) above ---');
     process.exitCode = 1;
