@@ -1157,7 +1157,7 @@
     },
     {
       "DefaultAnimState": "off",
-      "name": "<link=\"ASTRONAUTTRAININGCENTER\">Space Cadet Centrifuge</link>",
+      "name": "<link=\"ASTRONAUTTRAININGCENTER\">Space Racer</link>",
       "prefabId": "AstronautTrainingCenter",
       "kanimPrefix": "AstronautTrainingCenter_",
       "textureName": "AstronautTrainingCenter",
@@ -1168,7 +1168,7 @@
       "isBridge": false,
       "drawSolid": false,
       "dragBuild": false,
-      "deprecated": true,
+      "deprecated": false,
       "debugOnly": false,
       "backColor": 16777215,
       "sizeInCells": {
@@ -1187,12 +1187,14 @@
         "y": 1
       },
       "dlcIds": [],
-      "roomTags": [],
+      "roomTags": [
+        "RecBuilding"
+      ],
       "uiImageRect": {
-        "x": -0.14,
+        "x": -0.145,
         "y": -0.045,
-        "w": 5.25,
-        "h": 4.765
+        "w": 5.255,
+        "h": 4.77
       },
       "buildLocationRule": 1,
       "utilities": [
@@ -1213,19 +1215,16 @@
           "isSecondary": false
         }
       ],
-      "settings": {
-        "prioritizable": true
-      },
       "uiScreens": [],
       "sprites": {
         "groupName": "all sprites",
         "spriteNames": []
       },
       "materialCategory": [
-        "Metal"
+        "RefinedMetal"
       ],
       "materialMass": [
-        400
+        800
       ]
     },
     {
@@ -6281,7 +6280,7 @@
       "uiImageRect": {
         "x": -0.23,
         "y": 0.445,
-        "w": 1.465,
+        "w": 1.46,
         "h": 0.595
       },
       "buildLocationRule": 3,
@@ -9884,7 +9883,7 @@
         "w": 1.025,
         "h": 1.025
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -10022,7 +10021,7 @@
         "w": 1.035,
         "h": 6.015
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -10432,10 +10431,10 @@
         "Submergible"
       ],
       "uiImageRect": {
-        "x": -0.68,
-        "y": -2.175,
-        "w": 1.85,
-        "h": 5.43
+        "x": -0.37,
+        "y": -0.06,
+        "w": 1.695,
+        "h": 3.315
       },
       "buildLocationRule": 0,
       "utilities": [],
@@ -11473,6 +11472,157 @@
       "materialMass": [
         100,
         1
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"FORGETOOLS\">Forge Tools</link>",
+      "prefabId": "ForgeTools",
+      "kanimPrefix": "ForgeTools_",
+      "textureName": "ForgeTools",
+      "uiImage": "ForgeTools",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 1,
+        "y": 2
+      },
+      "sceneLayer": 19,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [
+        "SupportBuilding"
+      ],
+      "uiImageRect": {
+        "x": -0.145,
+        "y": -0.075,
+        "w": 1.32,
+        "h": 2.295
+      },
+      "buildLocationRule": 1,
+      "utilities": [],
+      "areasOfEffect": [
+        {
+          "kind": "operationRange",
+          "source": "RangeVisualizer",
+          "shape": "rect",
+          "origin": {
+            "x": 0,
+            "y": 0
+          },
+          "blockedBySolids": true,
+          "cells": [
+            [
+              -4,
+              0
+            ],
+            [
+              -3,
+              0
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              -4,
+              1
+            ],
+            [
+              -3,
+              1
+            ],
+            [
+              -2,
+              1
+            ],
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              4,
+              1
+            ]
+          ],
+          "rectMin": {
+            "x": -4,
+            "y": 0
+          },
+          "rectMax": {
+            "x": 4,
+            "y": 1
+          }
+        }
+      ],
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Ceramic",
+        "RefinedMetal"
+      ],
+      "materialMass": [
+        600,
+        200
       ]
     },
     {
@@ -13937,7 +14087,7 @@
         "w": 1.02,
         "h": 1.025
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -15163,10 +15313,10 @@
         "Submergible"
       ],
       "uiImageRect": {
-        "x": 0.075,
-        "y": -0.09,
-        "w": 3.845,
-        "h": 3.855
+        "x": 0.08,
+        "y": -0.095,
+        "w": 3.84,
+        "h": 3.86
       },
       "buildLocationRule": 1,
       "utilities": [],
@@ -15565,10 +15715,10 @@
         "Submergible"
       ],
       "uiImageRect": {
-        "x": 0.075,
-        "y": -0.09,
-        "w": 3.845,
-        "h": 3.855
+        "x": 0.08,
+        "y": -0.095,
+        "w": 3.84,
+        "h": 3.86
       },
       "buildLocationRule": 1,
       "utilities": [
@@ -17072,6 +17222,167 @@
       },
       "materialCategory": [
         "Metal"
+      ],
+      "materialMass": [
+        200
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"KITCHENTOOLS\">Cooking Tools</link>",
+      "prefabId": "KitchenTools",
+      "kanimPrefix": "KitchenTools_",
+      "textureName": "KitchenTools",
+      "uiImage": "KitchenTools",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 3,
+        "y": 1
+      },
+      "sceneLayer": 19,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [
+        "SupportBuilding"
+      ],
+      "uiImageRect": {
+        "x": 0.005,
+        "y": -0.1,
+        "w": 3.055,
+        "h": 1.145
+      },
+      "buildLocationRule": 19,
+      "utilities": [],
+      "areasOfEffect": [
+        {
+          "kind": "operationRange",
+          "source": "RangeVisualizer",
+          "shape": "rect",
+          "origin": {
+            "x": 0,
+            "y": -1
+          },
+          "blockedBySolids": true,
+          "cells": [
+            [
+              -3,
+              -2
+            ],
+            [
+              -2,
+              -2
+            ],
+            [
+              -1,
+              -2
+            ],
+            [
+              0,
+              -2
+            ],
+            [
+              1,
+              -2
+            ],
+            [
+              2,
+              -2
+            ],
+            [
+              3,
+              -2
+            ],
+            [
+              -3,
+              -1
+            ],
+            [
+              -2,
+              -1
+            ],
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              3,
+              -1
+            ],
+            [
+              -3,
+              0
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "rectMin": {
+            "x": -3,
+            "y": -1
+          },
+          "rectMax": {
+            "x": 3,
+            "y": 1
+          }
+        }
+      ],
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "RefinedMetal"
       ],
       "materialMass": [
         200
@@ -19669,9 +19980,9 @@
       ],
       "uiImageRect": {
         "x": -0.5,
-        "y": 0.065,
-        "w": 2.545,
-        "h": 3.43
+        "y": 0.07,
+        "w": 2.54,
+        "h": 3.425
       },
       "buildLocationRule": 0,
       "utilities": [],
@@ -26247,9 +26558,9 @@
       ],
       "uiImageRect": {
         "x": -1.435,
-        "y": -0.375,
+        "y": -0.38,
         "w": 7.425,
-        "h": 5.48
+        "h": 5.485
       },
       "buildLocationRule": 12,
       "utilities": [],
@@ -26828,7 +27139,7 @@
       "uiImageRect": {
         "x": -0.145,
         "y": -0.1,
-        "w": 1.69,
+        "w": 1.695,
         "h": 2.12
       },
       "buildLocationRule": 1,
@@ -27906,7 +28217,7 @@
       "backColor": 16777215,
       "sizeInCells": {
         "x": 3,
-        "y": 4
+        "y": 3
       },
       "sceneLayer": 19,
       "objectLayer": 1,
@@ -28702,7 +29013,7 @@
         "w": 4.11,
         "h": 1.08
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [
         {
           "offset": {
@@ -29481,7 +29792,7 @@
         "w": 2.03,
         "h": 3.03
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -29536,7 +29847,7 @@
         "w": 2.03,
         "h": 3.03
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -29593,7 +29904,7 @@
         "w": 3.03,
         "h": 2.03
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -29648,7 +29959,7 @@
         "w": 1.03,
         "h": 1.03
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -29703,7 +30014,7 @@
         "w": 1.025,
         "h": 1.025
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -29758,7 +30069,7 @@
         "w": 1.025,
         "h": 1.025
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -30616,6 +30927,7 @@
         }
       ],
       "settings": {
+        "prioritizable": true,
         "userNameable": true
       },
       "uiScreens": [],
@@ -30628,6 +30940,125 @@
       ],
       "materialMass": [
         400
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"RESEARCHARCHIVES\">Study Tools</link>",
+      "prefabId": "ResearchArchives",
+      "kanimPrefix": "ResearchArchives_",
+      "textureName": "ResearchArchives",
+      "uiImage": "ResearchArchives",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": true,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 1,
+        "y": 4
+      },
+      "sceneLayer": 19,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [
+        "SupportBuilding"
+      ],
+      "uiImageRect": {
+        "x": -0.275,
+        "y": -0.1,
+        "w": 1.375,
+        "h": 4.125
+      },
+      "buildLocationRule": 1,
+      "utilities": [],
+      "areasOfEffect": [
+        {
+          "kind": "operationRange",
+          "source": "RangeVisualizer",
+          "shape": "rect",
+          "origin": {
+            "x": 0,
+            "y": 0
+          },
+          "blockedBySolids": true,
+          "cells": [
+            [
+              -2,
+              0
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              -2,
+              1
+            ],
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "rectMin": {
+            "x": -2,
+            "y": 0
+          },
+          "rectMax": {
+            "x": 2,
+            "y": 1
+          }
+        }
+      ],
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "BuildableRaw",
+        "BuildingFiber"
+      ],
+      "materialMass": [
+        400,
+        2
       ]
     },
     {
@@ -32021,7 +32452,7 @@
         "x": -0.04,
         "y": -0.11,
         "w": 3.16,
-        "h": 3.095
+        "h": 3.1
       },
       "buildLocationRule": 1,
       "utilities": [
@@ -32187,6 +32618,65 @@
       ],
       "materialMass": [
         200
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"SANDBOXBUILDING\">Sandpit</link>",
+      "prefabId": "SandboxBuilding",
+      "kanimPrefix": "SandboxBuilding_",
+      "textureName": "SandboxBuilding",
+      "uiImage": "SandboxBuilding",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 3,
+        "y": 3
+      },
+      "sceneLayer": 19,
+      "objectLayer": 1,
+      "permittedRotations": 3,
+      "viewMode": 7,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [
+        "DLC5_ID"
+      ],
+      "roomTags": [
+        "RecBuilding"
+      ],
+      "uiImageRect": {
+        "x": -0.08,
+        "y": -0.055,
+        "w": 3.165,
+        "h": 2.95
+      },
+      "buildLocationRule": 0,
+      "utilities": [],
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "BuildableRaw",
+        "Sand"
+      ],
+      "materialMass": [
+        200,
+        800
       ]
     },
     {
@@ -36081,14 +36571,6 @@
         {
           "offset": {
             "x": 0,
-            "y": 0
-          },
-          "type": 0,
-          "isSecondary": false
-        },
-        {
-          "offset": {
-            "x": 0,
             "y": 1
           },
           "type": 7,
@@ -37900,10 +38382,10 @@
         "Submergible"
       ],
       "uiImageRect": {
-        "x": 0.075,
-        "y": -0.09,
-        "w": 3.845,
-        "h": 3.855
+        "x": 0.08,
+        "y": -0.095,
+        "w": 3.84,
+        "h": 3.86
       },
       "buildLocationRule": 1,
       "utilities": [
@@ -38145,7 +38627,7 @@
         "w": 1.4,
         "h": 1.4
       },
-      "buildLocationRule": 7,
+      "buildLocationRule": 0,
       "utilities": [],
       "uiScreens": [],
       "sprites": {
@@ -38250,6 +38732,65 @@
         "BuildableRaw"
       ],
       "materialMass": [
+        100
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"TRAMPOLINE\">Trampoline</link>",
+      "prefabId": "Trampoline",
+      "kanimPrefix": "Trampoline_",
+      "textureName": "Trampoline",
+      "uiImage": "Trampoline",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 2,
+        "y": 4
+      },
+      "sceneLayer": 19,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [
+        "DLC5_ID"
+      ],
+      "roomTags": [
+        "RecBuilding"
+      ],
+      "uiImageRect": {
+        "x": -0.61,
+        "y": -0.055,
+        "w": 3.22,
+        "h": 4.03
+      },
+      "buildLocationRule": 1,
+      "utilities": [],
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "RefinedMetal",
+        "Rubber"
+      ],
+      "materialMass": [
+        200,
         100
       ]
     },
@@ -38742,9 +39283,7 @@
         "x": 1,
         "y": 1
       },
-      "dlcIds": [
-        "DLC5_ID"
-      ],
+      "dlcIds": [],
       "roomTags": [
         "RanchStationType",
         "Submergible"
@@ -40664,6 +41203,217 @@
     },
     {
       "DefaultAnimState": "off",
+      "name": "<link=\"WORKSHOPTOOLS\">Workshop Tools</link>",
+      "prefabId": "WorkshopTools",
+      "kanimPrefix": "WorkshopTools_",
+      "textureName": "WorkshopTools",
+      "uiImage": "WorkshopTools",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 3,
+        "y": 1
+      },
+      "sceneLayer": 19,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [
+        "SupportBuilding"
+      ],
+      "uiImageRect": {
+        "x": -0.03,
+        "y": 0.005,
+        "w": 3.095,
+        "h": 1.095
+      },
+      "buildLocationRule": 19,
+      "utilities": [],
+      "areasOfEffect": [
+        {
+          "kind": "operationRange",
+          "source": "RangeVisualizer",
+          "shape": "rect",
+          "origin": {
+            "x": 0,
+            "y": 0
+          },
+          "blockedBySolids": true,
+          "cells": [
+            [
+              -5,
+              -2
+            ],
+            [
+              -4,
+              -2
+            ],
+            [
+              -3,
+              -2
+            ],
+            [
+              -2,
+              -2
+            ],
+            [
+              -1,
+              -2
+            ],
+            [
+              0,
+              -2
+            ],
+            [
+              1,
+              -2
+            ],
+            [
+              2,
+              -2
+            ],
+            [
+              3,
+              -2
+            ],
+            [
+              4,
+              -2
+            ],
+            [
+              5,
+              -2
+            ],
+            [
+              -5,
+              -1
+            ],
+            [
+              -4,
+              -1
+            ],
+            [
+              -3,
+              -1
+            ],
+            [
+              -2,
+              -1
+            ],
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              3,
+              -1
+            ],
+            [
+              4,
+              -1
+            ],
+            [
+              5,
+              -1
+            ],
+            [
+              -5,
+              0
+            ],
+            [
+              -4,
+              0
+            ],
+            [
+              -3,
+              0
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ]
+          ],
+          "rectMin": {
+            "x": -5,
+            "y": -2
+          },
+          "rectMax": {
+            "x": 5,
+            "y": 0
+          }
+        }
+      ],
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Metal",
+        "BuildingWood"
+      ],
+      "materialMass": [
+        400,
+        100
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
       "name": "<link=\"CREATUREAIRTRAP\">Airborne Critter Trap</link>",
       "prefabId": "CreatureAirTrap",
       "kanimPrefix": "CreatureAirTrap_",
@@ -41127,158 +41877,6 @@
     },
     {
       "DefaultAnimState": "off",
-      "name": "<link=\"PAIRLOCKDOOR\">Airlock Door</link>",
-      "prefabId": "PAirlockDoor",
-      "kanimPrefix": "PAirlockDoor_",
-      "textureName": "PAirlockDoor",
-      "uiImage": "PAirlockDoor",
-      "isTile": true,
-      "isFoundation": true,
-      "isUtility": false,
-      "isBridge": false,
-      "drawSolid": false,
-      "dragBuild": false,
-      "deprecated": false,
-      "debugOnly": false,
-      "backColor": 16777215,
-      "sizeInCells": {
-        "x": 3,
-        "y": 2
-      },
-      "sceneLayer": 16,
-      "objectLayer": 1,
-      "permittedRotations": 0,
-      "viewMode": 0,
-      "tileableLeftRight": false,
-      "tileableTopBottom": false,
-      "connectionSprites": false,
-      "connectionScale": {
-        "x": 1,
-        "y": 1
-      },
-      "dlcIds": [],
-      "roomTags": [],
-      "mod": "2094698134",
-      "modTitle": "Airlock Door",
-      "uiImageRect": {
-        "x": -0.015,
-        "y": -0.095,
-        "w": 3.095,
-        "h": 2.22
-      },
-      "buildLocationRule": 6,
-      "utilities": [
-        {
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "type": 0,
-          "isSecondary": false
-        },
-        {
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "type": 6,
-          "isSecondary": false
-        }
-      ],
-      "settings": {
-        "prioritizable": true
-      },
-      "uiScreens": [],
-      "sprites": {
-        "groupName": "all sprites",
-        "spriteNames": []
-      },
-      "materialCategory": [
-        "RefinedMetal"
-      ],
-      "materialMass": [
-        400
-      ]
-    },
-    {
-      "DefaultAnimState": "off",
-      "name": "<link=\"PAIRLOCKDOORINSULATED\">Insulated Airlock Door</link>",
-      "prefabId": "PAirlockDoorInsulated",
-      "kanimPrefix": "PAirlockDoorInsulated_",
-      "textureName": "PAirlockDoorInsulated",
-      "uiImage": "PAirlockDoorInsulated",
-      "isTile": true,
-      "isFoundation": true,
-      "isUtility": false,
-      "isBridge": false,
-      "drawSolid": false,
-      "dragBuild": false,
-      "deprecated": false,
-      "debugOnly": false,
-      "backColor": 16777215,
-      "sizeInCells": {
-        "x": 3,
-        "y": 2
-      },
-      "sceneLayer": 16,
-      "objectLayer": 1,
-      "permittedRotations": 0,
-      "viewMode": 0,
-      "tileableLeftRight": false,
-      "tileableTopBottom": false,
-      "connectionSprites": false,
-      "connectionScale": {
-        "x": 1,
-        "y": 1
-      },
-      "dlcIds": [],
-      "roomTags": [],
-      "mod": "2094698134",
-      "modTitle": "Airlock Door",
-      "uiImageRect": {
-        "x": -0.015,
-        "y": -0.095,
-        "w": 3.095,
-        "h": 2.22
-      },
-      "buildLocationRule": 6,
-      "utilities": [
-        {
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "type": 0,
-          "isSecondary": false
-        },
-        {
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "type": 6,
-          "isSecondary": false
-        }
-      ],
-      "settings": {
-        "prioritizable": true
-      },
-      "uiScreens": [],
-      "sprites": {
-        "groupName": "all sprites",
-        "spriteNames": []
-      },
-      "materialCategory": [
-        "Insulator",
-        "RefinedMetal"
-      ],
-      "materialMass": [
-        400,
-        100
-      ]
-    },
-    {
-      "DefaultAnimState": "off",
       "name": "<link=\"MJSPLITTERMKIIGAS\">AeroSplitter Mk.II</link>",
       "prefabId": "MJSplitterMKIIGas",
       "kanimPrefix": "MJSplitterMKIIGas_",
@@ -41572,6 +42170,121 @@
       ],
       "materialMass": [
         200
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"NCNATURALBACKWALL\">Natural Backwall</link>",
+      "prefabId": "NC_NaturalBackwall",
+      "kanimPrefix": "NC_NaturalBackwall_",
+      "textureName": "NC_NaturalBackwall",
+      "uiImage": "NC_NaturalBackwall",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 1,
+        "y": 1
+      },
+      "sceneLayer": 1,
+      "objectLayer": 2,
+      "permittedRotations": 2,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [
+        "Submergible"
+      ],
+      "mod": "3749231019",
+      "modTitle": "Natural Construction - Tiles and Backwalls",
+      "uiImageRect": {
+        "x": -0.015,
+        "y": -0.01,
+        "w": 1.025,
+        "h": 1.025
+      },
+      "buildLocationRule": 7,
+      "utilities": [],
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Solid"
+      ],
+      "materialMass": [
+        100
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"NCNATURALTILE\">Natural Tile</link>",
+      "prefabId": "NC_NaturalTile",
+      "kanimPrefix": "NC_NaturalTile_",
+      "textureName": "NC_NaturalTile",
+      "uiImage": "NC_NaturalTile",
+      "isTile": true,
+      "isFoundation": true,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": true,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 1,
+        "y": 1
+      },
+      "sceneLayer": 30,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [],
+      "mod": "3749231019",
+      "modTitle": "Natural Construction - Tiles and Backwalls",
+      "uiImageRect": {
+        "x": 0.055,
+        "y": 0.045,
+        "w": 0.92,
+        "h": 0.92
+      },
+      "buildLocationRule": 0,
+      "utilities": [],
+      "settings": {
+        "prioritizable": true
+      },
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Solid"
+      ],
+      "materialMass": [
+        100
       ]
     },
     {
@@ -42300,6 +43013,158 @@
       "materialMass": [
         50,
         25
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"PAIRLOCKDOOR\">Airlock Door</link>",
+      "prefabId": "PAirlockDoor",
+      "kanimPrefix": "PAirlockDoor_",
+      "textureName": "PAirlockDoor",
+      "uiImage": "PAirlockDoor",
+      "isTile": true,
+      "isFoundation": true,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 3,
+        "y": 2
+      },
+      "sceneLayer": 16,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [],
+      "mod": "2094698134",
+      "modTitle": "Airlock Door",
+      "uiImageRect": {
+        "x": -0.015,
+        "y": -0.095,
+        "w": 3.095,
+        "h": 2.22
+      },
+      "buildLocationRule": 6,
+      "utilities": [
+        {
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "type": 0,
+          "isSecondary": false
+        },
+        {
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "type": 6,
+          "isSecondary": false
+        }
+      ],
+      "settings": {
+        "prioritizable": true
+      },
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "RefinedMetal"
+      ],
+      "materialMass": [
+        400
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"PAIRLOCKDOORINSULATED\">Insulated Airlock Door</link>",
+      "prefabId": "PAirlockDoorInsulated",
+      "kanimPrefix": "PAirlockDoorInsulated_",
+      "textureName": "PAirlockDoorInsulated",
+      "uiImage": "PAirlockDoorInsulated",
+      "isTile": true,
+      "isFoundation": true,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 3,
+        "y": 2
+      },
+      "sceneLayer": 16,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [],
+      "mod": "2094698134",
+      "modTitle": "Airlock Door",
+      "uiImageRect": {
+        "x": -0.015,
+        "y": -0.095,
+        "w": 3.095,
+        "h": 2.22
+      },
+      "buildLocationRule": 6,
+      "utilities": [
+        {
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "type": 0,
+          "isSecondary": false
+        },
+        {
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "type": 6,
+          "isSecondary": false
+        }
+      ],
+      "settings": {
+        "prioritizable": true
+      },
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Insulator",
+        "RefinedMetal"
+      ],
+      "materialMass": [
+        400,
+        100
       ]
     },
     {
@@ -43074,12 +43939,12 @@
         "y": 0
       },
       "uvSize": {
-        "x": 1050,
-        "y": 953
+        "x": 1051,
+        "y": 954
       },
       "realSize": {
-        "x": 1050,
-        "y": 953
+        "x": 1051,
+        "y": 954
       },
       "pivot": {
         "x": 0.5,
@@ -44196,11 +45061,11 @@
         "y": 0
       },
       "uvSize": {
-        "x": 293,
+        "x": 292,
         "y": 119
       },
       "realSize": {
-        "x": 293,
+        "x": 292,
         "y": 119
       },
       "pivot": {
@@ -44922,12 +45787,12 @@
         "y": 0
       },
       "uvSize": {
-        "x": 370,
-        "y": 1086
+        "x": 339,
+        "y": 663
       },
       "realSize": {
-        "x": 370,
-        "y": 1086
+        "x": 339,
+        "y": 663
       },
       "pivot": {
         "x": 0.5,
@@ -45192,6 +46057,28 @@
       "realSize": {
         "x": 300,
         "y": 474
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "ForgeTools",
+      "textureName": "ForgeTools",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 264,
+        "y": 459
+      },
+      "realSize": {
+        "x": 264,
+        "y": 459
       },
       "pivot": {
         "x": 0.5,
@@ -46176,12 +47063,12 @@
         "y": 0
       },
       "uvSize": {
-        "x": 769,
-        "y": 771
+        "x": 768,
+        "y": 772
       },
       "realSize": {
-        "x": 769,
-        "y": 771
+        "x": 768,
+        "y": 772
       },
       "pivot": {
         "x": 0.5,
@@ -46198,12 +47085,12 @@
         "y": 0
       },
       "uvSize": {
-        "x": 769,
-        "y": 771
+        "x": 768,
+        "y": 772
       },
       "realSize": {
-        "x": 769,
-        "y": 771
+        "x": 768,
+        "y": 772
       },
       "pivot": {
         "x": 0.5,
@@ -46666,6 +47553,28 @@
       "realSize": {
         "x": 450,
         "y": 415
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "KitchenTools",
+      "textureName": "KitchenTools",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 611,
+        "y": 229
+      },
+      "realSize": {
+        "x": 611,
+        "y": 229
       },
       "pivot": {
         "x": 0.5,
@@ -47254,12 +48163,12 @@
         "y": 0
       },
       "uvSize": {
-        "x": 509,
-        "y": 686
+        "x": 508,
+        "y": 685
       },
       "realSize": {
-        "x": 509,
-        "y": 686
+        "x": 508,
+        "y": 685
       },
       "pivot": {
         "x": 0.5,
@@ -48993,11 +49902,11 @@
       },
       "uvSize": {
         "x": 1485,
-        "y": 1096
+        "y": 1097
       },
       "realSize": {
         "x": 1485,
-        "y": 1096
+        "y": 1097
       },
       "pivot": {
         "x": 0.5,
@@ -49168,11 +50077,11 @@
         "y": 0
       },
       "uvSize": {
-        "x": 338,
+        "x": 339,
         "y": 424
       },
       "realSize": {
-        "x": 338,
+        "x": 339,
         "y": 424
       },
       "pivot": {
@@ -50259,6 +51168,28 @@
       }
     },
     {
+      "name": "ResearchArchives",
+      "textureName": "ResearchArchives",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 275,
+        "y": 825
+      },
+      "realSize": {
+        "x": 275,
+        "y": 825
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
       "name": "ResearchCenter",
       "textureName": "ResearchCenter",
       "isIcon": true,
@@ -50709,11 +51640,11 @@
       },
       "uvSize": {
         "x": 632,
-        "y": 619
+        "y": 620
       },
       "realSize": {
         "x": 632,
-        "y": 619
+        "y": 620
       },
       "pivot": {
         "x": 0.5,
@@ -50758,6 +51689,28 @@
       "realSize": {
         "x": 537,
         "y": 624
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "SandboxBuilding",
+      "textureName": "SandboxBuilding",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 633,
+        "y": 590
+      },
+      "realSize": {
+        "x": 633,
+        "y": 590
       },
       "pivot": {
         "x": 0.5,
@@ -51940,12 +52893,12 @@
         "y": 0
       },
       "uvSize": {
-        "x": 769,
-        "y": 771
+        "x": 768,
+        "y": 772
       },
       "realSize": {
-        "x": 769,
-        "y": 771
+        "x": 768,
+        "y": 772
       },
       "pivot": {
         "x": 0.5,
@@ -52056,6 +53009,28 @@
       "realSize": {
         "x": 113,
         "y": 99
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "Trampoline",
+      "textureName": "Trampoline",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 644,
+        "y": 806
+      },
+      "realSize": {
+        "x": 644,
+        "y": 806
       },
       "pivot": {
         "x": 0.5,
@@ -52833,6 +53808,28 @@
       }
     },
     {
+      "name": "WorkshopTools",
+      "textureName": "WorkshopTools",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 619,
+        "y": 219
+      },
+      "realSize": {
+        "x": 619,
+        "y": 219
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
       "name": "CreatureAirTrap",
       "textureName": "CreatureAirTrap",
       "isIcon": true,
@@ -52965,50 +53962,6 @@
       }
     },
     {
-      "name": "PAirlockDoor",
-      "textureName": "PAirlockDoor",
-      "isIcon": true,
-      "isInputOutput": false,
-      "uvMin": {
-        "x": 0,
-        "y": 0
-      },
-      "uvSize": {
-        "x": 619,
-        "y": 444
-      },
-      "realSize": {
-        "x": 619,
-        "y": 444
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
-      "name": "PAirlockDoorInsulated",
-      "textureName": "PAirlockDoorInsulated",
-      "isIcon": true,
-      "isInputOutput": false,
-      "uvMin": {
-        "x": 0,
-        "y": 0
-      },
-      "uvSize": {
-        "x": 619,
-        "y": 444
-      },
-      "realSize": {
-        "x": 619,
-        "y": 444
-      },
-      "pivot": {
-        "x": 0.5,
-        "y": 0.5
-      }
-    },
-    {
       "name": "MJSplitterMKIIGas",
       "textureName": "MJSplitterMKIIGas",
       "isIcon": true,
@@ -53068,6 +54021,50 @@
       "realSize": {
         "x": 593,
         "y": 287
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "NC_NaturalBackwall",
+      "textureName": "NC_NaturalBackwall",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 205,
+        "y": 205
+      },
+      "realSize": {
+        "x": 205,
+        "y": 205
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "NC_NaturalTile",
+      "textureName": "NC_NaturalTile",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 184,
+        "y": 184
+      },
+      "realSize": {
+        "x": 184,
+        "y": 184
       },
       "pivot": {
         "x": 0.5,
@@ -53200,6 +54197,50 @@
       "realSize": {
         "x": 203,
         "y": 371
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "PAirlockDoor",
+      "textureName": "PAirlockDoor",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 619,
+        "y": 444
+      },
+      "realSize": {
+        "x": 619,
+        "y": 444
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "PAirlockDoorInsulated",
+      "textureName": "PAirlockDoorInsulated",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 619,
+        "y": 444
+      },
+      "realSize": {
+        "x": 619,
+        "y": 444
       },
       "pivot": {
         "x": 0.5,
@@ -53745,11 +54786,11 @@
       },
       "uvSize": {
         "x": 210,
-        "y": 209
+        "y": 208
       },
       "realSize": {
         "x": 210,
-        "y": 209
+        "y": 208
       },
       "pivot": {
         "x": 0.5,
@@ -54163,6 +55204,11 @@
       "categoryIcon": "icon_category_food"
     },
     {
+      "category": -1175639946,
+      "categoryName": "farm",
+      "categoryIcon": "icon_category_farm"
+    },
+    {
       "category": -1014650956,
       "categoryName": "plumbing",
       "categoryIcon": "icon_category_plumbing"
@@ -54241,6 +55287,11 @@
     },
     {
       "category": -2955855,
+      "buildingId": "NC_NaturalTile",
+      "subcategory": "tiles"
+    },
+    {
+      "category": -2955855,
       "buildingId": "SnowTile",
       "subcategory": "tiles"
     },
@@ -54306,6 +55357,11 @@
     },
     {
       "category": -2955855,
+      "buildingId": "NC_NaturalBackwall",
+      "subcategory": "tiles"
+    },
+    {
+      "category": -2955855,
       "buildingId": "GlassExteriorWall",
       "subcategory": "tiles"
     },
@@ -54336,22 +55392,22 @@
     },
     {
       "category": -2955855,
-      "buildingId": "PAirlockDoorInsulated",
-      "subcategory": "doors"
-    },
-    {
-      "category": -2955855,
       "buildingId": "PressureDoor",
       "subcategory": "doors"
     },
     {
       "category": -2955855,
-      "buildingId": "PAirlockDoor",
+      "buildingId": "BunkerDoor",
       "subcategory": "doors"
     },
     {
       "category": -2955855,
-      "buildingId": "BunkerDoor",
+      "buildingId": "PAirlockDoorInsulated",
+      "subcategory": "doors"
+    },
+    {
+      "category": -2955855,
+      "buildingId": "PAirlockDoor",
       "subcategory": "doors"
     },
     {
@@ -54596,11 +55652,6 @@
     },
     {
       "category": -1060175682,
-      "buildingId": "UnderwaterMilkFeeder",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -1060175682,
       "buildingId": "MicrobeMusher",
       "subcategory": "cooking"
     },
@@ -54646,28 +55697,13 @@
     },
     {
       "category": -1060175682,
-      "buildingId": "PlanterBox",
-      "subcategory": "farming"
+      "buildingId": "EggCracker",
+      "subcategory": "cooking"
     },
     {
       "category": -1060175682,
-      "buildingId": "FarmTile",
-      "subcategory": "farming"
-    },
-    {
-      "category": -1060175682,
-      "buildingId": "HydroponicFarm",
-      "subcategory": "farming"
-    },
-    {
-      "category": -1060175682,
-      "buildingId": "WideFarmTile",
-      "subcategory": "farming"
-    },
-    {
-      "category": -1060175682,
-      "buildingId": "LargeBackwallFarm",
-      "subcategory": "farming"
+      "buildingId": "KitchenTools",
+      "subcategory": "support"
     },
     {
       "category": -1060175682,
@@ -54685,79 +55721,144 @@
       "subcategory": "storage"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
+      "buildingId": "PlanterBox",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "FarmTile",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "HydroponicFarm",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "WideFarmTile",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "LargeBackwallFarm",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "FarmStation",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "GeneticAnalysisStation",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "UnderwaterMilkFeeder",
+      "subcategory": "ranchingaquatic"
+    },
+    {
+      "category": -1175639946,
       "buildingId": "CritterPickUp",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "CritterDropOff",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "FishPickUp",
-      "subcategory": "ranching"
+      "subcategory": "ranchingaquatic"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "FishDeliveryPoint",
-      "subcategory": "ranching"
+      "subcategory": "ranchingaquatic"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "CreatureFeeder",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "FishFeeder",
-      "subcategory": "ranching"
+      "subcategory": "ranchingaquatic"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "MilkFeeder",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "EggIncubator",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
-      "buildingId": "EggCracker",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "CreatureGroundTrap",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "WaterTrap",
-      "subcategory": "ranching"
+      "subcategory": "ranchingaquatic"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "CreatureAirTrap",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "CritterCondo",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
+      "category": -1175639946,
       "buildingId": "UnderwaterCritterCondo",
+      "subcategory": "ranchingaquatic"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "AirBorneCritterCondo",
       "subcategory": "ranching"
     },
     {
-      "category": -1060175682,
-      "buildingId": "AirBorneCritterCondo",
+      "category": -1175639946,
+      "buildingId": "RanchStation",
       "subcategory": "ranching"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "ShearingStation",
+      "subcategory": "ranching"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "MilkingStation",
+      "subcategory": "ranching"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "UnderwaterRanchStation",
+      "subcategory": "ranchingaquatic"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "UnderwaterShearingStation",
+      "subcategory": "ranchingaquatic"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "UnderwaterMilkingStation",
+      "subcategory": "ranchingaquatic"
     },
     {
       "category": -1014650956,
@@ -54901,17 +56002,17 @@
     },
     {
       "category": -1014650956,
+      "buildingId": "Drain",
+      "subcategory": "uncategorized"
+    },
+    {
+      "category": -1014650956,
       "buildingId": "FairLiquidWallPump",
       "subcategory": "uncategorized"
     },
     {
       "category": -1014650956,
       "buildingId": "FairLiquidWallVent",
-      "subcategory": "uncategorized"
-    },
-    {
-      "category": -1014650956,
-      "buildingId": "Drain",
       "subcategory": "uncategorized"
     },
     {
@@ -55155,6 +56256,11 @@
       "subcategory": "organic"
     },
     {
+      "category": 8593386,
+      "buildingId": "ForgeTools",
+      "subcategory": "support"
+    },
+    {
       "category": -1098138447,
       "buildingId": "WashBasin",
       "subcategory": "hygiene"
@@ -55321,12 +56427,27 @@
     },
     {
       "category": -1264537710,
+      "buildingId": "Trampoline",
+      "subcategory": "recreation"
+    },
+    {
+      "category": -1264537710,
       "buildingId": "PixelPack",
       "subcategory": "decor"
     },
     {
       "category": -1264537710,
       "buildingId": "Telephone",
+      "subcategory": "recreation"
+    },
+    {
+      "category": -1264537710,
+      "buildingId": "SandboxBuilding",
+      "subcategory": "recreation"
+    },
+    {
+      "category": -1264537710,
+      "buildingId": "AstronautTrainingCenter",
       "subcategory": "recreation"
     },
     {
@@ -55481,46 +56602,6 @@
     },
     {
       "category": -154862930,
-      "buildingId": "FarmStation",
-      "subcategory": "farming"
-    },
-    {
-      "category": -154862930,
-      "buildingId": "GeneticAnalysisStation",
-      "subcategory": "farming"
-    },
-    {
-      "category": -154862930,
-      "buildingId": "RanchStation",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -154862930,
-      "buildingId": "ShearingStation",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -154862930,
-      "buildingId": "MilkingStation",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -154862930,
-      "buildingId": "UnderwaterRanchStation",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -154862930,
-      "buildingId": "UnderwaterShearingStation",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -154862930,
-      "buildingId": "UnderwaterMilkingStation",
-      "subcategory": "ranching"
-    },
-    {
-      "category": -154862930,
       "buildingId": "ResetSkillsStation",
       "subcategory": "industrialstation"
     },
@@ -55528,6 +56609,16 @@
       "category": -154862930,
       "buildingId": "ArtifactAnalysisStation",
       "subcategory": "archaeology"
+    },
+    {
+      "category": -154862930,
+      "buildingId": "ResearchArchives",
+      "subcategory": "support"
+    },
+    {
+      "category": -154862930,
+      "buildingId": "WorkshopTools",
+      "subcategory": "support"
     },
     {
       "category": -154862930,
@@ -62104,6 +63195,14 @@
       "title": "Drains",
       "buildings": [
         "Drain"
+      ]
+    },
+    {
+      "id": "3749231019",
+      "title": "Natural Construction - Tiles and Backwalls",
+      "buildings": [
+        "NC_NaturalBackwall",
+        "NC_NaturalTile"
       ]
     },
     {
