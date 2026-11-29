@@ -30962,7 +30962,7 @@
         "x": 1,
         "y": 4
       },
-      "sceneLayer": 19,
+      "sceneLayer": 18,
       "objectLayer": 1,
       "permittedRotations": 0,
       "viewMode": 0,
@@ -42241,7 +42241,7 @@
       "isUtility": false,
       "isBridge": false,
       "drawSolid": false,
-      "dragBuild": true,
+      "dragBuild": false,
       "deprecated": false,
       "debugOnly": false,
       "backColor": 16777215,
@@ -42285,6 +42285,186 @@
       ],
       "materialMass": [
         100
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"NCNATURALPLANTERBACKWALL\">Wild Backwall Planter</link>",
+      "prefabId": "NC_NaturalPlanterBackwall",
+      "kanimPrefix": "NC_NaturalPlanterBackwall_",
+      "textureName": "NC_NaturalPlanterBackwall",
+      "uiImage": "NC_NaturalPlanterBackwall",
+      "isTile": false,
+      "isFoundation": false,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": true,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 2,
+        "y": 2
+      },
+      "sceneLayer": 1,
+      "objectLayer": 2,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [
+        "DLC5_ID"
+      ],
+      "roomTags": [
+        "Submergible"
+      ],
+      "mod": "3749231019",
+      "modTitle": "Natural Construction - Tiles and Backwalls",
+      "uiImageRect": {
+        "x": 0.005,
+        "y": -0.02,
+        "w": 1.99,
+        "h": 1.99
+      },
+      "buildLocationRule": 7,
+      "utilities": [],
+      "settings": {
+        "prioritizable": true
+      },
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Solid"
+      ],
+      "materialMass": [
+        400
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"NCNATURALPLANTER\">Wild Planter</link>",
+      "prefabId": "NC_NaturalPlanter",
+      "kanimPrefix": "NC_NaturalPlanter_",
+      "textureName": "NC_NaturalPlanter",
+      "uiImage": "NC_NaturalPlanter",
+      "isTile": true,
+      "isFoundation": true,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 1,
+        "y": 1
+      },
+      "sceneLayer": 30,
+      "objectLayer": 1,
+      "permittedRotations": 4,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [],
+      "roomTags": [],
+      "mod": "3749231019",
+      "modTitle": "Natural Construction - Tiles and Backwalls",
+      "uiImageRect": {
+        "x": -0.17,
+        "y": -0.06,
+        "w": 1.38,
+        "h": 2.23
+      },
+      "buildLocationRule": 6,
+      "utilities": [],
+      "settings": {
+        "prioritizable": true
+      },
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Solid"
+      ],
+      "materialMass": [
+        100
+      ]
+    },
+    {
+      "DefaultAnimState": "off",
+      "name": "<link=\"NCNATURALPLANTERWIDE\">Wide Wild Planter</link>",
+      "prefabId": "NC_NaturalPlanterWide",
+      "kanimPrefix": "NC_NaturalPlanterWide_",
+      "textureName": "NC_NaturalPlanterWide",
+      "uiImage": "NC_NaturalPlanterWide",
+      "isTile": true,
+      "isFoundation": true,
+      "isUtility": false,
+      "isBridge": false,
+      "drawSolid": false,
+      "dragBuild": false,
+      "deprecated": false,
+      "debugOnly": false,
+      "backColor": 16777215,
+      "sizeInCells": {
+        "x": 3,
+        "y": 1
+      },
+      "sceneLayer": 30,
+      "objectLayer": 1,
+      "permittedRotations": 0,
+      "viewMode": 0,
+      "tileableLeftRight": false,
+      "tileableTopBottom": false,
+      "connectionSprites": false,
+      "connectionScale": {
+        "x": 1,
+        "y": 1
+      },
+      "dlcIds": [
+        "DLC5_ID"
+      ],
+      "roomTags": [],
+      "mod": "3749231019",
+      "modTitle": "Natural Construction - Tiles and Backwalls",
+      "uiImageRect": {
+        "x": -0.18,
+        "y": -0.04,
+        "w": 3.38,
+        "h": 3.14
+      },
+      "buildLocationRule": 6,
+      "utilities": [],
+      "settings": {
+        "prioritizable": true
+      },
+      "uiScreens": [],
+      "sprites": {
+        "groupName": "all sprites",
+        "spriteNames": []
+      },
+      "materialCategory": [
+        "Solid"
+      ],
+      "materialMass": [
+        300
       ]
     },
     {
@@ -54072,6 +54252,72 @@
       }
     },
     {
+      "name": "NC_NaturalPlanterBackwall",
+      "textureName": "NC_NaturalPlanterBackwall",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 398,
+        "y": 398
+      },
+      "realSize": {
+        "x": 398,
+        "y": 398
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "NC_NaturalPlanter",
+      "textureName": "NC_NaturalPlanter",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 276,
+        "y": 446
+      },
+      "realSize": {
+        "x": 276,
+        "y": 446
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
+      "name": "NC_NaturalPlanterWide",
+      "textureName": "NC_NaturalPlanterWide",
+      "isIcon": true,
+      "isInputOutput": false,
+      "uvMin": {
+        "x": 0,
+        "y": 0
+      },
+      "uvSize": {
+        "x": 676,
+        "y": 628
+      },
+      "realSize": {
+        "x": 676,
+        "y": 628
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    {
       "name": "NaturalTile",
       "textureName": "NaturalTile",
       "isIcon": true,
@@ -55732,6 +55978,11 @@
     },
     {
       "category": -1175639946,
+      "buildingId": "NC_NaturalPlanter",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
       "buildingId": "HydroponicFarm",
       "subcategory": "farming"
     },
@@ -55742,7 +55993,17 @@
     },
     {
       "category": -1175639946,
+      "buildingId": "NC_NaturalPlanterWide",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
       "buildingId": "LargeBackwallFarm",
+      "subcategory": "farming"
+    },
+    {
+      "category": -1175639946,
+      "buildingId": "NC_NaturalPlanterBackwall",
       "subcategory": "farming"
     },
     {
@@ -63202,6 +63463,9 @@
       "title": "Natural Construction - Tiles and Backwalls",
       "buildings": [
         "NC_NaturalBackwall",
+        "NC_NaturalPlanter",
+        "NC_NaturalPlanterBackwall",
+        "NC_NaturalPlanterWide",
         "NC_NaturalTile"
       ]
     },
