@@ -29,6 +29,16 @@ describe('Blueprint import: unknown building ids', function () {
     expect(blueprint.blueprintItems[0].id).to.equal('Tile');
   });
 
+  it('loads a replaced mod building as its replacement, which then saves under the new id', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: [{ id: 'NaturalTile' }] });
+
+    expect(blueprint.hadUnknownBuildings).to.equal(false);
+    expect(blueprint.blueprintItems).to.have.length(1);
+    expect(blueprint.blueprintItems[0].id).to.equal('NC_NaturalTile');
+    expect(blueprint.toMdbBlueprint().blueprintItems[0].id).to.equal('NC_NaturalTile');
+  });
+
   it('importFromMdb leaves hadUnknownBuildings false when every id is known', () => {
     const mdb: MdbBlueprint = { blueprintItems: [{ id: 'Tile' }] };
 
