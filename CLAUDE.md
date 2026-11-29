@@ -135,7 +135,8 @@ run the single repeatable step:
 - **Manual overrides live in the converter, not in a hand revert.** `PINNED_ICONS` keeps the
   site's own PNG (`assets/manual/ui_image/<prefabId>.png`) and `uiImageRect` for a prefab whose
   export art is wrong (none today); the import fails when the export's art for a pinned prefab
-  changes, so the pin is re-judged. Connection-sprite scale is read from the export's
+  changes, so the pin is re-judged. `RETAINED_MODS` keeps a mod's buildings from the previous import while
+  the mod lags a game update (absent from the export); the import fails once the mod is back. Connection-sprite scale is read from the export's
   `connection_sprite_cells.json`; only an export without it, or a connectable it has no entry
   for, falls back to measuring `15.png` (the import log names each one). Rocket modules get `permittedRotations`
   overridden to `FlipH` and are appended to the rocketry build-menu tab from the export's

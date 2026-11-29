@@ -142,6 +142,126 @@ interface PinnedIcon {
 }
 export const PINNED_ICONS: { [prefabId: string]: PinnedIcon } = {};
 
+// ---------------------------------------------------------------------------
+// Retained mods: mods the site keeps from the previous import while the mod itself lags
+// a game update. The exporter can only list a mod the game loaded, and a game update
+// disables every mod that has not caught up with it -- so the export taken right after
+// an update simply has no buildings from those mods. Importing it as it stands would
+// turn each of their buildings in a stored blueprint into an unknown building.
+//
+// For a mod listed here and absent from the export, the converter carries forward what
+// the previous import wrote for it (the `database-2024.json` it is about to replace):
+// the mod's entry, its building records, their icon sprites and build-menu items, and
+// keeps their PNGs in ui_image/ from being pruned. The records are a snapshot of the
+// game version the mod last loaded in; nothing in them is re-derived.
+//
+// Self-auditing like PINNED_ICONS: when the export ships the mod's buildings again, the
+// import reports it and exits non-zero, so the entry is dropped and the fresh export's
+// records take over. A carried mod that the previous database does not have, or whose
+// build-menu category or icon has gone, fails the import too.
+//
+// Added for the U60 (2026-11-22) export, which came before these four mods updated.
+// ---------------------------------------------------------------------------
+export const RETAINED_MODS: { [modId: string]: string } = {
+  '2094698134': 'Airlock Door',
+  '1840755803': 'Buildable Natural Tile',
+  '1887986467': 'Smart Pumps',
+  '3113986230': 'Wall Pumps',
+};
+
+export interface RetainedModsResult {
+  buildings: any[];
+  uiSprites: any[];
+  buildMenuItems: BuildMenuItemRecord[];
+  mods: { id: string; title: string; buildings: string[] }[];
+  /** Icon file names (`<prefabId>.png`) the ui_image sync must not prune. */
+  keepIcons: Set<string>;
+  /** Mod ids carried forward, for the report. */
+  carried: string[];
+  problems: string[];
+}
+
+// Merge the previous import's records for each retained mod into this import's.
+// `current` is what this export produced; `previous` is the database it replaces (null
+// when there is none). Pure: the caller checks the icon files and writes the result.
+export function carryRetainedMods(
+  retained: { [modId: string]: string },
+  current: {
+    buildings: any[];
+    uiSprites: any[];
+    buildMenuItems: BuildMenuItemRecord[];
+    buildMenuCategories: { category: number }[];
+    mods: { id: string; title: string; buildings: string[] }[];
+  },
+  previous: {
+    buildings?: any[];
+    uiSprites?: any[];
+    buildMenuItems?: BuildMenuItemRecord[];
+    mods?: { id: string; title: string; buildings: string[] }[];
+  } | null
+): RetainedModsResult {
+  const buildings = [...current.buildings];
+  const uiSprites = [...current.uiSprites];
+  const buildMenuItems = [...current.buildMenuItems];
+  const mods = [...current.mods];
+  const keepIcons = new Set<string>();
+  const carried: string[] = [];
+  const problems: string[] = [];
+
+  const currentPrefabs = new Set(current.buildings.map((b) => b.prefabId));
+  const categoryIds = new Set(current.buildMenuCategories.map((c) => c.category));
+
+  for (const [modId, title] of Object.entries(retained)) {
+    if (current.mods.some((m) => m.id === modId)) {
+      problems.push(`${title} (${modId}) is in this export again: drop it from RETAINED_MODS`);
+      continue;
+    }
+    const prevMod = previous?.mods?.find((m) => m.id === modId);
+    if (!prevMod) {
+      problems.push(`${title} (${modId}) is not in the previous database either: nothing to carry`);
+      continue;
+    }
+    const prefabs = new Set(prevMod.buildings);
+    const prevBuildings = (previous?.buildings ?? []).filter((b) => prefabs.has(b.prefabId));
+    const clashes = prevBuildings.filter((b) => currentPrefabs.has(b.prefabId));
+    if (clashes.length) {
+      problems.push(
+        `${title} (${modId}): ${clashes.map((b) => b.prefabId).join(', ')} now come from another source`
+      );
+      continue;
+    }
+    const prevItems = (previous?.buildMenuItems ?? []).filter((i) => prefabs.has(i.buildingId));
+    const orphanItems = prevItems.filter((i) => !categoryIds.has(i.category));
+    if (orphanItems.length) {
+      problems.push(
+        `${title} (${modId}): build-menu category gone for ${orphanItems.map((i) => i.buildingId).join(', ')}`
+      );
+      continue;
+    }
+
+    const prevSprites = (previous?.uiSprites ?? []).filter((s) => prefabs.has(s.name));
+    buildings.push(...prevBuildings);
+    uiSprites.push(...prevSprites);
+    for (const item of prevItems) {
+      // After the last entry of the same subcategory, else the end of its category, so a
+      // carried building sits where it did rather than at the bottom of the menu.
+      let at = -1;
+      for (let i = buildMenuItems.length - 1; i >= 0 && at < 0; i--)
+        if (buildMenuItems[i].category === item.category && buildMenuItems[i].subcategory === item.subcategory)
+          at = i;
+      for (let i = buildMenuItems.length - 1; i >= 0 && at < 0; i--)
+        if (buildMenuItems[i].category === item.category) at = i;
+      buildMenuItems.splice(at < 0 ? buildMenuItems.length : at + 1, 0, item);
+    }
+    mods.push(prevMod);
+    for (const sprite of prevSprites) keepIcons.add(sprite.textureName + '.png');
+    carried.push(modId);
+  }
+
+  mods.sort((a, b) => a.title.localeCompare(b.title));
+  return { buildings, uiSprites, buildMenuItems, mods, keepIcons, carried, problems };
+}
+
 function overlayFromViewMode(viewMode: string | null, unknown: Set<string>): Overlay {
   if (viewMode == null || viewMode === '') return Overlay.Base; // no special overlay
   const mapped = VIEW_MODE_TO_OVERLAY[viewMode];
@@ -378,6 +498,7 @@ interface MirrorStats {
   skipped: number;
   preserved: number;
   removed: number;
+  kept?: number;
 }
 
 // A PNG sharp cannot decode is copied as-is rather than failing the import: the
@@ -400,12 +521,15 @@ async function optimizeOrKeep(bytes: Buffer, srcPath: string): Promise<Buffer> {
 // about a fifth larger than the same pixels need.
 //
 // `overrides` maps a top-level file name to the file to mirror in its place (pinned
-// icons, see PINNED_ICONS). It is not passed down: sub-directories mirror as-is.
+// icons, see PINNED_ICONS). `keep` names top-level dest files to leave in place although
+// the source lacks them (the icons of RETAINED_MODS). Neither is passed down:
+// sub-directories mirror as-is.
 async function mirrorDir(
   src: string,
   dest: string,
   stats: MirrorStats,
-  overrides?: Map<string, string>
+  overrides?: Map<string, string>,
+  keep?: Set<string>
 ): Promise<void> {
   fs.mkdirSync(dest, { recursive: true });
   const srcEntries = fs.readdirSync(src, { withFileTypes: true });
@@ -414,6 +538,10 @@ async function mirrorDir(
   // Prune dest entries the source no longer has.
   for (const entry of fs.readdirSync(dest, { withFileTypes: true })) {
     if (srcNames.has(entry.name)) continue;
+    if (keep?.has(entry.name) && entry.isFile()) {
+      stats.kept = (stats.kept ?? 0) + 1;
+      continue;
+    }
     fs.rmSync(path.join(dest, entry.name), { recursive: true, force: true });
     stats.removed++;
   }
@@ -453,21 +581,24 @@ async function syncAssetDir(
   src: string,
   target: string,
   label: string,
-  overrides?: Map<string, string>
+  overrides?: Map<string, string>,
+  keep?: Set<string>
 ): Promise<void> {
   if (!fs.existsSync(src)) {
     console.log('--- skipped', label, '(not in export) ---');
     return;
   }
   const stats: MirrorStats = { copied: 0, skipped: 0, preserved: 0, removed: 0 };
-  await mirrorDir(src, target, stats, overrides);
+  await mirrorDir(src, target, stats, overrides, keep);
   console.log(
     '--- synced',
     label,
     '->',
     path.normalize(target),
     `(updated ${stats.copied}, unchanged ${stats.skipped}, ` +
-      `preserved ${stats.preserved} re-encoded, removed ${stats.removed}) ---`
+      `preserved ${stats.preserved} re-encoded, removed ${stats.removed}` +
+      (stats.kept ? `, kept ${stats.kept} retained` : '') +
+      ') ---'
   );
 }
 
@@ -962,6 +1093,22 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     missingMenuBuildings,
   });
 
+  // --- Retained mods (see RETAINED_MODS): carried forward from the database this
+  // import replaces, while the mod lags the game update this export was taken after. ---
+  const previousDatabase = fs.existsSync(opts.out) ? readJson<any>(opts.out) : null;
+  const retainedMods = carryRetainedMods(
+    RETAINED_MODS,
+    { buildings, uiSprites, buildMenuItems, buildMenuCategories, mods },
+    previousDatabase
+  );
+  const frontendUiImageDir = path.join(
+    path.dirname(opts.out),
+    '../../frontend/src/assets/ui_image'
+  );
+  const retainedIconsMissing = [...retainedMods.keepIcons].filter(
+    (f) => !fs.existsSync(path.join(frontendUiImageDir, f))
+  );
+
   // Overlay sprites: element tiles + info indicators. These are not from the game export —
   // they are handcrafted additions that `OniItem.load()` requires for the element-tile and
   // info-indicator overlays. The corresponding PNGs live in assets/images/ (not ui_image/).
@@ -1028,14 +1175,14 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   );
 
   const database = {
-    buildings,
-    uiSprites: [...uiSprites, ...overlayUiSprites, ...indicatorSprites],
+    buildings: retainedMods.buildings,
+    uiSprites: [...retainedMods.uiSprites, ...overlayUiSprites, ...indicatorSprites],
     spriteModifiers: overlayModifiers,
     buildMenuCategories,
-    buildMenuItems,
+    buildMenuItems: retainedMods.buildMenuItems,
     elements,
     terrainFeatures,
-    mods,
+    mods: retainedMods.mods,
   };
 
   // --- Report ---
@@ -1065,6 +1212,20 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     'from',
     mods.length,
     'mods'
+  );
+  console.log(
+    '  retained mods      :',
+    retainedMods.carried.length,
+    retainedMods.carried.length
+      ? '(carried from the previous import: ' +
+          retainedMods.carried
+            .map((id) => {
+              const m = retainedMods.mods.find((x) => x.id === id)!;
+              return `${m.title} ${m.buildings.length}`;
+            })
+            .join(', ') +
+          ')'
+      : ''
   );
   console.log(
     '  pinned icons       :',
@@ -1101,6 +1262,18 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   // cuts were measured on. Checked here, on the export, so a dry run reports it
   // too; a real import would otherwise only find out at the icon_parts sync.
   const iconPartProblems = await iconPartSizeProblems(uiImageDir);
+  console.log(
+    '  retained mods not carried          :',
+    retainedMods.problems.length,
+    retainedMods.problems.length ? '(' + retainedMods.problems.join('; ') + ')' : ''
+  );
+  console.log(
+    '  retained mod icons missing         :',
+    retainedIconsMissing.length,
+    retainedIconsMissing.length
+      ? `(expected in ${path.normalize(frontendUiImageDir)}: ${retainedIconsMissing.join(', ')})`
+      : ''
+  );
   console.log(
     '  icons whose cuts no longer fit     :',
     iconPartProblems.length,
@@ -1410,6 +1583,8 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     pinnedIconsMissingPng.length +
     pinnedIconsNotInExport.length +
     pinnedIconsExportChanged.length +
+    retainedMods.problems.length +
+    retainedIconsMissing.length +
     iconPartProblems.length +
     (hasUiImageRects ? 0 : 1) +
     (hasPoStrings ? 0 : 1);
@@ -1477,7 +1652,13 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   // so a backend copy under assets/ would be a second 100 MB nobody reads.
   const assetDir = path.dirname(opts.out); // assets/database
   const frontendAssets = path.join(assetDir, '../../frontend/src/assets');
-  await syncAssetDir(uiImageDir, path.join(frontendAssets, 'ui_image'), 'ui_image', pinnedIconFiles);
+  await syncAssetDir(
+    uiImageDir,
+    path.join(frontendAssets, 'ui_image'),
+    'ui_image',
+    pinnedIconFiles,
+    retainedMods.keepIcons
+  );
   // The <img>-sized renditions of the ui_image set, kept in step with it
   // (icon-thumbnails.ts).
   await syncSiteIconThumbnails(
