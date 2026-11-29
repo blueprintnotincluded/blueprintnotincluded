@@ -246,6 +246,27 @@ both served PNGs are byte-identical to the pinned one and that the committed dat
 the pinned rect and sprite size — the guard against a pin being lost by a hand copy of
 `ui_image/` rather than by an import.
 
+### Retained mods — a lagging mod's buildings, kept from the previous import
+
+A game update turns off every mod that has not caught up with it, and the exporter can only
+list what the game loaded, so the export taken right after an update has no buildings from
+those mods. Importing it as it stands would turn each of their buildings in a stored
+blueprint into an unknown one. `RETAINED_MODS` (top of the converter) names such mods by
+Workshop id. For each one absent from the export, `carryRetainedMods` copies from the
+`database-2024.json` the import is replacing: the mod's `mods[]` entry, its building
+records, their `uiSprites`, and their build-menu items (each filed after the last entry of
+its own subcategory). The ui_image sync keeps those icons instead of pruning them, so their
+thumbnails stay too. Nothing is re-derived: the records are a snapshot of the game version
+the mod last loaded in.
+
+It audits itself like a pin. The import reports `retained mods` and fails when a listed mod
+is in the export again (drop the entry; the fresh records take over), when the previous
+database has no such mod, when one of its prefabs now comes from somewhere else, when its
+build-menu category is gone, or when a kept icon is missing from `frontend/src/assets/ui_image/`.
+
+**Retained today** (since the U60 export of 2026-11-22): Airlock Door `2094698134`,
+Buildable Natural Tile `1840755803`, Smart Pumps `1887986467`, Wall Pumps `3113986230`.
+
 ### Terrain features
 
 The 31 geysers, vents, volcanoes and the oil reservoir ship tight-cropped ~200 px/cell
