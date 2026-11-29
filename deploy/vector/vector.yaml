@@ -19,7 +19,9 @@
 #
 # Vector substitutes environment variables written as a dollar sign plus a
 # name, anywhere in this file, comments included; a doubled dollar sign is a
-# literal one (the regex anchor below, the test fixtures' Mongo dates).
+# literal one (the regex anchor below, the test fixtures' Mongo dates). Since
+# 0.57 it does so only when VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION is
+# true, which compose.yml sets on the service.
 
 data_dir: /var/lib/vector
 

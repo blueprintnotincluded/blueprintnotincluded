@@ -963,6 +963,14 @@ printf 'vector-config=%s\n' "\${VECTOR_CONFIG_HASH-<unset>}"
       expect(vector).to.include('bpni.vector-config: ${VECTOR_CONFIG_HASH:-}');
       expect(vector).to.include('memory: 128m');
     });
+
+    it('lets the shipper expand the env vars its config names', () => {
+      // Vector 0.57+ ignores ${NAME} without it, and the sink URI then fails
+      // validation at every start.
+      expect(services().vector).to.include(
+        'VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: "true"'
+      );
+    });
   });
 
   describe('vector config', () => {
@@ -1004,6 +1012,35 @@ printf 'vector-config=%s\n' "\${VECTOR_CONFIG_HASH-<unset>}"
           'test',
           '/etc/vector/vector.yaml',
           '/etc/vector/tests.yaml',
+        ],
+        { encoding: 'utf8' }
+      );
+      expect(r.status, `${r.stdout}\n${r.stderr}`).to.equal(0);
+    });
+
+    // `vector test` builds only the transforms, so a sink the real start
+    // refuses (2026-11: the HTTP URI's static-host check) passed it. This
+    // builds the whole config, with the environment compose gives it.
+    it('validates as a whole in the pinned image', function () {
+      this.timeout(300000);
+      if (spawnSync('docker', ['version'], { encoding: 'utf8' }).status !== 0) this.skip();
+      const r = spawnSync(
+        'docker',
+        [
+          'run',
+          '--rm',
+          '-e',
+          'VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true',
+          '-e',
+          'BETTERSTACK_INGEST_HOST=ingest.invalid',
+          '-e',
+          'BETTERSTACK_SOURCE_TOKEN=test',
+          '-v',
+          `${vectorDir}:/etc/vector:ro`,
+          image,
+          'validate',
+          '--no-environment',
+          '/etc/vector/vector.yaml',
         ],
         { encoding: 'utf8' }
       );
