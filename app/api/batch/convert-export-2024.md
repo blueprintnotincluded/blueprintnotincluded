@@ -267,7 +267,15 @@ before it writes anything, because the files it would replace are the only copy 
 run can carry the mod from.
 
 **Retained today** (since the U60 export of 2026-11-22): Airlock Door `2094698134`,
-Buildable Natural Tile `1840755803`, Smart Pumps `1887986467`, Wall Pumps `3113986230`.
+Smart Pumps `1887986467`, Wall Pumps `3113986230`.
+
+A mod that is not coming back is not retained: its buildings would never leave the database.
+When another mod has a drop-in for one of them, `REPLACED_PREFAB_IDS`
+(`lib/src/blueprint/replaced-prefab-ids.ts`) maps the old prefab id to the new one, and a
+stored blueprint loads, saves and exports with the new id; mod and modded derivation read it
+the same way. Buildable Natural Tile `1840755803` (no update since 2021, broken on U60) left
+that way on 2026-11-29: `NaturalTile` reads as Natural Construction's `NC_NaturalTile`
+(`3749231019`), and its record and icon were removed.
 
 ### Terrain features
 

@@ -36,7 +36,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as mongoose from 'mongoose';
 import * as dotenv from 'dotenv';
-import { deriveRequiredDlcs, deriveModded, deriveBlueprintMods, deriveCategory, buildCategoryLookup, CategoryLookup, OniItem, TerrainFeature } from '../../../lib/index';
+import { currentPrefabId, deriveRequiredDlcs, deriveModded, deriveBlueprintMods, deriveCategory, buildCategoryLookup, CategoryLookup, OniItem, TerrainFeature } from '../../../lib/index';
 import { BlueprintModel } from '../models/blueprint';
 import { MdbBlueprint } from '../../../lib/index';
 import { parseBatchArgs, sampledCursor, describeScope } from './batch-sampling';
@@ -117,7 +117,8 @@ async function run(dryRun: boolean, recategorize: boolean, limit: number | null)
 
   for await (const doc of cursor) {
     const mdb = doc.data as MdbBlueprint;
-    const prefabIds = (mdb?.blueprintItems ?? []).map((b: any) => String(b.id));
+    // Read as the editor loads it: a replaced mod's building counts as its replacement.
+    const prefabIds = (mdb?.blueprintItems ?? []).map((b: any) => currentPrefabId(String(b.id)));
 
     const unknownInDoc = new Set(prefabIds.filter(id => !knownIds.has(id)));
     if (unknownInDoc.size > 0) blueprintsWithUnknownIds++;

@@ -6,7 +6,7 @@ import { BlueprintModel } from '../../app/api/models/blueprint';
 import { deriveMods } from '../../app/api/services/mod-derivation-service';
 
 // The app import in TestSetup already bootstraps OniItem from database-2024.json
-// (which includes the 24 native-provenance modded buildings), so these tests can
+// (which includes the modded buildings), so these tests can
 // reference real modded prefab ids directly.
 const MOD_PREFAB_ID = 'PAirlockDoor';
 const MOD_WORKSHOP_ID = '2094698134';
@@ -49,6 +49,10 @@ describe('Blueprint mod derivation', function () {
       expect(deriveMods({ blueprintItems: [{ id: MOD_PREFAB_ID }] })).to.deep.equal([
         MOD_WORKSHOP_ID,
       ]);
+    });
+
+    it("credits a replaced mod's building to the mod that replaced it", function () {
+      expect(deriveMods({ blueprintItems: [{ id: 'NaturalTile' }] })).to.deep.equal(['3749231019']);
     });
 
     it('returns [] for data without blueprintItems', function () {
