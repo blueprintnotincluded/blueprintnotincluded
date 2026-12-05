@@ -38,7 +38,7 @@
 import * as fs from 'fs';
 import { execFileSync } from 'child_process';
 import * as path from 'path';
-import { createCanvas, Image } from 'canvas';
+import { PNG } from 'pngjs';
 import {
   BBuildingFile2024,
   BElementsFile2024,
@@ -375,15 +375,17 @@ const PNG_BLUR_PASSES = 2; // 5-tap Gaussian composed twice ~= sigma 1.2
 const PNG_BLUR_DELTA = 12; // per-channel (0-255) on blurred, alpha-premultiplied RGB
 const PNG_MAX_INCIDENTAL_PIXELS = 64;
 
-// Decode a PNG to raw RGBA using canvas (already a dependency for connection-scale).
+// Decode a PNG to raw, straight-alpha RGBA. pngjs rather than canvas: node-canvas's native
+// memory was never handed back, so the ~3,700 decodes of a full import grew the process by
+// ~9 bytes per decoded pixel to ~3 GB while its JS heap stayed under 100 MB. Same pixels,
+// same import result; ~0.5 GB peak.
 function decodePng(file: string): { w: number; h: number; data: Uint8ClampedArray } {
-  const img = new Image();
-  img.src = fs.readFileSync(file);
-  const w = img.width;
-  const h = img.height;
-  const ctx = createCanvas(w, h).getContext('2d');
-  ctx.drawImage(img, 0, 0);
-  return { w, h, data: ctx.getImageData(0, 0, w, h).data };
+  const png = PNG.sync.read(fs.readFileSync(file));
+  return {
+    w: png.width,
+    h: png.height,
+    data: new Uint8ClampedArray(png.data.buffer, png.data.byteOffset, png.data.byteLength),
+  };
 }
 
 // One pass of a separable 5-tap Gaussian ([1 4 6 4 1]/16, sigma ~0.85), edge-clamped.
@@ -721,14 +723,8 @@ function measureConnectionScale(
 ): { x: number; y: number } {
   const file = path.join(connectionDir, prefab, '15.png');
   if (!fs.existsSync(file)) return { x: 1, y: 1 };
-  const img = new Image();
-  img.src = fs.readFileSync(file);
-  const W = img.width;
-  const H = img.height;
+  const { w: W, h: H, data } = decodePng(file);
   if (!W || !H) return { x: 1, y: 1 };
-  const ctx = createCanvas(W, H).getContext('2d');
-  ctx.drawImage(img, 0, 0);
-  const data = ctx.getImageData(0, 0, W, H).data;
   let minX = W;
   let minY = H;
   let maxX = -1;
