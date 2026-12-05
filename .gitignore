@@ -28,6 +28,8 @@
 /graphify-out
 # Server-rendered blueprint preview image cache (regenerated on demand)
 /preview-cache
+# Page-load measurements (scripts/perf/measure-pages.mjs): per-run data, not source
+/perf-results
 
 # Offline LLM diacritic experiment reservations and provider responses
 /tmp/llm-diacritic-ab/

@@ -16,6 +16,7 @@
     "build:admin:dev": "ng build blueprintnotincluded-admin --configuration=development",
     "start:admin": "ng serve blueprintnotincluded-admin --port=4201",
     "build:dev": "ng build blueprintnotincluded --configuration=dev",
+    "perf:bundle": "ng build blueprintnotincluded --configuration=production --source-map --output-path=dist/perf && node scripts/bundle-breakdown.js dist/perf --json dist/perf/bundle-breakdown.json",
     "pretest": "rm -rf dist/test-out",
     "test": "node scripts/run-tests.js",
     "pretest:coverage": "rm -rf dist/test-out",
