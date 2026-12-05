@@ -10,7 +10,8 @@
 //
 // Three jobs, all portable (plain Node, `ps` on Linux/macOS, no dependencies):
 //   1. Defaults. Caps the pool at WORKER_CAP forks and each worker's V8 heap at
-//      WORKER_HEAP_MB unless the caller already set them (the devcontainer does,
+//      WORKER_HEAP_MB, and keeps Angular's compiler in-process (NG_BUILD_*),
+//      unless the caller already set them (the devcontainer does,
 //      in .devcontainer/docker-compose.yml; CI and a host checkout get them here).
 //   2. Cleanup. The runner lives in its own process group, and SIGINT/SIGTERM/SIGHUP
 //      on this process kill that whole group — so `timeout`, Ctrl-C, or the shell
@@ -49,6 +50,12 @@ if (!/max-old-space-size/.test(env.NODE_OPTIONS ?? "")) {
   env.NODE_OPTIONS =
     `${env.NODE_OPTIONS ?? ""} --max-old-space-size=${WORKER_HEAP_MB}`.trim();
 }
+// Angular's builder compiles TypeScript in a worker thread and transforms
+// JavaScript in up to four more, each with its own heap. For this suite they
+// added ~800 MB to the runner (2.2 GB -> 1.4 GB RSS without them) and no time,
+// so compile in-process with one transform worker unless the caller says otherwise.
+env.NG_BUILD_MAX_WORKERS ??= "1";
+env.NG_BUILD_PARALLEL_TS ??= "0";
 // The ceiling is WORKER_CAP regardless of what the environment asks for: a
 // caller raising VITEST_MAX_FORKS gets a bigger pool and a failed run, which is
 // the point — the limit is documented, not negotiable per run.
