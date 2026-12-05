@@ -68,6 +68,15 @@ x-node: &node
     VITEST_MAX_FORKS: "4"
     VITEST_MAX_THREADS: "4"
     NODE_OPTIONS: --max-old-space-size=1536
+    # Angular's builder (ng serve, ng build, ng test) runs the TypeScript
+    # compiler in a worker thread and up to four more for JavaScript
+    # transforms, each a separate heap. For an app this size they add memory
+    # and no speed: compiling in-process with one transform worker took
+    # ng serve from ~1.5 GB to ~1.1 GB and the ng test runner from ~2.2 GB to
+    # ~1.4 GB, with build and test times unchanged. run-tests.js applies the
+    # same defaults outside this container.
+    NG_BUILD_MAX_WORKERS: "1"
+    NG_BUILD_PARALLEL_TS: "0"
   volumes:
     - ..:/app:cached
     # Named volumes, not part of the bind mount: canvas and sharp are built for
