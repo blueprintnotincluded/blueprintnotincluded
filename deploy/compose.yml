@@ -77,8 +77,11 @@ services:
     restart: unless-stopped
     # WiredTiger's default cache is half of (RAM - 1 GB), measured against the
     # host, not the container: on a 4 GB box that is 1.5 GB for each of two
-    # mongos. Pin it under the container limit instead.
-    command: ["mongod", "--wiredTigerCacheSizeGB", "${MONGO_CACHE_GB:-1}"]
+    # mongos. Pin it under the container limit instead, with room for
+    # everything mongod holds outside the cache (connections, query buffers,
+    # allocator slack): at 1 GB under the 1792 MB limit that came to 1.74 GB
+    # and the kernel killed mongod (2026-12-04), so 0.75 GB.
+    command: ["mongod", "--wiredTigerCacheSizeGB", "${MONGO_CACHE_GB:-0.75}"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD}
