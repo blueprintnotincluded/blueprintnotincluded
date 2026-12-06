@@ -33,10 +33,10 @@ if (!testDbName.endsWith('_test')) {
 // here or every WorkOS-mode spec silently runs in local mode and 501s.
 delete process.env.AUTH_MODE;
 
-// Importing the app here (before any test file) starts the mongoose connection
-// as early as possible and registers db.ts's `connected` listener, which is
-// what calls every Model.init(). The waitForDbReady hook below then blocks
-// the test run until that listener has actually run, instead of racing it.
+// Importing the app here (before any test file) compiles every model (db.ts
+// registerModels) and starts the mongoose connection as early as possible.
+// The waitForDbReady hook below then blocks the test run until the connection
+// is open, instead of racing it.
 import '../app/app';
 import { drainBackgroundTasks } from '../app/api/services/background-tasks';
 

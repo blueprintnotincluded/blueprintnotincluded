@@ -263,6 +263,8 @@ export class BlueprintModel {
     // TODO (spec/trending-hotscore-plan.md §6).
     blueprintSchema.index({ deletedAt: 1, isPublished: 1, hotScore: -1, createdAt: -1 });
 
-    BlueprintModel.model = mongoose.model<Blueprint>('Blueprint', blueprintSchema);
+    BlueprintModel.model =
+      (mongoose.models['Blueprint'] as Model<Blueprint>) ??
+      mongoose.model<Blueprint>('Blueprint', blueprintSchema);
   }
 }
