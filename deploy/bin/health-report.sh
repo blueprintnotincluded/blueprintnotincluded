@@ -91,11 +91,32 @@ report_host() {
     last -x reboot -F 2>/dev/null | grep -E '^reboot' | head -n 5 | sed 's/^/  /' || true
   fi
   if have journalctl; then
-    # -k alone is the current boot only; -b all spans the reboots in the
-    # window. One "Out of memory: Killed process" line per victim, where the
-    # oom-kill and oom_reaper lines would count the same event twice.
-    oom=$(journalctl -k -b all --since "-$since" --no-pager 2>/dev/null | grep -ci 'Out of memory: Killed process' || true)
-    line "kernel OOM kills in window: ${oom:-0}"
+    # The kernel log needs the systemd-journal or adm group, and deploy has
+    # neither (cloud-init.yaml: docker, sudo). Outside them journalctl -k
+    # prints nothing and exits 0, so this line read "0" straight through the
+    # 2026-12-04 OOM kill of production's mongod. Read it directly where the
+    # user can, through deploy's passwordless sudo where not, and say
+    # "unknown" rather than 0 when neither works.
+    local klog=()
+    if journalctl -k -b all -n 1 -q --no-pager 2>/dev/null | grep -q .; then
+      klog=(journalctl)
+    elif have sudo && sudo -n journalctl -k -b all -n 1 -q --no-pager 2>/dev/null | grep -q .; then
+      klog=(sudo -n journalctl)
+    fi
+    if [ ${#klog[@]} -eq 0 ]; then
+      line "kernel OOM kills in window: unknown (kernel log not readable as $(id -un 2>/dev/null || echo '?'))"
+    else
+      # -k alone is the current boot only; -b all spans the reboots in the
+      # window. One "Out of memory: Killed process" line per victim, where
+      # the oom-kill and oom_reaper lines would count the same event twice.
+      # "Memory cgroup out of memory" is a container over its own limit.
+      local kills
+      kills=$("${klog[@]}" -k -b all --since "-$since" --no-pager 2>/dev/null | grep -i 'Out of memory: Killed process' || true)
+      line "kernel OOM kills in window: $(printf '%s' "$kills" | grep -c . || true)"
+      if [ -n "$kills" ]; then printf '%s\n' "$kills" | tail -n 5 | sed -E \
+        -e 's/^([A-Z][a-z]{2} +[0-9]+ [0-9:]+) .*(Memory cgroup out of memory|Out of memory): Killed process [0-9]+ \(([^)]+)\).*anon-rss:([0-9]+)kB.*/  \1 \3 anon-rss=\4kB (\2)/' \
+        -e 's/\(Memory cgroup out of memory\)$/(over its container limit)/' -e 's/\(Out of memory\)$/(host out of memory)/'; fi
+    fi
   fi
   if [ -r /var/log/unattended-upgrades/unattended-upgrades.log ]; then
     line "unattended-upgrades (last 3 lines):"
