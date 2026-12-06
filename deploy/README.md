@@ -177,7 +177,7 @@ in each project.
 | Shell in the app | `bin/compose.sh production exec app bash` (cwd `/bpni/build`) |
 | Mongo shell | `bin/compose.sh production exec mongo mongosh -u root -p "$(grep MONGO_ROOT_PASSWORD= /srv/bpni/production/.env \| cut -d= -f2)" --authenticationDatabase admin blueprintnotincluded` |
 | Change `app.env` (HOST, keys…) | Edit, then `bin/compose.sh <project> up -d app`. `start`/`restart` keep the container's old environment. |
-| Change a memory limit | Edit `APP_MEM_LIMIT` / `MONGO_MEM_LIMIT` / `MONGO_CACHE_GB` in `.env`, `deploy.sh`. |
+| Change a memory limit | Edit `APP_MEM_LIMIT` / `MONGO_MEM_LIMIT` / `MONGO_CACHE_GB` in `.env`, `deploy.sh`. Keep about 1 GB of `MONGO_MEM_LIMIT` outside `MONGO_CACHE_GB`: mongod holds more than its cache, and at a 1 GB cache under the 1792 MB limit the kernel killed it (2026-12-04, `bin/health-report.sh` lists such kills). |
 | Rotate the tunnel token | New token in `.env`, `bin/compose.sh <project> up -d cloudflared`. |
 | After any env change | `bin/env-backup.sh backup`, copy the archive off the box; the old archive can be deleted. |
 | OS updates | unattended-upgrades nightly; reboots at 05:17 UTC only when a kernel needs it; every container has `restart: unless-stopped`, Docker starts at boot, so nothing needs a login. |
