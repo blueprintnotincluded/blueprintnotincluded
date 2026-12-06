@@ -1,8 +1,10 @@
 #!/bin/bash
 # Prove last night's backup restores: stream the newest archive from R2 into a
 # throwaway mongo:8.2.12 container, compare collection counts with the live
-# database, tear it all down. Nothing is written to disk. Exit status is the
-# verdict.
+# database, tear it all down. The archive streams from R2 without touching the
+# disk, but the restored copy does land on it: in the throwaway's two anonymous
+# volumes (the mongo image declares /data/db and /data/configdb), which the
+# teardown removes with it. Exit status is the verdict.
 #
 #   restore-drill.sh [production] [daily|weekly|monthly]
 #
@@ -47,7 +49,10 @@ network="${project_name}_default"
 drill="${project_name}-restore-drill"
 
 cleanup() {
-  docker rm -f "$drill" >/dev/null 2>&1 || true
+  # -v takes the anonymous volumes with the container. Without it every drill
+  # left its restored copy behind: 14 volumes, 8 GB, the root disk at 86 % and
+  # a failed monthly drill by 2026-12-06.
+  docker rm -f -v "$drill" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 cleanup
@@ -62,16 +67,35 @@ newest=$(run rclone lsf --format "p" --files-only "$remote/$kind/" | sort | tail
 echo "   $newest"
 
 echo "== starting throwaway mongo ($drill on $network)"
-docker run -d --rm --name "$drill" --network "$network" --memory 768m \
+# No --rm: a mongod that dies mid-restore would take its logs and exit state
+# with it, and those are what say why (failed() below). The trap removes it.
+docker run -d --name "$drill" --network "$network" --memory 768m \
   mongo:8.2.12 mongod --wiredTigerCacheSizeGB 0.25 >/dev/null
 for _ in $(seq 1 30); do
   if docker exec "$drill" mongosh --quiet --eval "db.adminCommand('ping').ok" 2>/dev/null | grep -q 1; then break; fi
   sleep 2
 done
 
+# A failed restore says why before the trap tears the evidence down: the
+# throwaway's state (an OOM kill under its 768 MB limit shows here), the end
+# of its log, and the root disk. The 2026-12-06 monthly failure logged only a
+# blank line.
+failed() {
+  echo "== $1; the throwaway mongo at that point:" >&2
+  docker inspect --format '   state={{.State.Status}} exit={{.State.ExitCode}} oomKilled={{.State.OOMKilled}} {{.State.Error}}' \
+    "$drill" >&2 2>/dev/null || echo "   (no container)" >&2
+  docker logs --tail 20 "$drill" 2>&1 | sed 's/^/   /' >&2 || true
+  df -h / 2>&1 | sed 's/^/   /' >&2 || true
+  echo "== restore drill FAILED ($newest)" >&2
+  exit 1
+}
+
 echo "== streaming it into the throwaway mongo"
-run bash -c "rclone cat '$remote/$kind/$newest' \
-  | mongorestore --uri='mongodb://$drill:27017' --nsInclude='$db.*' --drop --gzip --archive --quiet"
+# pipefail: a download cut short fails the step even if mongorestore accepted
+# what arrived.
+run bash -c "set -o pipefail; rclone cat '$remote/$kind/$newest' \
+  | mongorestore --uri='mongodb://$drill:27017' --nsInclude='$db.*' --drop --gzip --archive --quiet" \
+  || failed "restore FAILED"
 
 # Collection counts from a mongo container. The live one needs the root
 # password: `-e MONGO_PW` with no value copies it from this process's
