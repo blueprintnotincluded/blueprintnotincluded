@@ -437,6 +437,17 @@ hour. Each drill prints `== drill container usage` (its `docker stats`) before t
 the first hand run on 2026-11-07 passed under live load in about two minutes. If a drill
 ever OOMs, lower `--wiredTigerCacheSizeGB` in `restore-drill.sh`; do not skip the drill.
 
+Disk: the restored copy lands in the throwaway's two anonymous volumes (the mongo image
+declares `/data/db` and `/data/configdb`), and the teardown removes them with it
+(`docker rm -f -v`). Until 2026-12-06 it did not: every drill left its copy behind, 14
+volumes and 8 GB by then, which put the root disk over the drill's own 85 % line and left
+too little room for the 4.5 GB monthly restore. Leftovers from a drill killed before its
+teardown show as unnamed entries in `docker volume ls -f dangling=true`; `docker volume
+prune -f` removes only unnamed volumes no container uses (never add `-a`, which takes the
+named ones too). A failed restore ends with the throwaway's state (`oomKilled=true` is
+the memory limit above), the last 20 lines of its log and `df -h /`, printed before the
+teardown removes it.
+
 **Silencing during maintenance.** Anything that stops the sidecar or the box past the grace
 window (a long migration with the stack down, a rebuild) will alert. Pause the affected
 heartbeat in Better Stack first (the monitor's *Pause* button), resume it after, and

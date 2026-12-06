@@ -22,7 +22,15 @@ const STUB_COMPOSE = `#!/bin/bash
 printf '%s\\n' "$(printf '%s' "$*" | tr '\\n' ' ')" >> "$STUB_LOG"
 root=\${BPNI_ROOT}
 line=\${@: -1}
-obj() { echo "$line" | tr '\\n' ' ' | grep -o "rclone $1 [^|;]*" | grep -o 'r2:[^ ;]*' | head -n1 | sed 's|^r2:[^/]*/||'; }
+obj() { echo "$line" | tr '\\n' ' ' | tr -d "'" | grep -o "rclone $1 [^|;]*" | grep -o 'r2:[^ ;]*' | head -n1 | sed 's|^r2:[^/]*/||'; }
+# restore-drill.sh lists the bucket with plain arguments, not a bash -c line
+case "$line" in r2:*)
+  case " $* " in *" rclone lsf "*)
+    t="$root/bucket/$(echo "$line" | sed 's|^r2:[^/]*/||')"
+    if [ -d "$t" ]; then ls "$t"; elif [ -f "$t" ]; then basename "$t"; fi
+    exit 0 ;;
+  esac ;;
+esac
 case "$line" in
   *mongodump*"rclone rcat"*)
     if [ "\${STUB_DUMP_FAIL:-}" = 1 ]; then echo "Failed: error connecting" >&2; exit 1; fi
@@ -34,6 +42,7 @@ case "$line" in
     fi ;;
   *"rclone cat"*mongorestore*)
     [ -f "$root/bucket/$(obj cat)" ] || { echo "object not found" >&2; exit 1; }
+    if [ "\${STUB_RESTORE_FAIL:-}" = 1 ]; then echo "Failed: connection reset by peer" >&2; exit 1; fi
     echo "restored" ;;
   *"rclone lsf"*)
     t="$root/bucket/$(obj lsf)"
@@ -602,6 +611,77 @@ esac
       expect(run(sb, 'env-bootstrap.sh', []).status).to.equal(0);
       const r = run(sb, 'restore-drill.sh', ['production', 'hourly']);
       expect(r.status).to.equal(64);
+    });
+
+    // The whole drill, with a docker stand-in that records each call and
+    // answers the throwaway mongo's ping and both count queries.
+    describe('against an archive', () => {
+      const STUB_DOCKER = `#!/bin/bash
+printf 'docker %s\\n' "$*" >> "$STUB_LOG"
+case "$1" in
+  exec) case "$*" in *ping*) echo 1 ;; *) echo "blueprints 5" ;; esac ;;
+  inspect) echo "   state=exited exit=137 oomKilled=true" ;;
+  logs) echo '{"s":"F","msg":"fake mongod last words"}' ;;
+esac
+exit 0
+`;
+      let stubBin: string;
+      beforeEach(() => {
+        expect(run(sb, 'env-bootstrap.sh', []).status).to.equal(0);
+        stubBin = path.join(sb.tmp, 'stubbin');
+        fs.mkdirSync(stubBin);
+        fs.writeFileSync(path.join(stubBin, 'docker'), STUB_DOCKER, { mode: 0o755 });
+        const archive = path.join(
+          sb.root,
+          'bucket/bpni-production/daily/x-20261206T033000Z.archive.gz'
+        );
+        fs.mkdirSync(path.dirname(archive), { recursive: true });
+        fs.writeFileSync(archive, 'fake-dump');
+      });
+      const drill = (extraEnv: Record<string, string> = {}) =>
+        run(sb, 'restore-drill.sh', ['production'], {
+          PATH: `${stubBin}:${process.env.PATH ?? ''}`,
+          ...extraEnv,
+        });
+      const dockerCalls = () =>
+        composeLog(sb)
+          .split('\n')
+          .filter(l => l.startsWith('docker '));
+
+      it('passes, and tears the throwaway mongo down with its volumes', () => {
+        const r = drill();
+        expect(r.status, r.stderr).to.equal(0);
+        expect(r.stdout).to.include('== restore drill PASSED (x-20261206T033000Z.archive.gz)');
+        const calls = dockerCalls();
+        // Every drill once left its restored copy in two anonymous volumes
+        // (14 of them, 8 GB, by 2026-12-06): the teardown must pass -v.
+        expect(calls[calls.length - 1]).to.equal('docker rm -f -v bpni-production-restore-drill');
+        expect(
+          calls.filter(c => c.startsWith('docker rm ')).every(c => c.includes(' -v '))
+        ).to.equal(true);
+        // --rm would delete a dead mongod's logs and exit state before the
+        // failure report could read them
+        const start = calls.find(c => c.startsWith('docker run '));
+        expect(start).to.match(/--name bpni-production-restore-drill/);
+        expect(start).not.to.match(/--rm/);
+      });
+
+      it('says why a restore failed before tearing the evidence down', () => {
+        const r = drill({ STUB_RESTORE_FAIL: '1' });
+        expect(r.status).to.equal(1);
+        expect(r.stderr).to.include('Failed: connection reset by peer');
+        expect(r.stderr).to.include('== restore FAILED; the throwaway mongo at that point:');
+        expect(r.stderr).to.include('oomKilled=true');
+        expect(r.stderr).to.include('fake mongod last words');
+        expect(r.stderr).to.match(/Filesystem|Use%/);
+        expect(r.stderr).to.include('== restore drill FAILED (x-20261206T033000Z.archive.gz)');
+        const calls = dockerCalls();
+        expect(calls.indexOf('docker logs --tail 20 bpni-production-restore-drill')).to.be.lessThan(
+          calls.lastIndexOf('docker rm -f -v bpni-production-restore-drill')
+        );
+        expect(calls[calls.length - 1]).to.equal('docker rm -f -v bpni-production-restore-drill');
+        expect(composeLog(sb)).to.include('set -o pipefail; rclone cat');
+      });
     });
   });
 
