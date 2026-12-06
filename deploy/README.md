@@ -177,7 +177,7 @@ in each project.
 | Shell in the app | `bin/compose.sh production exec app bash` (cwd `/bpni/build`) |
 | Mongo shell | `bin/compose.sh production exec mongo mongosh -u root -p "$(grep MONGO_ROOT_PASSWORD= /srv/bpni/production/.env \| cut -d= -f2)" --authenticationDatabase admin blueprintnotincluded` |
 | Change `app.env` (HOST, keys…) | Edit, then `bin/compose.sh <project> up -d app`. `start`/`restart` keep the container's old environment. |
-| Change a memory limit | Edit `APP_MEM_LIMIT` / `MONGO_MEM_LIMIT` / `MONGO_CACHE_GB` in `.env`, `deploy.sh`. Keep about 1 GB of `MONGO_MEM_LIMIT` outside `MONGO_CACHE_GB`: mongod holds more than its cache, and at a 1 GB cache under the 1792 MB limit the kernel killed it (2026-12-04, `bin/health-report.sh` lists such kills). |
+| Change a memory limit | Edit `APP_MEM_LIMIT` / `MONGO_MEM_LIMIT` / `MONGO_CACHE_GB` in `.env`, `deploy.sh`. mongod holds more than its cache, so in production keep about 1 GB of `MONGO_MEM_LIMIT` outside `MONGO_CACHE_GB` (1792 MB and 0.75 GB): at a 1 GB cache under that limit the kernel killed it (2026-12-04, `bin/health-report.sh` lists such kills). Staging's far smaller data runs in 768 MB with a 0.25 GB cache, about 0.5 GB outside it; keep at least that if you change it. |
 | Rotate the tunnel token | New token in `.env`, `bin/compose.sh <project> up -d cloudflared`. |
 | After any env change | `bin/env-backup.sh backup`, copy the archive off the box; the old archive can be deleted. |
 | OS updates | unattended-upgrades nightly; reboots at 05:17 UTC only when a kernel needs it; every container has `restart: unless-stopped`, Docker starts at boot, so nothing needs a login. |
@@ -460,10 +460,14 @@ Disk: the restored copy lands in the throwaway's two anonymous volumes (the mong
 declares `/data/db` and `/data/configdb`), and the teardown removes them with it
 (`docker rm -f -v`). Until 2026-12-06 it did not: every drill left its copy behind, 14
 volumes and 8 GB by then, which put the root disk over the drill's own 85 % line and left
-too little room for the 4.5 GB monthly restore. Leftovers from a drill killed before its
-teardown show as unnamed entries in `docker volume ls -f dangling=true`; `docker volume
-prune -f` removes only unnamed volumes no container uses (never add `-a`, which takes the
-named ones too). A failed restore ends with the throwaway's state (`oomKilled=true` is
+too little room for the 4.5 GB monthly restore. A drill killed outright (`SIGKILL`, a reboot)
+never runs its teardown and leaves the throwaway container behind, still running in its
+768 MB and holding its volumes, so a prune does not reclaim them. The next drill removes
+it with its volumes before it starts; by hand, once `pgrep -f restore-drill.sh` shows no
+drill running, `docker ps -a -f name=restore-drill` lists it and `docker rm -f -v
+<name>` removes it. Volumes no container uses any more (the drills before 2026-12-06)
+show as unnamed entries in `docker volume ls -f dangling=true`; `docker volume prune -f`
+removes only those (never add `-a`, which takes the named ones too). A failed restore ends with the throwaway's state (`oomKilled=true` is
 the memory limit above), the last 20 lines of its log and `df -h /`, printed before the
 teardown removes it.
 
