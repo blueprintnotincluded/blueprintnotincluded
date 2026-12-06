@@ -460,10 +460,11 @@ Disk: the restored copy lands in the throwaway's two anonymous volumes (the mong
 declares `/data/db` and `/data/configdb`), and the teardown removes them with it
 (`docker rm -f -v`). Until 2026-12-06 it did not: every drill left its copy behind, 14
 volumes and 8 GB by then, which put the root disk over the drill's own 85 % line and left
-too little room for the 4.5 GB monthly restore. A drill killed outright (`SIGKILL`, a reboot)
-never runs its teardown and leaves the throwaway container behind, still running in its
-768 MB and holding its volumes, so a prune does not reclaim them. The next drill removes
-it with its volumes before it starts; by hand, once `pgrep -f restore-drill.sh` shows no
+too little room for the 4.5 GB monthly restore. A drill killed outright never runs its teardown and
+leaves the throwaway container behind holding its volumes, so a prune does not reclaim
+them: still running in its 768 MB after a `SIGKILL` of the script, stopped after a reboot
+(it has no restart policy). The next drill of the same project removes it with its
+volumes before it starts (a staging leftover waits for a staging drill); by hand, once `pgrep -f restore-drill.sh` shows no
 drill running, `docker ps -a -f name=restore-drill` lists it and `docker rm -f -v
 <name>` removes it. Volumes no container uses any more (the drills before 2026-12-06)
 show as unnamed entries in `docker volume ls -f dangling=true`; `docker volume prune -f`
