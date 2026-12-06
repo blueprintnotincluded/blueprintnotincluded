@@ -1339,6 +1339,75 @@ exit 0
       expect(r.stdout).to.match(/disk:\n {2}Filesystem.*\n {2}\S+/);
     });
 
+    // deploy has no systemd-journal/adm group, where journalctl -k prints
+    // nothing and exits 0: the report said "0" through a real mongod OOM kill
+    // (2026-12-04). journalctl here prints the kernel lines only when
+    // STUB_KLOG=readable or when run through the sudo stand-in, which works
+    // only when STUB_SUDO=ok.
+    describe('kernel OOM kills', () => {
+      const KLOG = [
+        'Dec 04 10:15:41 bpni kernel: conn186047 invoked oom-killer: gfp_mask=0x101cca(GFP_HIGHUSER_MOVABLE|__GFP_WRITE), order=3, oom_score_adj=0',
+        'Dec 04 10:15:41 bpni kernel: Memory cgroup out of memory: Killed process 1825 (mongod) total-vm:9104332kB, anon-rss:1739504kB, file-rss:16636kB, shmem-rss:0kB, UID:999 pgtables:7536kB oom_score_adj:0',
+      ].join('\n');
+      let stubBin: string;
+      beforeEach(() => {
+        expect(run(sb, 'env-bootstrap.sh', []).status).to.equal(0);
+        stubBin = path.join(sb.tmp, 'stubbin');
+        fs.mkdirSync(stubBin);
+        fs.writeFileSync(path.join(stubBin, 'docker'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
+        fs.writeFileSync(
+          path.join(stubBin, 'journalctl'),
+          `#!/bin/bash
+if [ "\${STUB_KLOG:-}" = readable ] || [ "\${STUB_AS_ROOT:-}" = 1 ]; then
+  printf '%s\\n' "$KLOG_LINES"
+fi
+exit 0
+`,
+          { mode: 0o755 }
+        );
+        fs.writeFileSync(
+          path.join(stubBin, 'sudo'),
+          `#!/bin/bash
+[ "\${STUB_SUDO:-}" = ok ] || { echo "sudo: a password is required" >&2; exit 1; }
+[ "$1" = -n ] && shift
+STUB_AS_ROOT=1 exec "$@"
+`,
+          { mode: 0o755 }
+        );
+      });
+      const report = (extraEnv: Record<string, string>) => {
+        const r = run(sb, 'health-report.sh', ['production'], {
+          PATH: `${stubBin}:${process.env.PATH ?? ''}`,
+          KLOG_LINES: KLOG,
+          ...extraEnv,
+        });
+        expect(r.status, r.stderr).to.equal(0);
+        return r.stdout;
+      };
+
+      it('says unknown, not 0, when the kernel log cannot be read', () => {
+        const out = report({});
+        expect(out).to.match(
+          /kernel OOM kills in window: unknown \(kernel log not readable as \S+\)/
+        );
+        expect(out).not.to.include('kernel OOM kills in window: 0');
+      });
+
+      it('reads it through passwordless sudo and names each victim', () => {
+        const out = report({ STUB_SUDO: 'ok' });
+        expect(out).to.include(
+          'kernel OOM kills in window: 1\n  Dec 04 10:15:41 mongod anon-rss=1739504kB (over its container limit)'
+        );
+      });
+
+      it('reads it directly when the user can, and reports 0 only then', () => {
+        expect(report({ STUB_KLOG: 'readable' })).to.include('kernel OOM kills in window: 1');
+        expect(
+          report({ STUB_KLOG: 'readable', KLOG_LINES: 'Dec 04 10:00:00 bpni kernel: eth0 up' })
+        ).to.include('kernel OOM kills in window: 0\n');
+      });
+    });
+
     it("falls back to compose's own project name when .env sets none", () => {
       expect(run(sb, 'env-bootstrap.sh', []).status).to.equal(0);
       const env = path.join(sb.root, 'staging', '.env');
