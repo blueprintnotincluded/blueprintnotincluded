@@ -71,7 +71,9 @@ function parseArgs(argv) {
     const k = argv[i];
     const v = () => {
       const x = argv[++i];
-      if (x === undefined || x.startsWith('--')) throw new Error(`${k} needs a value`);
+      // An empty value is a missing one: `--summarize "$UNSET"` must not fall
+      // through to a live run.
+      if (!x || x.startsWith('--')) throw new Error(`${k} needs a value`);
       return x;
     };
     if (k === '--runs') a.runs = Number(v());
@@ -87,13 +89,13 @@ function parseArgs(argv) {
   }
   if (!Number.isSafeInteger(a.runs) || a.runs < 1)
     throw new Error('--runs must be a positive integer');
-  if (!Number.isFinite(a.sampleMs) || a.sampleMs <= 0)
-    throw new Error('--sample-ms must be a positive number');
-  try {
-    new URL(a.base);
-  } catch {
-    throw new Error(`--base must be an absolute URL, got ${a.base}`);
-  }
+  // Capped so the settle check never accepts a count older than its window.
+  if (!Number.isFinite(a.sampleMs) || a.sampleMs <= 0 || a.sampleMs > 1000)
+    throw new Error('--sample-ms must be a positive number, at most 1000');
+  // The case path is appended to it, so it can carry no query or fragment.
+  const base = URL.canParse(a.base) ? new URL(a.base) : null;
+  if (!base || !/^https?:$/.test(base.protocol) || base.search || base.hash)
+    throw new Error(`--base must be an http(s) URL without a query or fragment, got ${a.base}`);
   for (const c of a.cases)
     if (!Object.hasOwn(CASES, c))
       throw new Error(`unknown case ${c}; known: ${Object.keys(CASES).join(', ')}`);
@@ -767,6 +769,12 @@ async function runCase(name, args, loads) {
         console.error(
           `[${name}] run ${run} ${cache}: ${r.requests.total} req, ${(r.transfer / 1024).toFixed(0)} KB, ${JSON.stringify(r.timings)}${r.timedOut ? ' TIMEOUT' : ''}${r.failedDocument ? ` HTTP ${r.documentStatus}` : ''}`
         );
+        // A warm load is a return visit to a cache the cold load filled. After
+        // a cold load that did not complete, it would be neither.
+        if (cache === 'cold' && (r.timedOut || r.failedDocument)) {
+          console.error(`[${name}] run ${run}: cold load did not complete, skipping its warm load`);
+          break;
+        }
       }
       await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
     }
@@ -794,6 +802,8 @@ async function runCase(name, args, loads) {
         browser: product,
         jsCoverage: r.jsCoverage,
         timedOut: r.timedOut,
+        documentStatus: r.documentStatus,
+        failedDocument: r.failedDocument,
       });
       await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
     }
@@ -822,7 +832,10 @@ export function summarize(loads) {
   for (const l of loads) {
     if (l.cache === 'coverage') {
       const c = (out[l.case] = out[l.case] || {});
-      c.coverage = l.jsCoverage;
+      // An error page's scripts are not the case's: the load keeps them, the
+      // summary does not.
+      if (l.failedDocument) c.coverageStatus = l.documentStatus;
+      else c.coverage = l.jsCoverage;
       c.coverageTimedOut = !!l.timedOut;
       continue;
     }
@@ -836,6 +849,7 @@ export function summarize(loads) {
       path: CASES[name] ? CASES[name].path : null,
       coverage: c.coverage || null,
       coverageTimedOut: c.coverageTimedOut || false,
+      coverageStatus: c.coverageStatus || null,
     };
     for (const cache of ['cold', 'warm']) {
       // Medians from completed loads only; a timed-out load, or one whose
@@ -869,6 +883,20 @@ export function summarize(loads) {
               transfer: median(ls.map(l => (l.byType[t] || {}).transfer || 0)),
               decoded: median(ls.map(l => (l.byType[t] || {}).decoded || 0)),
             },
+          ])
+        ),
+        // Types the by-type table has no column for, added up within each load
+        // first: a type seen in under half the loads has a median of zero.
+        byTypeOther: Object.fromEntries(
+          ['requests', 'transfer'].map(k => [
+            k,
+            median(
+              ls.map(l =>
+                Object.entries(l.byType)
+                  .filter(([t]) => !TYPES.some(([known]) => known === t))
+                  .reduce((a, [, x]) => a + x[k], 0)
+              )
+            ),
           ])
         ),
         timings: Object.fromEntries(timingKeys.map(k => [k, spread(ls.map(l => l.timings[k]))])),
@@ -961,6 +989,10 @@ export function caveats(summary) {
         );
     }
     if (c.coverageTimedOut) out.push(`\`${name}\`: the coverage load timed out, so it is partial.`);
+    if (c.coverageStatus)
+      out.push(
+        `\`${name}\`: the coverage load got HTTP ${c.coverageStatus}, so it has no coverage.`
+      );
   }
   return out;
 }
@@ -1001,18 +1033,21 @@ export function printMarkdown(summary, compareTo) {
     ...table(
       ['case', ...TYPES.map(t => t[1]), 'other'],
       cases.map(c => {
-        const byType = summary[c].cold.byType;
+        const { byType, byTypeOther } = summary[c].cold;
         const cell = x => (!x || !x.requests ? '–' : `${kb(x.transfer)} (${x.requests})`);
         // Whatever no column names, so a row still adds up to the case's total.
-        const rest = Object.entries(byType)
-          .filter(([t]) => !TYPES.some(([known]) => known === t))
-          .reduce(
-            (a, [, x]) => ({
-              requests: a.requests + x.requests,
-              transfer: a.transfer + x.transfer,
-            }),
-            { requests: 0, transfer: 0 }
-          );
+        // A run saved before byTypeOther existed gets the sum of its medians.
+        const rest =
+          byTypeOther ||
+          Object.entries(byType)
+            .filter(([t]) => !TYPES.some(([known]) => known === t))
+            .reduce(
+              (a, [, x]) => ({
+                requests: a.requests + x.requests,
+                transfer: a.transfer + x.transfer,
+              }),
+              { requests: 0, transfer: 0 }
+            );
         return [c, ...TYPES.map(([t]) => cell(byType[t])), cell(rest)];
       })
     )
