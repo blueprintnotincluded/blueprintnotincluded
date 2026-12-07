@@ -73,6 +73,7 @@
     "ng-lint-staged": "^12.0.4",
     "ngx-i18nsupport": "^0.17.1",
     "prettier": "^3.9.5",
+    "source-map": "^0.7.6",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.63.0",
     "vitest": "^3.2.6"

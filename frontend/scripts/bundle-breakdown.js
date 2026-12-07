@@ -118,7 +118,7 @@ async function main() {
   const jsonIdx = args.indexOf("--json");
   const jsonOut = jsonIdx >= 0 ? args.splice(jsonIdx, 2)[1] : null;
   const dist = args[0];
-  if (!dist) {
+  if (!dist || (jsonIdx >= 0 && !jsonOut)) {
     console.error("usage: bundle-breakdown.js <dist-dir> [--json out.json]");
     process.exit(2);
   }
