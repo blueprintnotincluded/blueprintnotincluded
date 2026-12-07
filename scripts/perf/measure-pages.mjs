@@ -13,7 +13,8 @@
 //
 // Results are per-run data and stay out of git: without --out they go to
 // perf-results/<date>-<region>.json (gitignored). Procedure, case list and how
-// to read the output: docs/performance-measurement.md.
+// to read the output: docs/performance-measurement.md. The parts that need no
+// browser are covered by __tests__/perf/measure-pages.test.ts.
 // No dependencies beyond Node 24 (global fetch and WebSocket): it speaks the
 // Chrome DevTools Protocol to the Browserbase session directly.
 //
@@ -88,6 +89,11 @@ function parseArgs(argv) {
     throw new Error('--runs must be a positive integer');
   if (!Number.isFinite(a.sampleMs) || a.sampleMs <= 0)
     throw new Error('--sample-ms must be a positive number');
+  try {
+    new URL(a.base);
+  } catch {
+    throw new Error(`--base must be an absolute URL, got ${a.base}`);
+  }
   for (const c of a.cases)
     if (!Object.hasOwn(CASES, c))
       throw new Error(`unknown case ${c}; known: ${Object.keys(CASES).join(', ')}`);
@@ -189,6 +195,10 @@ class Cdp {
     });
   }
   send(method, params = {}, sessionId) {
+    // A closed socket drops what is sent to it without an error, so say so now
+    // instead of after the answer timeout.
+    if (this.ws.readyState !== WebSocket.OPEN)
+      return Promise.reject(new Error(`${method}: CDP socket is not open`));
     const id = ++this.id;
     const msg = { id, method, params };
     if (sessionId) msg.sessionId = sessionId;
@@ -216,7 +226,7 @@ class Cdp {
 
 // Runs before any page script. Records paint timings, the first loaded preview
 // image, and — by wrapping PIXI's render() — how many sprites the stage holds and
-// how many have their texture loaded, sampled at most every 100 ms. `var PIXI` in
+// how many have their texture loaded, sampled at most every --sample-ms. `var PIXI` in
 // pixi-legacy.min.js assigns through the setter below, so the patch lands before
 // the app creates its renderer.
 const probe = sampleMs => `(() => {
@@ -330,15 +340,29 @@ const header = (h, name) => {
 
 // ---------------------------------------------------------------- one load
 
-async function measureLoad(
-  cdp,
-  { browserContextId, url, caseDef, base, userAgent, coverage, sampleMs }
-) {
+// Opens a tab, measures one load in it, and closes it again whether the load
+// worked or not: a tab left open would keep loading into the next sample.
+async function measureLoad(cdp, opts) {
   const { targetId } = await cdp.send('Target.createTarget', {
     url: 'about:blank',
-    browserContextId,
+    browserContextId: opts.browserContextId,
   });
-  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+  const listeners = [];
+  try {
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+    return await loadInTab(cdp, sessionId, listeners, opts);
+  } finally {
+    for (const off of listeners) off();
+    await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
+  }
+}
+
+async function loadInTab(
+  cdp,
+  sessionId,
+  listeners,
+  { url, caseDef, base, userAgent, coverage, sampleMs }
+) {
   const s = (method, params) => cdp.send(method, params, sessionId);
 
   const reqs = new Map();
@@ -347,7 +371,7 @@ async function measureLoad(
   const rawStatus = new Map();
   let hop = 0;
   let lastActivity = Date.now();
-  const off = cdp.on(msg => {
+  const onNetwork = msg => {
     if (msg.sessionId !== sessionId) return;
     const p = msg.params;
     switch (msg.method) {
@@ -408,7 +432,12 @@ async function measureLoad(
       }
       case 'Network.dataReceived': {
         const r = reqs.get(p.requestId);
-        if (r) r.decoded = (r.decoded || 0) + p.dataLength;
+        if (r) {
+          r.decoded = (r.decoded || 0) + p.dataLength;
+          // Body bytes on the wire so far: all a request that fails or never
+          // finishes has to show for itself (loadingFailed carries no size).
+          r.wire = (r.wire || 0) + (p.encodedDataLength || 0);
+        }
         break;
       }
       case 'Network.loadingFinished': {
@@ -425,12 +454,13 @@ async function measureLoad(
             done: true,
             failed: p.errorText || 'failed',
             canceled: !!p.canceled,
-            transfer: 0,
+            transfer: r.wire || 0,
           });
         break;
       }
     }
-  });
+  };
+  listeners.push(cdp.on(onNetwork));
 
   await s('Network.enable', { maxTotalBufferSize: 0, maxResourceBufferSize: 0 });
   await s('Page.enable');
@@ -448,21 +478,17 @@ async function measureLoad(
     await s('Debugger.enable'); // needed for scriptParsed (script lengths)
   }
   const scripts = new Map();
-  const offScripts = coverage
-    ? cdp.on(msg => {
+  if (coverage)
+    listeners.push(
+      cdp.on(msg => {
         if (msg.sessionId === sessionId && msg.method === 'Debugger.scriptParsed')
           scripts.set(msg.params.scriptId, { url: msg.params.url, length: msg.params.length });
       })
-    : () => {};
+    );
 
   const t0 = Date.now();
   const nav = await s('Page.navigate', { url });
-  if (nav.errorText) {
-    off();
-    offScripts();
-    await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
-    throw new Error(`navigation to ${url} failed: ${nav.errorText}`);
-  }
+  if (nav.errorText) throw new Error(`navigation to ${url} failed: ${nav.errorText}`);
 
   const evalJson = async expr => {
     const r = await s('Runtime.evaluate', { expression: expr, returnByValue: true });
@@ -518,12 +544,12 @@ async function measureLoad(
     const { result } = await s('Profiler.takePreciseCoverage');
     jsCoverage = coverageSummary(result, scripts, base);
   }
-  off();
-  offScripts();
-  await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
 
-  for (const [id, r] of reqs)
+  for (const [id, r] of reqs) {
     if (r.rawStatus === undefined && rawStatus.has(id)) r.rawStatus = rawStatus.get(id);
+    // Still open when the load ended: count what had arrived.
+    if (!r.done) r.transfer = r.wire || 0;
+  }
   // The final main document (after any redirect hops). An error page such as
   // a 503 is a failed sample, not a fast load.
   const doc = reqs.get(nav.loaderId);
@@ -534,7 +560,7 @@ async function measureLoad(
   return load;
 }
 
-function coverageSummary(result, scripts, base) {
+export function coverageSummary(result, scripts, base) {
   const out = {};
   for (const sc of result) {
     let parsed;
@@ -544,7 +570,7 @@ function coverageSummary(result, scripts, base) {
       continue;
     }
     if (parsed.origin !== new URL(base).origin || !/\.js$/.test(parsed.pathname)) continue;
-    const name = u.pathname.replace(/^\//, '').replace(/[.-][0-9a-f]{16,}\.js$/, '.js');
+    const name = parsed.pathname.replace(/^\//, '').replace(/[.-][0-9a-f]{16,}\.js$/, '.js');
     const len = (scripts.get(sc.scriptId) || {}).length || 0;
     if (!len) continue;
     // Function-granularity ranges: nested ranges override their parent, so walk
@@ -555,15 +581,15 @@ function coverageSummary(result, scripts, base) {
       .sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset);
     for (const r of ranges)
       used.fill(r.count > 0 ? 1 : 0, r.startOffset, Math.min(r.endOffset, len));
-    let u = 0;
-    for (let i = 0; i < len; i++) u += used[i];
+    let executed = 0;
+    for (let i = 0; i < len; i++) executed += used[i];
     // Named bytes for the saved files' sake; the unit is V8 source positions.
-    out[name] = { bytes: len, usedBytes: u };
+    out[name] = { bytes: len, usedBytes: executed };
   }
   return out;
 }
 
-function summarizeLoad({ reqs, page, caseDef, base, timedOut, jsCoverage }) {
+export function summarizeLoad({ reqs, page, caseDef, base, timedOut, jsCoverage }) {
   const rows = [...reqs.values()].filter(
     r => !r.url.startsWith('data:') && !r.url.startsWith('blob:')
   );
@@ -818,10 +844,8 @@ export function summarize(loads) {
       const ls = all.filter(l => !l.timedOut && !l.failedDocument);
       if (!all.length) continue;
       if (!ls.length) {
+        // Named for the saved files' sake: an HTTP error document counts too.
         summary[name][`${cache}TimedOut`] = all.length;
-        console.error(
-          `warning: ${name} ${cache}: none of ${all.length} loads completed (timed out or HTTP error); no sample`
-        );
         continue;
       }
       const types = [...new Set(ls.flatMap(l => Object.keys(l.byType)))].sort();
@@ -833,6 +857,8 @@ export function summarize(loads) {
         requests: spread(ls.map(l => l.requests.total)),
         requestsNetwork: spread(ls.map(l => l.requests.network)),
         revalidated304: spread(ls.map(l => l.requests.revalidated304)),
+        failedRequests: spread(ls.map(l => l.requests.failed)),
+        unfinishedRequests: spread(ls.map(l => l.requests.unfinished)),
         transfer: spread(ls.map(l => l.transfer)),
         decoded: spread(ls.map(l => l.decoded)),
         byType: Object.fromEntries(
@@ -904,11 +930,48 @@ const EDITOR_TIMINGS = [
   ['artComplete', 'art complete'],
 ];
 
+// What a reader must know before trusting a row: loads left out of the medians,
+// and loads kept in them that are missing something. Empty for a clean run.
+export function caveats(summary) {
+  const out = [];
+  for (const [name, c] of Object.entries(summary)) {
+    for (const cache of ['cold', 'warm']) {
+      const none = c[`${cache}TimedOut`];
+      if (none)
+        out.push(
+          `\`${name}\` ${cache}: none of ${none} loads completed (timed out or HTTP error), so it has no row.`
+        );
+      const x = c[cache];
+      if (!x) continue;
+      const dropped = [
+        x.timedOut && `${x.timedOut} timed out`,
+        x.failedDocument && `${x.failedDocument} got an HTTP error page`,
+      ].filter(Boolean);
+      if (dropped.length)
+        out.push(
+          `\`${name}\` ${cache}: of ${x.runs} loads, ${dropped.join(' and ')}; the medians are from the rest.`
+        );
+      // Saved runs from before these were summarized have neither field.
+      const failed = x.failedRequests && x.failedRequests.max;
+      if (failed) out.push(`\`${name}\` ${cache}: up to ${failed} failed requests in a load.`);
+      const open = x.unfinishedRequests && x.unfinishedRequests.max;
+      if (open)
+        out.push(
+          `\`${name}\` ${cache}: up to ${open} requests still open when a load ended; their bytes are incomplete.`
+        );
+    }
+    if (c.coverageTimedOut) out.push(`\`${name}\`: the coverage load timed out, so it is partial.`);
+  }
+  return out;
+}
+
 // The summary tables, compact enough to paste into a PR description. With a comparison file,
 // a second block gives this run's medians minus that one's.
 export function printMarkdown(summary, compareTo) {
   const cases = Object.keys(summary).filter(c => summary[c].cold);
   const out = [];
+  const notes = caveats(summary);
+  if (notes.length) out.push('### Read first\n', ...notes.map(n => `- ${n}`), '');
   out.push('### Requests and bytes\n');
   out.push(
     ...table(
@@ -936,14 +999,22 @@ export function printMarkdown(summary, compareTo) {
   out.push('\n### Cold transfer by type, KB (requests)\n');
   out.push(
     ...table(
-      ['case', ...TYPES.map(t => t[1])],
-      cases.map(c => [
-        c,
-        ...TYPES.map(([t]) => {
-          const x = summary[c].cold.byType[t];
-          return !x || !x.requests ? '–' : `${kb(x.transfer)} (${x.requests})`;
-        }),
-      ])
+      ['case', ...TYPES.map(t => t[1]), 'other'],
+      cases.map(c => {
+        const byType = summary[c].cold.byType;
+        const cell = x => (!x || !x.requests ? '–' : `${kb(x.transfer)} (${x.requests})`);
+        // Whatever no column names, so a row still adds up to the case's total.
+        const rest = Object.entries(byType)
+          .filter(([t]) => !TYPES.some(([known]) => known === t))
+          .reduce(
+            (a, [, x]) => ({
+              requests: a.requests + x.requests,
+              transfer: a.transfer + x.transfer,
+            }),
+            { requests: 0, transfer: 0 }
+          );
+        return [c, ...TYPES.map(([t]) => cell(byType[t])), cell(rest)];
+      })
     )
   );
   out.push('\n### Timings, ms (median and range)\n');
@@ -1097,17 +1168,50 @@ export function printMarkdown(summary, compareTo) {
 
 // ---------------------------------------------------------------- main
 
+// True when both paths reach one file: the same path, a symlink or a hard link.
+const sameFile = (a, b) => {
+  if (path.resolve(a) === path.resolve(b)) return true;
+  try {
+    const x = fs.statSync(a);
+    const y = fs.statSync(b);
+    return x.dev === y.dev && x.ino === y.ino;
+  } catch {
+    return false; // one of them does not exist, so they are not the same file
+  }
+};
+
+// Writes the run and returns where. The default name never replaces an earlier
+// run: one started in the same second gets a numbered name instead. An explicit
+// --out is the operator's choice and is written as given.
+export function writeRun(out, json, explicit) {
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  if (explicit) {
+    fs.writeFileSync(out, json);
+    return out;
+  }
+  for (let n = 1; ; n++) {
+    const p = n === 1 ? out : out.replace(/\.json$/, `-${n}.json`);
+    try {
+      fs.writeFileSync(p, json, { flag: 'wx' });
+      return p;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+    }
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const compareTo = args.compare ? JSON.parse(fs.readFileSync(args.compare, 'utf8')).summary : null;
+  const compare = args.compare ? JSON.parse(fs.readFileSync(args.compare, 'utf8')) : null;
   let data;
   let failure = null;
   if (args.summarize) {
     data = JSON.parse(fs.readFileSync(args.summarize, 'utf8'));
   } else {
+    if (!process.env.BROWSERBASE_API_KEY) throw new Error('BROWSERBASE_API_KEY is not set');
     const measuredAt = new Date().toISOString();
     // An explicit --out is relative to the working directory; the default is
-    // unique per run (UTC timestamp) under the repository's perf-results/.
+    // named by the UTC start time under the repository's perf-results/.
     const out = args.out
       ? path.resolve(args.out)
       : path.join(
@@ -1115,7 +1219,7 @@ async function main() {
           'perf-results',
           `${measuredAt.replace(/[:.]/g, '-').replace(/-\d{3}Z$/, 'Z')}-${args.region}.json`
         );
-    if (args.compare && path.resolve(args.compare) === out)
+    if (args.compare && sameFile(args.compare, out))
       throw new Error('--out names the --compare file; that would overwrite the baseline');
     const loads = [];
     try {
@@ -1123,6 +1227,8 @@ async function main() {
     } catch (e) {
       failure = e;
     }
+    // Nothing measured is nothing to save or print.
+    if (!loads.length) throw failure || new Error('no load was measured');
     data = {
       measuredAt,
       base: args.base,
@@ -1133,18 +1239,37 @@ async function main() {
     };
     if (failure) data.partial = { error: String(failure.message || failure) };
     data.summary = summarize(loads);
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, JSON.stringify(data, null, 1));
-    console.error(`wrote ${out}${failure ? ' (partial: the run failed, see below)' : ''}`);
+    const written = writeRun(out, JSON.stringify(data, null, 1), !!args.out);
+    console.error(`wrote ${written}${failure ? ' (partial: the run failed, see below)' : ''}`);
   }
   console.log(
     `Measured ${data.measuredAt} against ${data.base}, Browserbase region ${data.region}, ${data.runs} runs per case`
   );
-  console.log(printMarkdown(data.summary || summarize(data.loads), compareTo));
+  if (data.partial) console.log(`\n**Partial run:** it stopped early (${data.partial.error}).`);
+  if (compare) {
+    console.log(
+      `Compared with ${args.compare}: measured ${compare.measuredAt}, region ${compare.region}`
+    );
+    // The edge and the route to it differ by region, and another base is
+    // another site: the difference would not be the change under test.
+    for (const k of ['region', 'base'])
+      if (compare[k] !== data[k])
+        console.log(
+          `\n**Not like for like:** this run's ${k} is ${data[k]}, the comparison's is ${compare[k]}.`
+        );
+  }
+  console.log(
+    printMarkdown(
+      data.summary || summarize(data.loads),
+      compare && (compare.summary || summarize(compare.loads || []))
+    )
+  );
   if (failure) throw failure;
 }
 
-main().catch(e => {
-  console.error(e);
-  process.exit(1);
-});
+// Run only as a script, so the tests can import the pure parts.
+if (import.meta.main)
+  main().catch(e => {
+    console.error(e);
+    process.exit(1);
+  });
