@@ -24,8 +24,10 @@ const { SourceMapConsumer } = require("source-map");
 // (/editor, /b/:id) needs it; "social" = only Discover, profile, details or mods;
 // "shared" = every page (framework, shell, auth, header); "mixed" = a directory
 // holding code for both, which a split would have to divide file by file.
+// `dialogs` is mixed: Discover mounts the about, feedback and theme dialogs.
+// `lib/blueprint` is mixed: the social pages import its labels and categories.
 const EDITOR_COMPONENTS =
-  "side-bar|dialogs|build-menu|component-blueprint-parent|component-canvas|note-edit-panel|" +
+  "side-bar|build-menu|component-blueprint-parent|component-canvas|note-edit-panel|" +
   "component-menu|hover-card|terrain-edit-panel|open-blueprint-box|dig-selection-panel|" +
   "save-button|toolbar-button";
 const SOCIAL_COMPONENTS =
@@ -33,15 +35,15 @@ const SOCIAL_COMPONENTS =
   "rating-widget|star-rating|supported-mods-page|fork-button|notification-bell|site-nav";
 const ROUTE_RULES = [
   [
-    /node_modules\/(pixi|jszip|csharp-binary-stream|big-integer|js-yaml)/,
+    /node_modules\/(pixi|@pixi\/|jszip|csharp-binary-stream|big-integer|js-yaml)/,
     "editor",
   ],
-  [/^lib\/(drawing|io|b-export|blueprint)$/, "editor"],
+  [/^lib\/(drawing|io|b-export)$/, "editor"],
   [/^app\/module-blueprint\/(drawing|keybindings)$/, "editor"],
   [new RegExp(`^app/components/(${EDITOR_COMPONENTS})$`), "editor"],
   [new RegExp(`^app/components/(${SOCIAL_COMPONENTS})$`), "social"],
   [
-    /^app\/module-blueprint\/(services|common|directives|utils|pipes)$|^lib\/\(root\)$/,
+    /^app\/module-blueprint\/(services|common|directives|utils|pipes)$|^app\/components\/dialogs$|^lib\/(\(root\)|blueprint)$/,
     "mixed",
   ],
   [/^node_modules\//, "shared"],

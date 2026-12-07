@@ -32,7 +32,8 @@ the editor, the sprite counts must also have stayed unchanged for 3 s. A load
 is cut off at 90 s. A request open for more than 15 s counts as long-lived
 (analytics, keep-alive) and doesn't hold the load open; requests still open at
 the end are counted in `requests.unfinished`. A load that times out, or whose
-document is an HTTP error, is counted but left out of the medians. If a case
+document is an HTTP error, is counted but left out of the medians, and its
+warm load is skipped: there is no filled cache to return to. If a case
 fails partway, the loads finished so far are still written, marked `partial`,
 and the script exits non-zero. It changes nothing on the site, but every editor and
 details load counts as a view of that blueprint. Keep the volume to a few
@@ -41,7 +42,8 @@ dozen loads.
 Whatever makes a row less than it looks is listed under **Read first**, above
 the tables: loads left out of the medians, a case with no completed load (it
 gets no row), failed requests, requests still open when a load ended, a
-coverage load that timed out. A clean run has no such section.
+coverage load that timed out or got an error page. A clean run has no such
+section.
 
 The default file name never replaces an earlier run. `--out` is written as
 given, except that it is refused when it names the `--compare` file. With

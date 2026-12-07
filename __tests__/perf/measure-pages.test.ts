@@ -113,12 +113,13 @@ describe('measure-pages.mjs', () => {
     it('gives a second run in the same second its own file, and --out the file it names', () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bpni-perf-'));
       const out = path.join(dir, 'results', '2026-11-29T18-00-00Z-us-east-1.json');
-      const written = call(`
-        const out = ${JSON.stringify(out)};
-        return [m.writeRun(out, 'first', false), m.writeRun(out, 'second', false), m.writeRun(out, 'named', true)];`);
+      const write = (text: string, explicit: boolean) =>
+        call(`return m.writeRun(${JSON.stringify(out)}, '${text}', ${explicit});`);
       const second = out.replace(/\.json$/, '-2.json');
-      expect(written).to.deep.equal([out, second, out]);
+      expect([write('first', false), write('second', false)]).to.deep.equal([out, second]);
+      expect(fs.readFileSync(out, 'utf8')).to.equal('first');
       expect(fs.readFileSync(second, 'utf8')).to.equal('second');
+      expect(write('named', true)).to.equal(out);
       expect(fs.readFileSync(out, 'utf8')).to.equal('named');
     });
   });
@@ -132,6 +133,40 @@ describe('measure-pages.mjs', () => {
       // js, then eleven empty columns, then the two data:other requests
       expect(r.stdout).to.match(/\| discover \| 700 \(3\) \|( – \|){11} 200 \(2\) \|/);
       expect(r.stdout).not.to.include('Read first');
+    });
+
+    it('adds up the unnamed types within each load before taking the median', () => {
+      const only = (type: string) => ({
+        [type]: { requests: 1, transfer: 1024 * 300, decoded: 0 },
+      });
+      // Each type is in one load of three, so each one's own median is zero.
+      const loads = [
+        load({ byType: only('data:other') }),
+        load({ run: 2, byType: only('other') }),
+        load({ run: 3, byType: {} }),
+      ];
+      const r = cli(['--summarize', savedRun(loads)]);
+      expect(r.status, r.stderr).to.equal(0);
+      expect(r.stdout).to.match(/\| discover \|( – \|){12} 300 \(1\) \|/);
+    });
+
+    it('keeps the coverage of an error page out of the coverage table', () => {
+      const coverage = {
+        case: 'discover',
+        run: 0,
+        cache: 'coverage',
+        jsCoverage: { 'main.js': { bytes: 2048, usedBytes: 1024 } },
+        timedOut: false,
+      };
+      const failed = { ...coverage, documentStatus: 503, failedDocument: true };
+      const ok = cli(['--summarize', savedRun([load(), coverage])]);
+      expect(ok.stdout).to.include('| discover | 1 / 2 (50%) | 50% |');
+      const r = cli(['--summarize', savedRun([load(), failed])]);
+      expect(r.status, r.stderr).to.equal(0);
+      expect(r.stdout).to.include(
+        '`discover`: the coverage load got HTTP 503, so it has no coverage.'
+      );
+      expect(r.stdout).not.to.include('JavaScript executed on a cold load');
     });
 
     it('leaves a timed-out load out of the medians and says so above the tables', () => {
@@ -191,7 +226,11 @@ describe('measure-pages.mjs', () => {
         [['--cases', 'constructor'], 'unknown case constructor'],
         [['--runs', '1.5'], '--runs must be a positive integer'],
         [['--summarize'], '--summarize needs a value'],
-        [['--base', 'bpni.example'], '--base must be an absolute URL'],
+        // An unset shell variable must not turn a re-print into a live run.
+        [['--summarize', ''], '--summarize needs a value'],
+        [['--sample-ms', '5000'], '--sample-ms must be a positive number, at most 1000'],
+        [['--base', 'bpni.example'], '--base must be an http(s) URL'],
+        [['--base', 'https://bpni.example?variant=test'], '--base must be an http(s) URL'],
       ];
       for (const [args, message] of bad) {
         const r = cli(args, key);
