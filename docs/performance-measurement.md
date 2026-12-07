@@ -38,6 +38,16 @@ and the script exits non-zero. It changes nothing on the site, but every editor 
 details load counts as a view of that blueprint. Keep the volume to a few
 dozen loads.
 
+Whatever makes a row less than it looks is listed under **Read first**, above
+the tables: loads left out of the medians, a case with no completed load (it
+gets no row), failed requests, requests still open when a load ended, a
+coverage load that timed out. A clean run has no such section.
+
+The default file name never replaces an earlier run. `--out` is written as
+given, except that it is refused when it names the `--compare` file. With
+`--compare`, the output says when and where the other run was measured, and
+flags one from another region or another `--base` as not like for like.
+
 A probe injected before any page script records:
 
 - **Paint timings:** FCP and LCP.
@@ -53,7 +63,13 @@ A probe injected before any page script records:
 Every response's status (a revalidated `304` included), size on the wire,
 `cache-control`, `content-encoding` and `cf-cache-status` is recorded, and a
 separate untimed load per case records V8 function coverage (how much of the
-parsed JavaScript ran).
+parsed JavaScript ran). A request that fails or never finishes is counted with
+the body bytes that had arrived, without its headers.
+
+The parts that need no browser (the request accounting, the coverage
+arithmetic, the summary and the command line) have tests in
+`__tests__/perf/measure-pages.test.ts`. The loads themselves can only be
+checked by running the script.
 
 ### The cases
 
