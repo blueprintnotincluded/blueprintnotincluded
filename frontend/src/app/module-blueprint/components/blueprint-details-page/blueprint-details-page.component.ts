@@ -296,7 +296,9 @@ export class BlueprintDetailsPageComponent implements OnInit {
     this.loading = true;
     return this.blueprintService.getBlueprintDetails(id).pipe(
       catchError((err) => {
-        if (err?.status === 404) this.notFound = true;
+        // 400 is an id that can never exist (an old or mangled link): to the
+        // reader that is the same as a removed blueprint, not a retry.
+        if (err?.status === 404 || err?.status === 400) this.notFound = true;
         else this.loadError = true;
         this.loading = false;
         return EMPTY;

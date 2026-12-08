@@ -173,6 +173,16 @@ describe("BlueprintDetailsPageComponent", () => {
     expect(component.loading).toBe(false);
   });
 
+  it("shows not-found, not a load error, for a malformed id (400)", () => {
+    blueprintService.getBlueprintDetails.mockReturnValue(
+      throwError(() => ({ status: 400 })),
+    );
+    fixture.detectChanges();
+
+    expect(component.notFound).toBe(true);
+    expect(component.loadError).toBe(false);
+  });
+
   it("detects placeholder thumbnails", () => {
     blueprintService.getBlueprintDetails.mockReturnValue(
       of(makeDetails({ thumbnail: "svg" })),

@@ -112,7 +112,13 @@ export class StaticController {
       .findById(id)
       .select('name modifiedAt isPublished data')
       .then(blueprint => {
-        if (!blueprint) return res.status(404).send();
+        // The site, not a blank page: its details view tells the reader the
+        // blueprint was not found (old links to removed blueprints land here).
+        if (!blueprint) {
+          res.status(404);
+          this.serveHtml(req, res);
+          return;
+        }
         // Drafts: serve the SPA shell with generic meta — the owner's page
         // still renders (the API gates per-viewer), but crawlers/unfurlers
         // never see the draft's name or preview image.
@@ -141,6 +147,12 @@ export class StaticController {
         const metaTags = new WebsiteMeta(blueprintMeta).getHtmlTags();
         this.serveHtml(req, res, { metaTags });
         return;
+      })
+      .catch(err => {
+        console.log('Blueprint page error');
+        console.log(err);
+        res.status(500);
+        this.serveHtml(req, res);
       });
   }
 
