@@ -37,6 +37,7 @@ import { NotificationController } from './notification-controller';
 import { BookmarkController } from './bookmark-controller';
 import { BatchUtils } from './batch/batch-utils';
 import { apiError } from './utils/apiError';
+import { isObjectIdString } from './utils/object-id';
 import { optionalViewer } from './utils/optionalViewer';
 import { canViewBlueprint, ownerIdOf } from './utils/blueprint-visibility';
 import { attachmentDisposition } from './utils/content-disposition';
@@ -369,8 +370,9 @@ export class BlueprintController {
 
         let ownerId = user._id;
 
-        if (blueprintDelete.blueprintId == null || user == null) {
-          res.status(400).json(apiError(400, 'Missing blueprintId'));
+        // A string id only: an object here ({"$ne": null}) is a query operator.
+        if (!isObjectIdString(blueprintDelete.blueprintId) || user == null) {
+          res.status(400).json(apiError(400, 'Missing or invalid blueprintId'));
           return;
         }
 
@@ -420,13 +422,13 @@ export class BlueprintController {
         let blueprintRate = req.body as BlueprintRate;
 
         if (
-          blueprintRate.blueprintId == null ||
+          !isObjectIdString(blueprintRate.blueprintId) ||
           user == null ||
           !Number.isInteger(blueprintRate.rating) ||
           blueprintRate.rating < 1 ||
           blueprintRate.rating > 5
         ) {
-          res.status(400).json(apiError(400, 'Missing blueprintId or rating (integer 1-5)'));
+          res.status(400).json(apiError(400, 'Missing or invalid blueprintId or rating (integer 1-5)'));
           return;
         }
 

@@ -385,8 +385,8 @@ describe('Avatar generation & pool API', function () {
       expect(meta.width).to.equal(256);
     });
 
-    it('404s for unknown or invalid ids', async function () {
-      expect((await TestSetup.request().get('/api/avatars/not-an-id/image')).status).to.equal(404);
+    it('400s for a malformed id and 404s for an unknown one', async function () {
+      expect((await TestSetup.request().get('/api/avatars/not-an-id/image')).status).to.equal(400);
       expect(
         (await TestSetup.request().get('/api/avatars/0123456789abcdef01234567/image')).status
       ).to.equal(404);

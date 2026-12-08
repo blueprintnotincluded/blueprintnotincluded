@@ -20,6 +20,7 @@ import { AvatarController } from './api/avatar-controller';
 import { ModController } from './api/mod-controller';
 import { TranslationController } from './api/translation-controller';
 import { BookmarkController } from './api/bookmark-controller';
+import { OBJECT_ID_PARAMS, requireObjectIdParam } from './api/utils/object-id';
 export class Routes {
   public staticController = new StaticController();
   public uploadBlueprintController = new BlueprintController();
@@ -39,6 +40,10 @@ export class Routes {
   public bookmarkController = new BookmarkController();
 
   public routes(app: Application): void {
+    // A malformed document id is the caller's mistake: 400 on every route
+    // that takes one, before the query that would throw a CastError (a 500).
+    for (const name of OBJECT_ID_PARAMS) app.param(name, requireObjectIdParam);
+
     // Admin-only middleware: requires role === 'admin' in the JWT (set from WorkOS platform org membership)
     const adminAuth = (req: Request, res: Response, next: NextFunction) => {
       const user = req.user as { role?: string } | undefined;
