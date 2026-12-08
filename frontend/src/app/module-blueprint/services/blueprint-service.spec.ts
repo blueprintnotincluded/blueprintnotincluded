@@ -170,31 +170,25 @@ describe("BlueprintService", () => {
   });
 
   describe("handleGetBlueprintError()", () => {
-    it("tells the reader a missing or malformed id was not found", () => {
-      const messages = { add: vi.fn() };
-      const withToasts = new BlueprintService(
-        mockHttp,
-        mockAuth,
-        mockLocation,
-        mockContentLocale,
-        mockUnsavedWork,
-        messages as any,
-      );
-      for (const status of [404, 400]) {
-        withToasts.handleGetBlueprintError({ status });
-      }
-      expect(messages.add).toHaveBeenCalledTimes(2);
-      expect(messages.add).toHaveBeenCalledWith({
-        severity: "warn",
-        summary: "Blueprint not found.",
-      });
+    it("tells the not-found subscribers about a missing or malformed id", () => {
+      const notFound = vi.fn();
+      service.subscribeNotFound(notFound);
+      service.handleGetBlueprintError({ status: 404 });
+      service.handleGetBlueprintError({ status: 400 });
+      expect(notFound).toHaveBeenCalledTimes(2);
+
+      service.unsubscribeNotFound(notFound);
+      service.handleGetBlueprintError({ status: 404 });
+      expect(notFound).toHaveBeenCalledTimes(2);
     });
 
-    it("logs other errors without a toast, and copes with no toast service", () => {
+    it("logs other errors without telling the subscribers", () => {
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
-      service.handleGetBlueprintError({ status: 404 });
+      const notFound = vi.fn();
+      service.subscribeNotFound(notFound);
       service.handleGetBlueprintError({ status: 500 });
       expect(error).toHaveBeenCalledTimes(1);
+      expect(notFound).not.toHaveBeenCalled();
     });
   });
 

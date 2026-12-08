@@ -68,6 +68,8 @@ describe("ComponentBlueprintParentComponent.noticeHiddenDlcs", () => {
     requiredDlcs: string[] | null;
     unsubscribeBlueprintChanged: ReturnType<typeof vi.fn>;
     unsubscribeImportError: ReturnType<typeof vi.fn>;
+    subscribeNotFound: ReturnType<typeof vi.fn>;
+    unsubscribeNotFound: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -84,6 +86,8 @@ describe("ComponentBlueprintParentComponent.noticeHiddenDlcs", () => {
       requiredDlcs: null,
       unsubscribeBlueprintChanged: vi.fn(),
       unsubscribeImportError: vi.fn(),
+      subscribeNotFound: vi.fn(),
+      unsubscribeNotFound: vi.fn(),
     };
 
     component = (
@@ -190,6 +194,8 @@ describe("ComponentBlueprintParentComponent.noticeRocketStacks", () => {
       copyBlueprintShareString: vi.fn().mockResolvedValue(undefined),
       unsubscribeBlueprintChanged: vi.fn(),
       unsubscribeImportError: vi.fn(),
+      subscribeNotFound: vi.fn(),
+      unsubscribeNotFound: vi.fn(),
     };
 
     component = (
@@ -323,6 +329,8 @@ describe("ComponentBlueprintParentComponent unsaved work", () => {
       stashForLogin: vi.fn(),
       unsubscribeBlueprintChanged: vi.fn(),
       unsubscribeImportError: vi.fn(),
+      subscribeNotFound: vi.fn(),
+      unsubscribeNotFound: vi.fn(),
     };
     unsavedWork = {
       peek: vi.fn(() => null),
@@ -499,6 +507,37 @@ describe("ComponentBlueprintParentComponent unsaved work", () => {
 // reacting to blueprint loads and resizes. Same stubs as above, with ngOnInit
 // called directly: the database fetch never lands.
 describe("ComponentBlueprintParentComponent lifecycle", () => {
+  it("says a /b/:id blueprint was not found on its own toast", async () => {
+    const messages = { add: vi.fn() };
+    const blueprintService = {
+      subscribeBlueprintChanged: vi.fn(),
+      unsubscribeBlueprintChanged: vi.fn(),
+      subscribeImportError: vi.fn(),
+      unsubscribeImportError: vi.fn(),
+      subscribeNotFound: vi.fn(),
+      unsubscribeNotFound: vi.fn(),
+    };
+    const fixture = await createParent(messages, [
+      { provide: BlueprintService, useValue: blueprintService },
+      { provide: HttpClient, useValue: { get: () => NEVER } },
+      {
+        provide: KeyboardShortcutService,
+        useValue: { register: vi.fn(() => () => {}) },
+      },
+    ]);
+    const component = fixture.componentInstance;
+    vi.spyOn(component, "resizeTools").mockImplementation(() => {});
+    component.ngOnInit();
+
+    blueprintService.subscribeNotFound.mock.calls[0][0]();
+
+    expect(messages.add).toHaveBeenCalledWith({
+      severity: "warn",
+      summary: "Blueprint not found.",
+    });
+    fixture.destroy();
+  });
+
   it("releases everything it registered when destroyed", async () => {
     const unregisterShortcut = vi.fn();
     const blueprintService = {
@@ -506,6 +545,8 @@ describe("ComponentBlueprintParentComponent lifecycle", () => {
       unsubscribeBlueprintChanged: vi.fn(),
       subscribeImportError: vi.fn(),
       unsubscribeImportError: vi.fn(),
+      subscribeNotFound: vi.fn(),
+      unsubscribeNotFound: vi.fn(),
     };
     const fixture = await createParent({ add: vi.fn() }, [
       { provide: BlueprintService, useValue: blueprintService },
@@ -529,6 +570,9 @@ describe("ComponentBlueprintParentComponent lifecycle", () => {
     // The same function that was subscribed, or the unsubscribe is a no-op
     expect(blueprintService.unsubscribeImportError).toHaveBeenCalledWith(
       blueprintService.subscribeImportError.mock.calls[0][0],
+    );
+    expect(blueprintService.unsubscribeNotFound).toHaveBeenCalledWith(
+      blueprintService.subscribeNotFound.mock.calls[0][0],
     );
     expect(unregisterShortcut).toHaveBeenCalledTimes(5);
     window.dispatchEvent(new Event("resize"));

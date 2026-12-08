@@ -1,5 +1,4 @@
-import { Injectable, Optional } from "@angular/core";
-import { MessageService } from "primeng/api";
+import { Injectable } from "@angular/core";
 import { Location } from "@angular/common";
 import { HttpClient } from "@angular/common/http";
 import { AuthenticationService } from "./authentification-service";
@@ -105,7 +104,6 @@ export class BlueprintService implements IObsBlueprintChange {
     private location: Location,
     private contentLocale: ContentLocaleService,
     private unsavedWork: UnsavedWorkService,
-    @Optional() private messageService?: MessageService,
   ) {
     this.blueprint = new Blueprint();
 
@@ -144,6 +142,17 @@ export class BlueprintService implements IObsBlueprintChange {
   }
   private emitImportError(error: unknown) {
     this.importErrorObservers.map((observer) => observer(error));
+  }
+
+  // Opening /b/:id for a blueprint that is gone (or an id that can never
+  // exist) leaves the editor empty; the editor says why, on its own toast.
+  private notFoundObservers: (() => void)[] = [];
+  subscribeNotFound(observer: () => void) {
+    this.notFoundObservers.push(observer);
+  }
+  unsubscribeNotFound(observer: () => void) {
+    const index = this.notFoundObservers.indexOf(observer);
+    if (index !== -1) this.notFoundObservers.splice(index, 1);
   }
 
   openBlueprintFromUpload(fileType: BlueprintFileType, fileList: FileList) {
@@ -508,12 +517,9 @@ export class BlueprintService implements IObsBlueprintChange {
 
   handleGetBlueprintError(error: any) {
     // 404 is a missing blueprint, 400 an id that can never exist (an old or
-    // mangled link): either way the editor stays empty, so say why.
+    // mangled link)
     if (error?.status === 404 || error?.status === 400) {
-      this.messageService?.add({
-        severity: "warn",
-        summary: $localize`Blueprint not found.`,
-      });
+      this.notFoundObservers.map((observer) => observer());
       return;
     }
     console.error(error);
