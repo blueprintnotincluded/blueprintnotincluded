@@ -197,6 +197,7 @@ export class ComponentBlueprintParentComponent
 
     this.blueprintService.subscribeBlueprintChanged(this);
     this.blueprintService.subscribeImportError(this.onImportError);
+    this.blueprintService.subscribeNotFound(this.onNotFound);
 
     this.fetchDatabase().then(() => {
       if (!this.forceSize) {
@@ -268,9 +269,19 @@ export class ComponentBlueprintParentComponent
   ngOnDestroy() {
     this.blueprintService.unsubscribeBlueprintChanged(this);
     this.blueprintService.unsubscribeImportError(this.onImportError);
+    this.blueprintService.unsubscribeNotFound(this.onNotFound);
     for (const teardown of this.teardowns) teardown();
     this.teardowns = [];
   }
+
+  // A /b/:id link to a blueprint that is gone: say so rather than leave an
+  // empty editor unexplained
+  private onNotFound = () => {
+    this.messageService.add({
+      severity: "warn",
+      summary: $localize`Blueprint not found.`,
+    });
+  };
 
   // File-upload imports fail inside a FileReader callback — the service
   // surfaces them here so the user sees more than a console line
