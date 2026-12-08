@@ -108,8 +108,9 @@ The other editor cases, us-east-1:
 - **A return visit is barely faster.** Warm, editor-large transfers 2 KB and
   still takes 4.25 s to art complete, 0.5 s less than cold. A warm load still
   fetches the blueprint from the API and decodes its art from the browser
-  cache, so this bounds what the download costs; it does not show where the
-  remaining time goes. In eu-central-1, next to the origin, cold is 4.1 s.
+  cache, and downloads overlap with other work, so the comparison does not
+  isolate what the download costs. In eu-central-1, next to the origin, cold
+  is 4.1 s.
 - **Long tasks total 11.7 s on the large blueprint** and 6.3–6.8 s on the
   others, the empty editor included.
 - **The empty editor never idles.** With no sprites on stage it renders at
