@@ -309,7 +309,9 @@ export class StaticController {
     if (isbot(req.get('user-agent'))) {
       res.render('index-robots', locals);
     } else {
-      res.sendFile(path.join(__dirname, 'public', 'index.html'));
+      // A Range request would turn a preset 400/404/500 into a 206.
+      const ranges = res.statusCode < 400;
+      res.sendFile(path.join(__dirname, 'public', 'index.html'), { acceptRanges: ranges });
     }
   }
 }

@@ -5,6 +5,7 @@ import { Types } from 'mongoose';
 import { TestSetup } from '../setup/testSetup';
 import { BlueprintModel } from '../../app/api/models/blueprint';
 import { isObjectIdString } from '../../app/api/utils/object-id';
+import { StaticController } from '../../app/static-controller';
 
 const SLACKBOT = 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)';
 
@@ -63,6 +64,22 @@ describe('Document ids in routes', function () {
         .set('User-Agent', SLACKBOT);
       expect(res.status).to.equal(200);
       expect(res.text).to.include('Super Coal Generator Setup');
+    });
+
+    it('serves the site without byte ranges when the status is an error', function () {
+      const browser = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36';
+      const req: any = { path: '/blueprint/62', get: () => browser };
+      for (const [status, ranges] of [
+        [200, true],
+        [400, false],
+        [404, false],
+        [500, false],
+      ] as const) {
+        let options: any;
+        const res: any = { statusCode: status, sendFile: (_: string, o: any) => (options = o) };
+        new StaticController().serveHtml(req, res);
+        expect(options.acceptRanges, String(status)).to.equal(ranges);
+      }
     });
 
     it('/b/:id/thumbnail is 400 for a malformed id', async function () {

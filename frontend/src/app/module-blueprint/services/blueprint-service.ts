@@ -1,4 +1,5 @@
-import { Injectable } from "@angular/core";
+import { Injectable, Optional } from "@angular/core";
+import { MessageService } from "primeng/api";
 import { Location } from "@angular/common";
 import { HttpClient } from "@angular/common/http";
 import { AuthenticationService } from "./authentification-service";
@@ -104,6 +105,7 @@ export class BlueprintService implements IObsBlueprintChange {
     private location: Location,
     private contentLocale: ContentLocaleService,
     private unsavedWork: UnsavedWorkService,
+    @Optional() private messageService?: MessageService,
   ) {
     this.blueprint = new Blueprint();
 
@@ -505,7 +507,15 @@ export class BlueprintService implements IObsBlueprintChange {
   }
 
   handleGetBlueprintError(error: any) {
-    // TODO toast here
+    // 404 is a missing blueprint, 400 an id that can never exist (an old or
+    // mangled link): either way the editor stays empty, so say why.
+    if (error?.status === 404 || error?.status === 400) {
+      this.messageService?.add({
+        severity: "warn",
+        summary: $localize`Blueprint not found.`,
+      });
+      return;
+    }
     console.error(error);
   }
 

@@ -169,6 +169,35 @@ describe("BlueprintService", () => {
     });
   });
 
+  describe("handleGetBlueprintError()", () => {
+    it("tells the reader a missing or malformed id was not found", () => {
+      const messages = { add: vi.fn() };
+      const withToasts = new BlueprintService(
+        mockHttp,
+        mockAuth,
+        mockLocation,
+        mockContentLocale,
+        mockUnsavedWork,
+        messages as any,
+      );
+      for (const status of [404, 400]) {
+        withToasts.handleGetBlueprintError({ status });
+      }
+      expect(messages.add).toHaveBeenCalledTimes(2);
+      expect(messages.add).toHaveBeenCalledWith({
+        severity: "warn",
+        summary: "Blueprint not found.",
+      });
+    });
+
+    it("logs other errors without a toast, and copes with no toast service", () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      service.handleGetBlueprintError({ status: 404 });
+      service.handleGetBlueprintError({ status: 500 });
+      expect(error).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("savedBlueprint getter", () => {
     it("returns false when id is null", () => {
       expect(service.savedBlueprint).toBe(false);
