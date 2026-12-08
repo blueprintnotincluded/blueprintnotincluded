@@ -105,16 +105,19 @@ The other editor cases, us-east-1:
 - **Canvas art is most of the download.** The large blueprint pulls 334 PNGs,
   14.6 MB; the biggest are 300–540 KB each (`NuclearResearchCenter.png`,
   543 KB). The canvas draws from `ui_image/`, the full-size art.
-- **A return visit is barely faster, so the time is not the network.** Warm,
-  editor-large transfers 2 KB and still takes 4.25 s to art complete, 0.5 s
-  less than cold. In eu-central-1, next to the origin, cold is 4.1 s.
+- **A return visit is barely faster.** Warm, editor-large transfers 2 KB and
+  still takes 4.25 s to art complete, 0.5 s less than cold. A warm load still
+  fetches the blueprint from the API and decodes its art from the browser
+  cache, so this bounds what the download costs; it does not show where the
+  remaining time goes. In eu-central-1, next to the origin, cold is 4.1 s.
 - **Long tasks total 11.7 s on the large blueprint** and 6.3–6.8 s on the
   others, the empty editor included.
 - **The empty editor never idles.** With no sprites on stage it renders at
-  13.5 frames per second and each frame is a long task: about 82 in a load,
-  75–80 ms each. PIXI's ticker runs continuously
-  (`draw-pixi.ts`). How much of this is the measuring browser is not known:
-  see "Not measured".
+  13.5 frames per second, and a load records about 82 long tasks of 75–80 ms
+  each. PIXI's ticker runs continuously (`draw-pixi.ts`). A frame at that
+  rate lasts about 74 ms, so the long tasks are probably the frames, but the
+  tool counts the two separately and does not tie one to the other. How much
+  of this is the measuring browser is not known: see "Not measured".
 - **About 13 sprites per building.** 7,661 buildings make 102,863 sprites;
   1,843 make 26,578; 1,370 make 16,983.
 - **`strings.json` comes from the origin on every editor load.** It is 518 KB
@@ -142,10 +145,12 @@ The other editor cases, us-east-1:
 
 ### Caching and the edge
 
-- **Cloudflare caches no API response.** `/api/getblueprints` and
-  `/api/blueprintfacets` send `s-maxage` with `stale-while-revalidate`, and
-  every one came back `DYNAMIC`. The app took 141 ms and 186 ms to answer
-  them (one sample each, read from `Server-Timing`).
+- **No API response came from Cloudflare's cache.** All 140 API responses in
+  the three runs were `DYNAMIC`, among them `/api/getblueprints` and
+  `/api/blueprintfacets`, which send `s-maxage` with
+  `stale-while-revalidate`. The app took 141 ms and 186 ms to answer those
+  two (one sample each, read from `Server-Timing`). The zone's cache rules
+  were not read.
 - **The edge is often cold for art.** Art, thumbnails, fonts and site images
   are served `max-age=86400`. On the us-east-1 editor-large load, 220 of 334
   art files were `EXPIRED` and 111 `MISS`; 3 were `HIT`.
