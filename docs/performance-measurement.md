@@ -9,6 +9,9 @@ by its UTC start time and region. The bundle breakdown goes to
 Compare a change against a run you made before it, from the same region,
 rather than against numbers written down here.
 
+`docs/performance-baseline-2026-12-08.md` is the first full run and what it
+showed: a dated record, not a number to compare against.
+
 ## Page loads: `scripts/perf/measure-pages.mjs`
 
 ```bash
