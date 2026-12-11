@@ -20,8 +20,9 @@
 #     docker-compose-v2, docker-buildx: 27.5 / 2.40 / 0.30 on resolute,
 #     everything compose.yml needs, and unattended-upgrades keeps them
 #     patched with no extra apt origin)
-#   - unattended-upgrades, automatic reboot at 05:17 UTC when a kernel needs
-#     it (containers return via their restart policy)
+#   - unattended-upgrades, automatic reboot at 05:17 UTC when an installed
+#     update asks for one: a kernel, but also libc6 or dbus (containers
+#     return via their restart policy)
 #   - fail2ban with the sshd jail
 #   - cron, for the deploy user's weekly restore drill (bin/deploy.sh installs
 #     the crontab line)
