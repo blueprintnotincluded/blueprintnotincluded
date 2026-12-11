@@ -180,7 +180,7 @@ in each project.
 | Change a memory limit | Edit `APP_MEM_LIMIT` / `MONGO_MEM_LIMIT` / `MONGO_CACHE_GB` in `.env`, `deploy.sh`. mongod holds more than its cache, so in production keep about 1 GB of `MONGO_MEM_LIMIT` outside `MONGO_CACHE_GB` (1792 MB and 0.75 GB): at a 1 GB cache under that limit the kernel killed it (2026-12-04, `bin/health-report.sh` lists such kills). Staging's far smaller data runs in 768 MB with a 0.25 GB cache, about 0.5 GB outside it; keep at least that if you change it. |
 | Rotate the tunnel token | New token in `.env`, `bin/compose.sh <project> up -d cloudflared`. |
 | After any env change | `bin/env-backup.sh backup`, copy the archive off the box; the old archive can be deleted. |
-| OS updates | unattended-upgrades nightly; reboots at 05:17 UTC only when a kernel needs it; every container has `restart: unless-stopped`, Docker starts at boot, so nothing needs a login. |
+| OS updates | unattended-upgrades nightly; reboots at 05:17 UTC on the night after any update that asks for a restart (a kernel, but also libc6 or dbus: "The reboot window" under Monitoring); every container has `restart: unless-stopped`, Docker starts at boot, so nothing needs a login. |
 | Disk | `df -h /`. Nothing on the box is an archive: dumps stream to R2, `deploy.sh` prunes the images it replaces, container logs rotate. `/srv/bpni/dumps` holds only env-backup archives waiting to be copied off — delete them once they are. If the disk still fills, `docker system df` says which of images, volumes or build cache it is. The weekly drill (`bin/drill-weekly.sh`, Sundays) refuses to send its heartbeat while the root disk is over 85 %, so a filling disk becomes a Better Stack alert within the week rather than a full disk mid-deploy (2026-11-07). |
 | Maintenance that stops the backup or the drill | Pause the heartbeat monitor in Better Stack first ("Backup monitoring"), resume it afterwards; a paused heartbeat never alerts. |
 
@@ -203,11 +203,11 @@ Everything else has to be looked at.
 |---|---|---|
 | **Better Stack heartbeat "bpni nightly backup"** | Did last night's backup land in R2 | A dead-man's switch: `backup.sh` requests the heartbeat URL once at the end of a successful run (03:30 UTC nightly); the monitor alerts when a day and two hours pass without one, so around 05:30 UTC. Dead container, empty R2 credentials, box off, failed dump: all the same alert. Setup and what to do: "Backup monitoring" under Backups. |
 | **Better Stack heartbeat "bpni weekly restore drill"** | Did the newest archive restore, and is the disk under 85 % | `bin/drill-weekly.sh` from the deploy user's crontab, Sundays 05:00 UTC, pings after a passed drill; period 7 days, grace 1 day, so an alert on a Monday morning. Log on the box: `/srv/bpni/drill-weekly.log`. |
-| **HTTP monitor on `blueprintnotincluded.org`** — either UptimeRobot (public page `https://stats.uptimerobot.com/V6QANX8e9U`) or a Better Stack HTTP monitor, whichever is kept | Is the apex up; response time of `/` | HTTP check every 5 minutes (UptimeRobot: free tier, one North American region; Better Stack: free tier, pick an EU region, which is nearer the origin). A reboot that finishes inside the interval does not register (the 2026-10-31 kernel reboot at 05:17 UTC did not). `/status` on the site used to redirect to the UptimeRobot page; the `status` CNAME that did was deleted with the DigitalOcean app on 2026-11-02. |
-| **Better Stack HTTP monitor "bpni api health"** on `https://blueprintnotincluded.org/api/health`, keyword `"status":"ok"`, every 3 minutes from Europe and North America | Does the origin answer, through the tunnel, with Mongo connected | Reads the health endpoint's own verdict (503 when Mongo is down), so a dead app, a dead tunnel and a dead database are all this alert. The end-to-end check the log alerts lean on. |
+| **HTTP monitor on `blueprintnotincluded.org`** — either UptimeRobot (public page `https://stats.uptimerobot.com/V6QANX8e9U`) or a Better Stack HTTP monitor, whichever is kept | Is the apex up; response time of `/` | HTTP check every 5 minutes (UptimeRobot: free tier, one North American region; Better Stack: free tier, pick an EU region, which is nearer the origin). A reboot that finishes inside the interval does not register (the 2026-10-31 kernel reboot at 05:17 UTC did not), and the Better Stack monitor has a daily maintenance window from 05:15 to 05:25 UTC so that the scheduled reboot never does ("The reboot window" below). `/status` on the site used to redirect to the UptimeRobot page; the `status` CNAME that did was deleted with the DigitalOcean app on 2026-11-02. |
+| **Better Stack HTTP monitor "bpni api health"** on `https://blueprintnotincluded.org/api/health`, keyword `"status":"ok"`, every 3 minutes from Europe and North America | Does the origin answer, through the tunnel, with Mongo connected | Reads the health endpoint's own verdict (503 when Mongo is down), so a dead app, a dead tunnel and a dead database are all this alert. The end-to-end check the log alerts lean on. Daily maintenance window 05:15 to 05:25 UTC (the monitor's own maintenance setting, time zone UTC, every day): no checks while unattended-upgrades' reboot runs, and the first check after it reports a box that did not come back. |
 | **Better Stack log source "bni vector"** (Telemetry → Sources; Live tail, Explore) | Every shipped line of both projects, searchable, with the `access:` fields typed | Logs kept 3 days; the extracted metrics 30 days. Fields and what is shipped: "Log shipping" below. |
 | **Better Stack dashboard "bpni"** | A week (up to 30 days) of traffic and performance without SSH: one chart per alert, then requests by status class, latency by route, countries, renders, worker exits, boots and backups, slow queries by collection | Built on the metrics the source extracts ("Dashboard" below), so it outlives the 3-day log retention. |
-| **Better Stack log alerts** (ten, "Alerts" below) | Mongo or the app restarting outside a deploy, 5xx, slow responses, worker crashes, API memory, Mongo slow-query bursts, a lost tunnel, a host reboot, and the logs going silent | Email only on the free plan. Production only, except the reboot alert. |
+| **Better Stack log alerts** (ten, "Alerts" below) | Mongo or the app restarting outside a deploy, 5xx, slow responses, worker crashes, API memory, Mongo slow-query bursts, a lost tunnel, a host reboot outside the nightly window, and the logs going silent | Email only on the free plan. Production only, except the reboot alert. |
 | **Cloudflare → Analytics & Logs → Traffic** | Requests, bandwidth, cache ratio, status codes, by country and path; 24 h to 30 d | The only request counts there are until the access log below is read; everything the site serves goes through this zone. |
 | **Cloudflare → Analytics & Logs → Web Analytics** | Real-user page timing and Core Web Vitals by country, path and browser | Free; a zone toggle (*automatic setup* injects the beacon, no deploy). The app's CSP already allows `static.cloudflareinsights.com` and `cloudflareinsights.com`, so turning it on is console-only. When it is on, record it in the Cloudflare section above. |
 | **`GET /api/health`** | The app's own view: `checks.db` (`ok`, `pingMs` to Mongo), `memory`, `uptime`, `startedAt`, `build.commit`/`time`, `preview` (`worker` up/down, `queueDepth`/`queueMax`, `inFlight`, `failedRenders`) | What the compose healthcheck polls every 30 s. `startedAt` is fixed for the life of the process: production and staging reporting the same one is a host reboot, one of them moving alone is a container restart. 503 only when Mongo is not connected. |
@@ -226,14 +226,27 @@ bin/compose.sh production logs -t --since 168h app | grep -E 'listening on port|
 bin/compose.sh production logs --since 168h mongo | grep 'Slow query' | grep -o '"ns":"[^"]*"' | sort | uniq -c
 ```
 
-**The reboot window.** unattended-upgrades reboots the box at 05:17 UTC on the night a kernel
-update lands (`cloud-init.yaml`); every container returns on its restart policy, the app
-answers once mongo is healthy, and the tunnel reconnects after that — a minute or two
-in which the site is down. Nothing notifies: the only trace is `last -x reboot` on the box
-and both projects' `startedAt` moving together, both of which the report prints. A
-monitor that polls every 5 minutes from one region will usually miss it. The weekly drill
+**The reboot window.** unattended-upgrades reboots the box at 05:17 UTC on the night after
+it installs an update that asks for a restart (`cloud-init.yaml`): a kernel, but also a
+library every process holds open, such as libc6 or dbus. It installs between 06:00 and
+07:00 UTC, just after the slot, so the reboot comes about 23 hours later, and updates that
+land on consecutive days mean reboots on consecutive nights (2026-12-10 after a kernel,
+12-11 after libc6, and dbus scheduled a third for 12-12). Every container returns on its
+restart policy, the app answers once mongo is healthy, and the tunnel reconnects after
+that: a minute or two in which the site is down (67 s and 143 s between two served
+requests on those nights). Nothing notifies, on purpose: it is normal operation, and on
+2026-12-10 and 12-11 it sent four emails a night that read like a crash. Two things keep
+it quiet. The Better Stack HTTP monitors have a daily maintenance window from 05:15 to
+05:25 UTC, and the three restart alerts ("Alerts" below) leave out boots between 05:15
+and 05:30 UTC, which their charts draw as a series of their own. A box that is not back
+by 05:25 is an outage like any other and the monitors say so; containers that boot after
+05:30 trip the restart alerts as well. The price is fifteen minutes a day in which a crash
+of the app or of Mongo is drawn but not emailed. The traces of a reboot: that series on
+the dashboard, `journalctl --list-boots` on the box (`last` is not installed there),
+`/var/log/unattended-upgrades/unattended-upgrades.log` and `/var/log/apt/history.log` for
+the package that asked, and both projects' `startedAt` moving together. The weekly drill
 starts at 05:00 UTC on Sundays and takes a few minutes (longer on a first Sunday, when it
-also restores the 4.5 GB monthly archive); a Sunday that is also a kernel-reboot night can
+also restores the 4.5 GB monthly archive); a Sunday that is also a reboot night can
 cut it off at 05:17, in which case no heartbeat is sent and Better Stack alerts on Monday.
 Rerun `bin/drill-weekly.sh` by hand and the alert resolves; if it happens twice, move the
 crontab hour in `deploy.sh`.
@@ -349,17 +362,28 @@ slow queries an hour, the API process at 230 MB; and were replayed against the t
 of logs to 2026-12-06, where only the two restart alerts would have fired, both on the
 2026-12-04 OOM kill.
 
+The three restart alerts (mongo, app, host reboot) do not email for unattended-upgrades'
+own reboot ("The reboot window" above). Each of their charts splits its boots into two
+series on the row's time, `toHour(dt, 'UTC') = 5 AND toMinute(dt, 'UTC') >= 15 AND
+toMinute(dt, 'UTC') < 30`: "scheduled reboot window (05:15-05:30 UTC)" for the boots
+inside it, and the chart's original series for the rest. The alert watches only the
+original series (its *Series* setting: "mongo boots", "app boot container age", "both
+projects booted (min age s)"), so the reboot stays on the dashboard and out of the inbox.
+Replayed on 2026-12-11 over the week before: the 2026-12-04 OOM kill still fires the mongo
+and app alerts, the 2026-12-07 promote that changed Mongo's settings fires the mongo one,
+and the reboots of 12-10 and 12-11 fire none.
+
 | Alert | Fires when | Why that threshold | Look first |
 |---|---|---|---|
-| **bpni mongo restarted** | Production mongod logs "Waiting for connections" (a boot) at least once in 5 minutes | Mongo starts on a deploy only when its image or settings change; any other start is a crash or an OOM kill by its container limit, which is how 2026-12-04 began (1.74 GB under the 1 792 MB limit). | `sudo journalctl -k --since -1h \| grep -iE 'oom\|killed process'`; `bin/compose.sh production ps`; that `/api/health` is back. |
-| **bpni app restarted** | A production app boot line with `container_age_s` over 300 | A deploy recreates the container, so its boot is about 0 s old; an existing container booting again is a crash, an OOM kill or a reboot (then "bpni host reboot" fires too). | `bin/compose.sh production logs --since 15m app` for the crash; the kernel log, as above, for an OOM kill. |
+| **bpni mongo restarted** | Production mongod logs "Waiting for connections" (a boot) at least once in 5 minutes, outside 05:15 to 05:30 UTC | Mongo starts on a deploy only when its image or settings change; any other start is a crash or an OOM kill by its container limit, which is how 2026-12-04 began (1.74 GB under the 1 792 MB limit). | `sudo journalctl -k --since -1h \| grep -iE 'oom\|killed process'`; `bin/compose.sh production ps`; that `/api/health` is back. |
+| **bpni app restarted** | A production app boot line with `container_age_s` over 300, outside 05:15 to 05:30 UTC | A deploy recreates the container, so its boot is about 0 s old; an existing container booting again is a crash, an OOM kill or a reboot nobody scheduled (then "bpni host reboot" fires too). | `bin/compose.sh production logs --since 15m app` for the crash; the kernel log, as above, for an OOM kill. |
 | **bpni 5xx** | 10 or more 5xx responses in 15 minutes (checked every 5 minutes, recovers after 15 quiet minutes) | A quarter-hour is ~250 logged requests and a healthy one has none or a stray one; 10 is ~4 % and more than one bad crawler. A count, not a rate, so a quiet night with two errors stays quiet. | The 5xx lines in Explore by route (`status_class` = `5xx`); `/api/health` (a 503 there is Mongo). |
 | **bpni slow responses** | p95 of `ms` over 15 minutes above 2 000 ms, preview image routes and aborted requests (`aborted` label true) left out, held for 30 minutes | Renders take a second or more by design, so they are excluded; the API answers in tens of ms. Two seconds for 45 minutes of windows is a site that feels broken, not one slow request. | Latency by route; Mongo slow queries; `docker stats` and `free -m` for swap. |
 | **bpni preview worker crashing** | 3 or more worker exits that are not the routine recycle (`code=0`, no signal) in an hour | One crash on a pathological blueprint happens; three in an hour is a loop or memory pressure (`SIGKILL` is the cgroup's OOM kill). Recycles are normal and not counted. | `bin/compose.sh production logs app \| grep -B5 'worker exited'`; the RSS chart. |
 | **bpni api memory high** | The `api` process's RSS at 600 MB or more for 10 minutes (two heartbeats) | The app container's limit is 1024 MB and the render worker sizes itself up to 384 MB of it: 600 + 384 leaves about 40 MB before the kernel kills the container. | The RSS chart (a climb is a leak, a step is a load); a `deploy.sh production` restart is the stopgap. |
 | **bpni mongo slow-query burst** | 60 or more slow queries in 15 minutes, `previewimages` left out | Baseline is about 6 per 15 minutes and the nightly backup about 35; ten times the baseline is a missing index, a pathological query or Mongo short of memory. The first-Sunday monthly dump reads `previewimages` and logs about 240 slow reads of it, so that collection is not counted. | `bin/health-report.sh production --since 1d` (slow queries by namespace); a deploy or migration just before. |
 | **bpni tunnel lost** | Over the last hour, cloudflared logged at least 2 more connection drops than registrations, for 5 minutes | A reconnect logs a drop and a registration, a restart only registrations; a surplus of drops is connections that did not come back. The logs carry events, not the tunnel's current state, so this alert names the cause in the first hour and resolves once the drops leave its window even if the tunnel is still down: "bpni api health" is what stays red for as long as the site is unreachable. | `bin/compose.sh production logs --tail 50 cloudflared`; Zero Trust → Networks → Tunnels. |
-| **bpni host reboot** (both projects) | App boot lines with `container_age_s` over 300 from production *and* staging within 10 minutes | A deploy recreates the container, so its boot is about 0 s old and is not counted, however close a staging deploy and a promote come; an existing container starting again in both projects at once is the box rebooting (unattended-upgrades at 05:17 UTC, or anything else) or Docker restarting. The app boots only after Mongo is healthy, by which time Vector, which waits on nothing, is normally already reading. News, not an emergency. | `last -x reboot`, `/var/run/reboot-required`, the report's host section; that the drill or backup was not cut off. |
+| **bpni host reboot** (both projects) | App boot lines with `container_age_s` over 300 from production *and* staging within 10 minutes, outside 05:15 to 05:30 UTC | A deploy recreates the container, so its boot is about 0 s old and is not counted, however close a staging deploy and a promote come; an existing container starting again in both projects at once is the box rebooting or Docker restarting. unattended-upgrades' own reboot at 05:17 UTC is expected and left out, so what fires is a reboot nobody scheduled: provider maintenance, a kernel panic, a reboot by hand. The app boots only after Mongo is healthy, by which time Vector, which waits on nothing, is normally already reading. | `journalctl --list-boots \| tail -5`, `sudo journalctl -b -1 -n 50` for how the previous boot ended, the report's host section; that the drill or backup was not cut off. |
 | **bpni logs silent** | No `memory` events from production in 30 minutes | The app writes one per process every 5 minutes. None means the app, the box or the shipper is down, and every other log alert above is blind until it is fixed. | "bpni api health" first: up means the shipper (`bin/compose.sh production ps vector`, `logs vector`; a `402` there is the free quota). |
 
 Pause an alert, like a heartbeat, before maintenance that would trip it.
