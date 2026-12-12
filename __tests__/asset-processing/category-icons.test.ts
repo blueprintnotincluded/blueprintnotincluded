@@ -76,13 +76,16 @@ describe('Build-menu category icons', function () {
     });
 
     // Farm shipped with a copy of Food's icon until the export carried category icons.
-    it('gives no two categories the same art', () => {
+    // Hashes decoded RGBA pixels, not file bytes: a re-encoded copy of the same art
+    // (the import recompresses every PNG it writes) must still count as a duplicate.
+    it('gives no two categories the same art', async () => {
       const byHash = new Map<string, string[]>();
       for (const c of categories) {
-        const hash = crypto
-          .createHash('sha256')
-          .update(fs.readFileSync(path.join(TAB_ICON_DIR, c.categoryIcon + '.png')))
-          .digest('hex');
+        const { data, info } = await sharp(path.join(TAB_ICON_DIR, c.categoryIcon + '.png'))
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const hash = crypto.createHash('sha256').update(`${info.width}x${info.height}:`).update(data).digest('hex');
         byHash.set(hash, [...(byHash.get(hash) ?? []), c.categoryName]);
       }
       expect([...byHash.values()].filter((names) => names.length > 1)).to.deep.equal([]);
