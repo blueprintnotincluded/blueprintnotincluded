@@ -297,9 +297,11 @@ edits.
   source (available locally as an additional working directory), not just the import spec's
   summary table. Six more keys whose bounds depend on the building are covered under
   "Range-carrying settings" below, and `StorageTile`, `HEPBattery` and
-  `HighEnergyParticleSpawner` under "Storage Tile and radbolt thresholds". Every other key
-  (`AccessControl`, `PixelPack`, `FlatTagFilterable`, skins, ...) is preserved opaquely and
-  never rendered as anything but a count.
+  `HighEnergyParticleSpawner` under "Storage Tile and radbolt thresholds". Since the
+  2026-12-12 export the catalogue also reads per-building facts from the game export
+  (ranges, units, defaults, what a receptacle accepts, skins): "Settings the export
+  describes" below. Every other key (`AccessControl`, `PixelPack`, `FlatTagFilterable`, ...)
+  is preserved opaquely and never rendered as anything but a count.
   `format-setting.ts` formats known fields for display (durations show seconds plus a cycle
   count once ≥600s; `LogicTimeOfDaySensor` fractions show as % of cycle, matching the game's
   own side screen).
@@ -855,21 +857,166 @@ the mod went private. Every handler copies its field as is.
 | `Clinic` | `{ sicknessSliderValue: float }` | Health threshold, the slider's own 0–100. |
 | `DirectionControl` | `{ allowedDirection: int }` | Both / Left only / Right only — `WorkableReactable.AllowedDirection` order. |
 | `HighEnergyParticleRedirector` | `{ Direction: int }` | `EightDirection` order, counter-clockwise from Up: 0 = N, 1 = NW, 2 = W … 7 = NE (built firing left stores 2, measured in game 2026-12-11), labelled as the radbolt direction side screen does. The dropdown offers them clockwise from N (`enumOrder`), each still writing its own integer. The generator's own `Direction` (same enum) is now a row on `HighEnergyParticleSpawner` too. |
-| `SingleEntityReceptacle` | `{ requestedEntityTag, requestedEntityAdditionalFilterTag: string, autoReplaceEntity: bool }` | Planted / Mutation **read-only**, Auto-replant editable. |
+| `SingleEntityReceptacle` | `{ requestedEntityTag, requestedEntityAdditionalFilterTag: string, autoReplaceEntity: bool }` | Planted (a picker since 2026-12: "Receptacles" below), Mutation **read-only**, Auto-replant editable. |
 
-- **`readOnly`** is a new descriptor flag: shown as text, never a control. The planter's tag
-  is a prefab name the mod resolves with `TagManager.Create` (a plant's _seed_ id, an egg, an
-  item on a pedestal), so a typo becomes an order for nothing; the editor has no seed picker,
-  and the raw id is still what a reader wants to see ("PrickleFlowerSeed"). Resolving it to a
-  display name would need the export's `entities.json` plant/seed names, which the converter
-  reads only for terrain today.
+- **`readOnly`** is a descriptor flag: shown as text, never a control. It was added for the
+  planter's tag, a prefab name the mod resolves with `TagManager.Create` (a plant's _seed_
+  id, an egg, an item on a pedestal), where a typo becomes an order for nothing. The tag has
+  a picker now ("Receptacles" below); the mutation filter beside it is still read-only.
 - **Still opaque on purpose**: `LogicClusterLocationSensor` (a list of asteroid coordinates
   that only means something in one save), `AccessControl`, `PixelPack` (four colours as a
-  serialized string — could be drawn on the canvas one day), `FlatTagFilterable`, and the two
-  skin Keys `BuildingFacade { CurrentFacade }` / `Artable { CurrentStage }`, which need facade
-  and sculpture-stage data the export does not carry (`agent/TODO.md`, "Mod features not yet
-  supported").
-- **None is creatable from scratch** — same rule as before: no verified in-game defaults.
+  serialized string — could be drawn on the canvas one day) and `FlatTagFilterable`. The two
+  skin Keys are no longer opaque: "Skins and artworks" below.
+- **Creatable only where the export gives the defaults.** None of these was creatable while
+  the defaults would have been a guess. `SpaceHeater` and `SingleEntityReceptacle` are now,
+  on the values the export reads off the game ("Settings the export describes"); the rest
+  still are not.
+
+### Settings the export describes (Blueprints Expanded 7.8+)
+
+Until the 2026-12-12 export every per-building fact in this catalogue was kept by hand:
+which sensors there are, what each stores its threshold in, which seven buildings are
+filters. OniExtract2024 #30 exports them instead (EXPORT_SCHEMA.md "Blueprint settings"),
+the converter trims them onto each building (`settingsRecord` →
+`BuildingSettingsInfo`, `lib/src/b-export/b-building.ts`) and the catalogue reads them
+through `buildingSettingsInfo(prefabId)`:
+
+| on the building | from the export's | used for |
+|---|---|---|
+| `dataKeys` | `blueprintDataKeys` | which Keys a copy of this building carries: the gate on creating one |
+| `thresholdSwitch` | `thresholdSwitch` | a sensor's stored unit, soft range, and a new sensor's own values |
+| `filterable` | `filterable.elementState` | the element picker's phase |
+| `spaceHeater` | `spaceHeater` | the power slider's range and default, and whether there is a slider |
+| `activationRange` | `activationRange` | range, whole-number step, defaults, the game's two labels |
+| `turboMode` | `turboMode` | a new building's state, and the wattage either way |
+| `suitLocker` | `suitLocker` | a new dock's two flags |
+| `treeFilterable` | `treeFilterable` | the picker's tag categories and a new building's Sweep Only (carried, not yet read) |
+| `receptacle` | `receptacle` | what can be planted or placed ("Receptacles" below) |
+
+Rules that hold across all of them:
+
+- **The export first, the hand tables as the fallback.** `thresholdSpecFor`,
+  `filterableBuildingForceTag` and `withBuildingRange` read the export when the database has
+  it and `THRESHOLD_SENSORS` / `FILTERABLE_BUILDINGS` / the flat catalogue bounds when it does
+  not: no database loaded (most unit tests, the hover card before load), a database from an
+  older export, or a `RETAINED_MODS` building carried from one. That is why the tables stay.
+- **How a number is shown is still the site's.** The export says a Gas Pressure Sensor
+  stores **kg**; the game's side screen shows grams, and so does `THRESHOLD_SENSORS`. So a
+  listed sensor keeps its label, suffix and scale and takes only the range and defaults from
+  the export (`thresholdSpecWithExport`). A sensor the table does not list (a mod's, a game
+  update's) is shown in its stored unit through `STORED_UNIT_DISPLAY` — kelvin as °C, the
+  rest as they are — under the game's own name for the quantity; one with no unit at all is
+  a bare number. The import **fails** on a stored unit `STORED_UNIT_DISPLAY` has no entry
+  for, like an unknown capacity unit: add the entry, then import.
+- **Creatable means: the building carries the Key, and every field is a game default.**
+  `exportedCreatableSettings` builds the Value a fresh building stores for
+  `IThresholdSwitch`, `Filterable`, `ITurboModeControl`, `SuitLocker`, `SpaceHeater`,
+  `IActivationRangeTarget` and `SingleEntityReceptacle`, only for a Key in `dataKeys` and
+  only from values the export read off the game. That is the bar `CREATABLE_SETTINGS` always
+  set ("creating the Key changes nothing until it is edited"), met for every building at
+  once, mods included. Where both have a Key the export wins: `THRESHOLD_SENSORS`' defaults
+  were neutral starting points, the export's are what a new sensor holds (a new Atmo Sensor
+  is "below 1 kg", where the table said "above").
+- **The activation-range labels are the game's.** The export gives each of the two values
+  the label the side screen shows beside it, and they agree with the rule checked in game
+  for #238: `ActivateValue` is "High Threshold" on the Smart Battery, both reservoirs and
+  the Smart Storage Bin, whichever way round the game names its string keys (the battery's
+  high threshold is `SIDESCREEN_DEACTIVATE`). The Massage Table reads "Break starts at" /
+  "Break ends at", which the flat catalogue's High/Low got wrong.
+- **One primary Key per building**, as before: `primarySettingsKey` returns the first Key of
+  `PRIMARY_KEY_ORDER` the building can create, and `settingsKeyLabel` names it. A second
+  creatable Key gets a button named after it ("Set Activation range"); only the automation
+  Keys, which have no name of their own, still share "Add automation settings".
+
+The two Keys the mod added in 7.8:
+
+- **`ITurboModeControl { IsTurboModeActive }`** — Liquid Tepidizer and Space Cadet
+  Centrifuge. On the Tepidizer turbo *is* the power level: its `SpaceHeater` entry stores
+  the same choice as a wattage and the mod applies both Keys. So a heater whose export says
+  `sliderShown: false` gets **no power row** (resolved to `[]`, like a sensor's stowaway
+  `Switch`: stored, not shown, not counted as preserved), and editing the toggle rewrites a
+  stored `SpaceHeater.CurrentPowerConsumption` to `turboPowerWatts` / `powerWatts`
+  (`redundantEchoWrite`, the Critter Sensor's echo mechanism with a value mapping). Clearing
+  turbo mode clears that entry too. The echo is never created, only kept in step.
+- **`SuitLocker { isConfigured, isWaitingForSuit }`** — the suit docks. Two rows, as stored:
+  Configured, and Suit as a two-way choice labelled with the game's own buttons (Deliver
+  Suit / Leave Empty). Not folded into one three-way control: the game's side screen is one,
+  but the two fields are independent in the file, and a row that could disagree with the
+  stored Value is worse than two that cannot.
+
+### Receptacles (what a farm tile grows, an incubator holds, a pedestal shows)
+
+`SingleEntityReceptacle.requestedEntityTag` is a prefab id: a seed, an egg, an item. The
+export's `receptacle.acceptedEntities` lists, per building, every id the game's own side
+screen would offer (it runs the game's filters rather than describing them, so a Planter Box
+refuses a water seed and a hanging one without the site knowing why).
+
+- **`type: 'entity'`** is the field type. `resolveSettingDescriptors` puts the building's
+  accepted ids on the descriptor as `entityOptions` and labels the row by receptacle class
+  (`receptacleLabel`: Planted / Egg / Item). The panel renders a button with the occupant's
+  icon and name that opens `app-icon-choice-picker`: "Nothing", then the accepted entities by
+  name. A stored id outside the list (a mod's seed, a newer game's) is kept, shown by id and
+  stays in the list. Without `entityOptions` (no export data for the building) the row is
+  text, as it was.
+- **Empty is the empty string**, not an absent Key. The mod's handler writes `""` for an
+  empty receptacle and for no mutation filter, places no order when it reads one, and bails
+  unless all three fields are present. So the creatable Value is
+  `{ requestedEntityTag: "", requestedEntityAdditionalFilterTag: "", autoReplaceEntity: false }`
+  and "Nothing" writes `""`. Read off the last public mod source (`12fed6b6`,
+  `DataTransfer_SingleEntityReceptacle`).
+- **`GameItem`** (`lib/src/b-export/b-game-item.ts`, `items` in the database) is the
+  catalogue that names them: every id some receptacle accepts, with a plain-text name, a
+  kind (`seed` / `egg` / `item`) and, for a seed, `plantId` — the terrain-catalogue plant it
+  grows (`plantableSeed.plantId` in the export's `items.json`). Icons are the ones the
+  export already ships per prefab (`ui_thumb/<id>.webp`); nothing new is synced for them.
+  One seed has no `plantId`: the Wheezewort's, whose plant the game does not tag `Plant`
+  and the terrain catalogue therefore does not hold (`SEEDS_OF_UNCATALOGUED_PLANTS` in the
+  converter).
+- **Not drawn on the canvas.** `plantId` is what would let a planted farm tile show its
+  crop, and it is carried for that, but the export does not say where a plant sits relative
+  to its receptacle (`occupyingObjectRelativePosition`), and guessing puts a hanging Pincha
+  Pepper on top of its tile. Open item to the export side
+  (`app/api/batch/convert-export-2024.md`).
+
+### Skins and artworks (BuildingFacade, Artable)
+
+`BuildingFacade { CurrentFacade }` is a building's skin; `Artable { CurrentStage }` is the
+artwork a canvas or sculpture was worked into. One id each, and **the building's own look is
+the Key being absent**: the mod stores neither `DEFAULT_FACADE` nor `Default`
+(`SkinHelper` in the mod source).
+
+- **`BuildingSkin`** (`lib/src/b-export/b-building-skin.ts`, `skins` in the database): id,
+  building, name, kind (`facade` / `artwork`), an artwork's quality, and `imageRect` when the
+  export rendered it. `SKIN_STORAGE` maps each kind to its Key, field and default value.
+- **Drawn.** `BlueprintItem.skin` is the catalogue skin a building wears, when it is this
+  building's own and has a render; `buildDrawParts` then makes the flat draw part from the
+  skin's image (`ImageSource` id `skin_<id>`, URL `assets/skin_image/<id>.webp`) and `rect`
+  from its `imageRect`, which is the `uiImageRect` convention, so `DrawPart` needs nothing
+  new. Anything else (a mod's skin, one for another building, one the export could not
+  render) draws the building's own icon. A building drawn from connection sprites or icon
+  parts keeps those: one picture cannot join to its neighbours. That is 9 of the 544 skins
+  today (three each for the automation wire, the automation ribbon and the conductive
+  wire): they can be picked and are named, and the wire draws as it always did.
+- **Loaded only when used.** Loading the catalogue registers one URL per skin and fetches
+  nothing; the canvas and the server preview resolve a texture the first time a building on
+  screen wears it (`ImageSource` is lazy; the preview worker's `collectImageIds` walks the
+  draw parts). The renders are WebP, which node-canvas cannot decode, so the preview worker
+  goes through `app/api/canvas-readable.ts` (sharp → PNG in memory, already scaled to the
+  icon cap).
+- **Changing skin rebuilds the sprites.** Draw parts are built once in `cleanUp` and sprites
+  once per container, so `setBuildingSetting` / `addBuildingSetting` /
+  `removeBuildingSetting` / `setSkin` end in `refreshSkin`, which rebuilds the draw parts and
+  drops the container when the worn skin changed; the next `drawPixi` makes a new one.
+  Server previews made before skins were drawn are stale: `PREVIEW_RENDER_VERSION` 6.
+- **Edited through their own rows.** The catalogue lists both Keys with `type: 'skin'` so
+  the formatter names them (the hover card's "Skin: Canopy Cot") and the panel does not
+  count them as "other stored settings", but the panel skips them in `rows`: a skin row must
+  exist while its Key is absent. `skinRows` offers one per kind when the catalogue has skins
+  for the building or the blueprint stores one; "Default" calls `setSkin(kind, null)`, which
+  removes the Key. A stored id the catalogue does not have is kept and shown by id.
+- **Not done:** mod skin Keys (`DecorPackA_MoodLamp`, `Backwalls_Backwall`, True Tiles) are
+  still opaque; a skin's permit ownership or DLC is not shown; a skin does not change the
+  blueprint's derived metadata.
 
 ### Storage Tile and radbolt thresholds (StorageTile, HEPBattery, HighEnergyParticleSpawner)
 
