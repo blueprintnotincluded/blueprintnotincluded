@@ -4,7 +4,7 @@ import { Application, Request, Response, NextFunction } from 'express';
 import express from 'express';
 import { expressjwt as expressJwt } from 'express-jwt';
 
-import { StaticController, staticCacheControl } from './static-controller';
+import { StaticController, staticCacheHeaders } from './static-controller';
 import { BlueprintController } from './api/blueprint-controller';
 import { BlueprintVersionController } from './api/blueprint-version-controller';
 import { VersionController } from './api/version-controller';
@@ -176,7 +176,9 @@ export class Routes {
     // Admin app — served at /admin when built; skipped in dev (admin runs on port 4201)
     const adminIndexHtml = path.join(__dirname, 'public', 'admin', 'index.html');
     if (fs.existsSync(adminIndexHtml)) {
-      app.use('/admin', express.static(path.join(__dirname, 'public', 'admin')));
+      // The admin build pulls in the same stylesheet, so it serves hashed fonts too.
+      const adminRoot = path.join(__dirname, 'public', 'admin');
+      app.use('/admin', express.static(adminRoot, { setHeaders: staticCacheHeaders(adminRoot) }));
       app.get('/admin', (_req, res) => res.sendFile(adminIndexHtml));
       app.get('/admin/*path', (_req, res) => res.sendFile(adminIndexHtml));
     }
@@ -187,14 +189,8 @@ export class Routes {
     app.get('/blueprint/:blueprintId', this.staticController.getBlueprint);
     app.get('/discover', this.staticController.getDiscover);
     app.get('/profile/:username', this.staticController.getProfile);
-    app.use(
-      express.static(path.join(__dirname, 'public'), {
-        setHeaders: (res, filePath) => {
-          const cacheControl = staticCacheControl(filePath, res.req.query.v);
-          if (cacheControl != null) res.setHeader('Cache-Control', cacheControl);
-        },
-      })
-    );
+    const publicRoot = path.join(__dirname, 'public');
+    app.use(express.static(publicRoot, { setHeaders: staticCacheHeaders(publicRoot) }));
     app.get('/*path', this.staticController.serveHtml);
   }
 }

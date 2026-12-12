@@ -1,12 +1,18 @@
 import { expect } from 'chai';
 import * as path from 'path';
-import { ONE_DAY_SECONDS, ONE_YEAR_SECONDS, staticCacheControl } from '../../app/static-controller';
+import {
+  ONE_DAY_SECONDS,
+  ONE_YEAR_SECONDS,
+  staticCacheControl,
+  staticCacheHeaders,
+} from '../../app/static-controller';
 import { ASSET_VERSIONS } from '../../lib/src/generated/asset-versions';
 
 // The policy express.static applies to app/public (routes.ts). Everything not
 // matched here keeps express's default `max-age=0` + ETag revalidation.
 describe('staticCacheControl', () => {
-  const pub = (rel: string) => path.join('/bpni/build/app/public', ...rel.split('/'));
+  // The policy reads the path within the static root (staticCacheHeaders works it out).
+  const pub = (rel: string) => path.join(...rel.split('/'));
 
   const IMMUTABLE = `public, max-age=${ONE_YEAR_SECONDS}, immutable`;
   const ART = [
@@ -87,5 +93,35 @@ describe('staticCacheControl', () => {
       'assets/safari-pinned-tab.svg',
     ])
       expect(staticCacheControl(pub(file)), file).to.equal(null);
+  });
+
+  describe('staticCacheHeaders', () => {
+    const served = (root: string, file: string, v?: string) => {
+      const headers: Record<string, string> = {};
+      const res = {
+        req: { query: v == null ? {} : { v } },
+        setHeader: (name: string, value: string) => (headers[name] = value),
+      };
+      staticCacheHeaders(root)(res as any, path.join(root, ...file.split('/')));
+      return headers['Cache-Control'];
+    };
+
+    // A checkout that sits under some `assets` directory must not read as art:
+    // the policy sees only the path within the static root.
+    it('reads the path within the static root, not the absolute one', () => {
+      const root = path.join('/home/me/assets/bni/build/app/public');
+      expect(served(root, 'main-K3ZPHQ7B.js')).to.equal(IMMUTABLE);
+      expect(
+        served(root, 'assets/images/ui/manual/logo.png', versionOf('assets/images/x'))
+      ).to.equal(IMMUTABLE);
+      expect(served(root, 'assets/images/ui/manual/logo.png')).to.equal(undefined);
+    });
+
+    // The admin build pulls in the same stylesheet and serves hashed fonts at /admin/.
+    it('applies to the admin root as well', () => {
+      const root = path.join('/bpni/build/app/public/admin');
+      expect(served(root, 'ibm-plex-sans-latin.4b1e3f0a9c2d7e65.woff2')).to.equal(IMMUTABLE);
+      expect(served(root, 'index.html')).to.equal(undefined);
+    });
   });
 });
