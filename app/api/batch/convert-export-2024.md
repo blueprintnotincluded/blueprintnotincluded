@@ -630,7 +630,7 @@ record's id:
 
 | section | defaults (`lib/src/b-export/…`) | derived when absent |
 |---|---|---|
-| `buildings` | `BUILDING_DEFAULTS` (`b-building.ts`): every flag `false`, `backColor` `0xffffff`, 1×1, `sceneLayer` Building, `objectLayer` 1, unrotatable, base overlay, `buildLocationRule` Anywhere, `connectionScale` 1×1, empty `dlcIds`/`roomTags`/`utilities`/`uiScreens`, the empty `"all sprites"` group; a utility connection leaves out `isSecondary: false` | `textureName` and `uiImage` = `prefabId`; `kanimPrefix` = `textureName + "_"` |
+| `buildings` | `BUILDING_DEFAULTS` (`b-building.ts`): every flag `false`, `backColor` `0xffffff`, 1×1, `sceneLayer` Building, `objectLayer` 1, unrotatable, base overlay, `buildLocationRule` Anywhere, `connectionScale` 1×1, empty `dlcIds`/`roomTags`/`utilities`/`uiScreens`/`materialCategory`/`materialMass`, the empty `"all sprites"` group; a utility connection leaves out `isSecondary: false` | `textureName` and `uiImage` = `prefabId`; `kanimPrefix` = `textureName + "_"` |
 | `uiSprites` | `SPRITE_INFO_DEFAULTS` (`b-sprite-info.ts`): `isIcon` true, `isInputOutput` false, `uvMin` 0,0, `pivot` 0.5,0.5 | `textureName` = `name`; `realSize` = `uvSize` |
 | `elements` | `ELEMENT_DEFAULTS` (`b-element.ts`): `buildMenuSort` 0, `lowTemp` 0 | `icon` = `id` |
 | `terrainFeatures` | `TERRAIN_FEATURE_DEFAULTS` (`b-terrain-feature.ts`): 1×1, empty `dlcIds` | — |
