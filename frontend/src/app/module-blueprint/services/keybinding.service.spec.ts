@@ -92,6 +92,18 @@ describe("KeybindingService", () => {
     it("returns null for an unbound chord", () => {
       expect(service.resolve(makeChord("F9"))).toBeNull();
     });
+
+    // A user's saved Shift+F4 predates the Radbolt overlay's default of the
+    // same key; the override must keep it.
+    it("lets a saved override beat a default on the same chord", () => {
+      const shiftF4 = makeChord("F4", { shift: true });
+      expect(service.resolve(shiftF4)).toBe(ShortcutAction.overlayRadiation);
+      service.setChords(ShortcutAction.blueprintSave, [shiftF4]);
+      expect(service.resolve(shiftF4)).toBe(ShortcutAction.blueprintSave);
+      expect(new KeybindingService().resolve(shiftF4)).toBe(
+        ShortcutAction.blueprintSave,
+      );
+    });
   });
 
   describe("customizing", () => {

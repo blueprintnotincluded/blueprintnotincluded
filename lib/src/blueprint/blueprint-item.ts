@@ -1070,13 +1070,15 @@ export class BlueprintItem {
 
   // A radbolt port marker: the glyph on the black rounded square the gas, liquid and power
   // port icons have baked into their art (the radbolt sprites are the bare glyph). Built in
-  // a 100-unit box, so setting the marker's width and height scales it like a port sprite.
+  // a 100-unit box whose bounds start at 0: PIXI scales a container's width and height
+  // from its local bounds without moving them to the origin, so an inset background would
+  // shift the marker off its cell.
   static radboltMarker(pixiUtil: PixiUtil, texture: any, spriteInfo: SpriteInfo, tint: number) {
     const box = 100;
     const marker = pixiUtil.getNewContainer();
     const background = pixiUtil.getNewGraphics();
     background.beginFill(0x000000);
-    background.drawRoundedRect(3, 3, box - 6, box - 6, 8);
+    background.drawRoundedRect(0, 0, box, box, 8);
     background.endFill();
     marker.addChild(background);
 
