@@ -157,7 +157,9 @@ describe('Radbolt overlay', function () {
             n.destroyed = true;
           },
           beginFill() {},
-          drawRoundedRect() {},
+          drawRoundedRect(x: number, y: number, w: number, h: number) {
+            n.rect = { x, y, w, h };
+          },
           endFill() {},
         };
         kind.push(n);
@@ -193,6 +195,9 @@ describe('Radbolt overlay', function () {
         expect(made.containers).to.include(marker);
         expect(marker.children.length).to.equal(2);
         expect(made.graphics).to.include(marker.children[0]);
+        // PIXI sizes a container from its local bounds, origin included: the background
+        // must fill the box from 0 or the marker drifts off its cell.
+        expect(marker.children[0].rect).to.deep.equal({ x: 0, y: 0, w: 100, h: 100 });
         // A gas port is half a cell (20 px here); a radbolt port is the whole cell.
         expect(marker.width).to.equal(40);
         expect(marker.height).to.equal(40);

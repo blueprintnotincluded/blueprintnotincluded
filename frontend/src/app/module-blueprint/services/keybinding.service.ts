@@ -113,9 +113,11 @@ export class KeybindingService {
     this.commit();
   }
 
-  // The action a chord currently triggers. When several actions share a chord
-  // (only reachable by a user rebinding into a conflict) registry order wins,
-  // so the behaviour is at least deterministic.
+  // The action a chord currently triggers. When several actions share a chord,
+  // one the user bound it to on purpose beats one that only has it by default:
+  // a default added in a later release must not take a key a saved override
+  // already uses. Past that, registry order wins, so the behaviour is at least
+  // deterministic.
   resolve(chord: KeyChord): ShortcutActionId | null {
     const actions = this.chordIndex.get(serializeChord(chord));
     return actions == null || actions.length == 0 ? null : actions[0];
@@ -139,7 +141,11 @@ export class KeybindingService {
 
   private rebuildIndex(): void {
     this.chordIndex = new Map<string, ShortcutActionId[]>();
-    for (const action of SHORTCUT_ACTIONS)
+    const customizedFirst = [
+      ...SHORTCUT_ACTIONS.filter((action) => this.isCustomized(action.id)),
+      ...SHORTCUT_ACTIONS.filter((action) => !this.isCustomized(action.id)),
+    ];
+    for (const action of customizedFirst)
       for (const chord of this.getChords(action.id)) {
         const key = serializeChord(chord);
         const bound = this.chordIndex.get(key);
