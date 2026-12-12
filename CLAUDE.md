@@ -107,6 +107,20 @@ run the single repeatable step:
   `npm run icons:thumbs` regenerates the thumbnails alone; a test fails when the two sets
   disagree. Committed, like `ui_image/` — not a build step, so the frontend build needs no
   image library.
+- **Art urls carry a content version.** Art keeps its file names across imports, so the
+  browser asks for `assets/<dir>/<file>?v=<hash>`, where `<hash>` covers the whole directory
+  (`lib/src/generated/asset-versions.ts`, written by `frontend/scripts/build-asset-versions.js`).
+  The server serves a url whose `v` matches immutable for a year, and revalidates the same
+  file asked for without one (`staticCacheControl`). Before this, art was cached for a day
+  under its fixed name, and the Farming tab showed Food's old icon for a day after the
+  deploy that fixed it. `<img [src]>` gets the version from `AssetSrcDirective`, the canvas
+  from `DrawPixi`; CSS urls built in code call `versionedAssetUrl`. Bind art rather than
+  writing a static `src="assets/..."`, which loads the bare url first. The lib helpers
+  (`iconUrl`, `thumbUrl`, ...) stay bare because the server reads the same paths from disk.
+  The import, `icons:thumbs` and `icons:parts` regenerate the table, as do the frontend's
+  `prebuild`/`prestart`. After any other edit under `frontend/src/assets`, run
+  `npm run build:asset-versions` from `frontend/`; a test fails when the table and the art
+  disagree.
 - `FirePole` is drawn from pieces cut out of its icon (`app/api/batch/icon-parts.ts` →
   `frontend/src/assets/icon_parts/`, `iconParts` in the database) so a column shows one top
   cap and one foot, as in game. `npm run icons:parts` regenerates the pieces alone. Thirteen
@@ -165,7 +179,8 @@ run the single repeatable step:
   imported; the import log says which case it saw, and the `TODO` in the converter is the
   starting point.
 - After import: restart `npm run dev` (backend reads `database-2024.json` at startup) and
-  restart the frontend (`cd frontend && npm start`) so its `prestart` regenerates the zip.
+  restart the frontend (`cd frontend && npm start`) so its `prestart` regenerates the zip
+  and the asset versions.
   No lib rebuild needed for data/icon-only iterations.
 - `convert:2024` is a kept alias for `import:2024`.
 

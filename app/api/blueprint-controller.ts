@@ -98,25 +98,44 @@ const MAX_RAW_SOURCE_BYTES = 2 * 1024 * 1024;
 // them at the edge; slightly stale lists are fine. Responses to requests
 // carrying credentials are personalized (myRating/ownedByMe/own drafts) and
 // must never be cached.
-const ANON_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
+//
+// The edge policy goes in CDN-Cache-Control (RFC 9213), which Cloudflare reads
+// in place of Cache-Control and browsers ignore. It used to be the Cache-Control
+// itself, and a browser reads `stale-while-revalidate` too: with no max-age a
+// stored response is stale at once, so for the next five minutes (thirty for
+// facets) a repeat of the same request was answered from the browser's own copy
+// while the fresh one was fetched behind it. A reload of Discover showed the
+// list from before. Browsers now revalidate every time (`no-cache`, answered by
+// a 304 when the ETag still matches).
+const BROWSER_REVALIDATE = 'public, no-cache';
+const ANON_EDGE_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
+
+function setAnonCacheControl(req: Request, res: Response, edgeCacheControl: string) {
+  if (req.headers.authorization != null) {
+    res.set('Cache-Control', 'no-store');
+    return;
+  }
+  res.set('Cache-Control', BROWSER_REVALIDATE);
+  res.set('CDN-Cache-Control', edgeCacheControl);
+}
 
 function setFeedCacheControl(req: Request, res: Response) {
-  res.set('Cache-Control', req.headers.authorization == null ? ANON_CACHE_CONTROL : 'no-store');
+  setAnonCacheControl(req, res, ANON_EDGE_CACHE_CONTROL);
 }
 
 // Facet counts tolerate more staleness than the list itself does — a sidebar
 // number off by a few blueprints for a few minutes is imperceptible, unlike
-// a stale card. Longer TTL than ANON_CACHE_CONTROL means fewer aggregations
+// a stale card. Longer TTL than ANON_EDGE_CACHE_CONTROL means fewer aggregations
 // hit Mongo at all for the by-far-most-common request (no filters, the
 // Discover page load), independent of the BLUEPRINT_FACETS_ENABLED switch
 // below. Browse-page always calls the anonymous endpoint (filterUserId/
 // ratedBy are never set from Discover), so this is the path real traffic
 // takes; blueprintfacetsSecure still gets `no-store` like every other authed
 // response.
-const FACETS_CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=1800';
+const FACETS_EDGE_CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=1800';
 
 function setFacetsCacheControl(req: Request, res: Response) {
-  res.set('Cache-Control', req.headers.authorization == null ? FACETS_CACHE_CONTROL : 'no-store');
+  setAnonCacheControl(req, res, FACETS_EDGE_CACHE_CONTROL);
 }
 
 // Kill switch for the facet-counts sidebar feature: purely cosmetic and

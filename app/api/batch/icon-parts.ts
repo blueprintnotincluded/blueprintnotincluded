@@ -25,6 +25,7 @@ import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
 import { optimizePng } from './png-optimize';
+import { regenerateAssetVersions } from './asset-versions';
 
 export type IconPartSide = 'left' | 'right' | 'up' | 'down';
 
@@ -227,8 +228,10 @@ export async function syncSiteIconParts(
 }
 
 if (require.main === module) {
-  syncSiteIconParts().catch(error => {
-    console.error(error);
-    process.exitCode = 1;
-  });
+  syncSiteIconParts()
+    .then(() => regenerateAssetVersions())
+    .catch(error => {
+      console.error(error);
+      process.exitCode = 1;
+    });
 }

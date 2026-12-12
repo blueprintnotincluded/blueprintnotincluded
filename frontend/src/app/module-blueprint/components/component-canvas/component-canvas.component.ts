@@ -31,6 +31,7 @@ import {
   BniTerrainFeature,
   expandBoundsForRocketInterior,
   placeRocketInterior,
+  versionedAssetUrl,
 } from "../../../../../../lib/index";
 
 import { DrawPixi } from "../../drawing/draw-pixi";
@@ -73,8 +74,9 @@ import {} from "pixi.js-legacy";
 declare let PIXI: any;
 
 // Hotspot is the sprite's center (32x54 baked cursor image).
-const SCISSORS_CURSOR =
-  "url(assets/images/disconnect-none-cursor.png) 16 27, auto";
+const SCISSORS_CURSOR = `url(${versionedAssetUrl(
+  "assets/images/disconnect-none-cursor.png",
+)}) 16 27, auto`;
 
 // Which overlay each overlay shortcut switches to. Adding an overlay means one
 // entry here plus one entry in the shortcut action catalogue.

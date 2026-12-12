@@ -308,14 +308,31 @@ describe('Discovery: related blueprints + trending sort', function () {
   });
 
   describe('feed cache headers', function () {
-    const ANON_CACHE = 'public, s-maxage=60, stale-while-revalidate=300';
+    const ANON_EDGE_CACHE = 'public, s-maxage=60, stale-while-revalidate=300';
+    // Browsers read stale-while-revalidate too, so the edge policy must not be
+    // the Cache-Control: they get `no-cache` and revalidate every time.
+    const expectEdgeOnlyCaching = (response: any) => {
+      expect(response.headers['cache-control']).to.equal('public, no-cache');
+      expect(response.headers['cdn-cache-control']).to.equal(ANON_EDGE_CACHE);
+    };
 
-    it('marks anonymous list responses edge-cacheable', async function () {
+    it('marks anonymous list responses edge-cacheable, and only at the edge', async function () {
       const response = await TestSetup.request()
         .get('/api/getblueprints')
         .query({ olderthan: Date.now() });
       expect(response.status).to.equal(200);
-      expect(response.headers['cache-control']).to.equal(ANON_CACHE);
+      expectEdgeOnlyCaching(response);
+    });
+
+    it('answers an unchanged anonymous list with a 304', async function () {
+      const olderthan = Date.now();
+      const first = await TestSetup.request().get('/api/getblueprints').query({ olderthan });
+      expect(first.headers.etag).to.be.a('string');
+      const second = await TestSetup.request()
+        .get('/api/getblueprints')
+        .query({ olderthan })
+        .set('If-None-Match', first.headers.etag);
+      expect(second.status).to.equal(304);
     });
 
     it('never caches responses to requests carrying credentials', async function () {
@@ -325,13 +342,14 @@ describe('Discovery: related blueprints + trending sort', function () {
         .set('Authorization', `Bearer ${testData.users.user1.generateJwt()}`);
       expect(response.status).to.equal(200);
       expect(response.headers['cache-control']).to.equal('no-store');
+      expect(response.headers['cdn-cache-control']).to.equal(undefined);
     });
 
     it('marks anonymous related-blueprints responses edge-cacheable', async function () {
       const source = await makeBlueprint(testData.users.user1._id, { name: 'Cache Header Source' });
       const response = await TestSetup.request().get(`/api/blueprints/${source._id}/related`);
       expect(response.status).to.equal(200);
-      expect(response.headers['cache-control']).to.equal(ANON_CACHE);
+      expectEdgeOnlyCaching(response);
     });
   });
 });
