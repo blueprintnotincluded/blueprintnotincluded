@@ -69,6 +69,7 @@ unchanged pixels stay byte-identical and git shows only genuine changes.
 | `ui_image_rects.json` (export **root**) | flat-icon placement rects by prefab id — the only delivery path for terrain features' rects (see below) |
 | `ui_image/<prefabId>.png` | the single flat icon per building (1,361 files) |
 | `connection_sprites/<prefabId>/<0..15>.png` | the 16 tiling states for connectables |
+| `category_icons/<categoryIcon>.png` | the build-menu tab icons, one per `buildMenuCategories` entry (OniExtract2024 #27, 16 for U60), copied into `frontend/src/assets/images/ui/`, where `BuildMenuCategory` resolves them. That folder also holds the site's own art, so only the named files are written and nothing is pruned; a missing icon is an import problem. Before the 12-11 export they were not imported, and the Farming tab showed a copy of Food's icon |
 | `connection_sprite_cells.json` (export **root**) | where the cell sits on each connectable's sprites — the source of `connectionScale` (see below) |
 | `building_image_report.json` (export **root**) | nothing: diagnostic only, never imported. Per icon, the `anim`, `frame`, `render` (`spawned`/`artOnly`) and `candidates` (states weighed, with sizes) the exporter used; diff it between two exports to see why an icon changed |
 | `ui_image_facade/` | nothing today (not copied) |

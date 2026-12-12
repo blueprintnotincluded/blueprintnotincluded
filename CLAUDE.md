@@ -83,7 +83,8 @@ placeholder. From a shell that has the value —
 ### Asset Processing
 
 **OniExtract2024 import (current pipeline):** after dropping a fresh export into
-`export/` (`export/database/`, `export/ui_image/`, `export/connection_sprites/`),
+`export/` (`export/database/`, `export/ui_image/`, `export/connection_sprites/`,
+`export/category_icons/`),
 run the single repeatable step:
 
 - `npm run import:2024` - Regenerate `database-2024.json` into both asset roots
