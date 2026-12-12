@@ -187,6 +187,9 @@ export interface BUtilityConnection2024 {
   type: string;
   // Second port of the same conduit type on this building (filter bypass / overflow outlet).
   isSecondary: boolean;
+  // On a "HighEnergyParticleOutput" whose building has a direction of its own: the game's
+  // EightDirection name it fires in as built ("Up", "UpLeft", "Left", ...). Omitted otherwise.
+  direction?: string;
 }
 
 // One entry of `buildingAndSubcategoryDataPairs[<categoryName>]`.

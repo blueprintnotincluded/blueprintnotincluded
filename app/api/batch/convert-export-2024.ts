@@ -1938,16 +1938,27 @@ const CONNECTION_TYPE_BY_NAME: { [name: string]: number } = {
   LogicReset: 11,
   LogicRibbonInput: 13,
   LogicRibbonOutput: 14,
+  HighEnergyParticleInput: 15,
+  HighEnergyParticleOutput: 16,
+};
+
+type UtilityRecord = {
+  offset: { x: number; y: number };
+  type: number;
+  isSecondary: boolean;
+  direction?: string;
 };
 
 // Map the export's `utilities` array to the internal { type:int, offset, isSecondary } shape.
 // Drops any port whose type name is unrecognised (none in U59) or whose offset is missing
 // (none in U59 — null offsets were eliminated upstream), recording unknowns in the set.
-function utilitiesRecord(
+// A radbolt output's `direction` is carried through when the export gives one, and left off
+// the record otherwise, so every other port serialises exactly as before.
+export function utilitiesRecord(
   b: BBuildingDef2024,
   unknownConnectionTypes: Set<string>
-): { offset: { x: number; y: number }; type: number; isSecondary: boolean }[] {
-  const result: { offset: { x: number; y: number }; type: number; isSecondary: boolean }[] = [];
+): UtilityRecord[] {
+  const result: UtilityRecord[] = [];
   for (const u of b.utilities ?? []) {
     const type = CONNECTION_TYPE_BY_NAME[u.type];
     if (type === undefined) {
@@ -1959,6 +1970,7 @@ function utilitiesRecord(
       offset: { x: u.offset.x, y: u.offset.y },
       type,
       isSecondary: !!u.isSecondary,
+      ...(u.direction != null ? { direction: u.direction } : {}),
     });
   }
   return result;

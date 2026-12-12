@@ -328,6 +328,7 @@ export class OniItem {
           type: connection.type,
           offset: connection.offset && new Vector2(connection.offset.x, connection.offset.y),
           isSecondary: connection.isSecondary,
+          ...(connection.direction != null ? { direction: connection.direction } : {}),
         });
   }
 

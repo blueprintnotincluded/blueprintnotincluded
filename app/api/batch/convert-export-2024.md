@@ -388,7 +388,14 @@ shipping). One entry per port:
 
 - **`type`** — the `ConnectionType` enum **member name** as a string (added in U59;
   earlier exports used the int). The converter maps it to the int via
-  `CONNECTION_TYPE_BY_NAME` (`PowerInput=0 … LogicRibbonOutput=14`). `NONE` and
+  `CONNECTION_TYPE_BY_NAME` (`PowerInput=0 … LogicRibbonOutput=14`, then the radbolt ports
+  `HighEnergyParticleInput=15` and `HighEnergyParticleOutput=16`, OniExtract2024 #29). A
+  radbolt output may also carry `direction`, the game's `EightDirection` name it fires in as
+  built (`Left`, `UpRight`, …), which the converter passes through and
+  `ConnectionHelper.getConnectionSprite` turns into
+  `legend_high_energy_particles_<direction>`. Radbolt ports are stored but **not drawn yet**:
+  `getConnectionOverlay` gives them `Overlay.Unknown`, since the website has no radiation
+  overlay, and an arrow would also have to turn with the building. `NONE` and
   `LogicControlInput` never appear; MUX/DEMUX selector ports come through as plain
   `LogicInput`. An unrecognised name is dropped and counted in the import report
   (`unknown connection types: N`), which also fails the import.

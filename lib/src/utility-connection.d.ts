@@ -7,6 +7,7 @@ export interface UtilityConnection {
     type: ConnectionType;
     offset: Vector2;
     isSecondary: boolean;
+    direction?: string;
 }
 export interface UtilityConnectionTracker {
     utilityConnection: UtilityConnection;
