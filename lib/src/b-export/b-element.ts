@@ -1,6 +1,7 @@
 import { StringHelpers } from '../string-helpers';
 import { ElementState } from '../enums/element-state';
 import { Overlay } from '../enums/overlay';
+import { fillDefaults, omitDefaults } from './record-defaults';
 
 // Neutronium's element id in the game's data. The indestructible material every
 // geyser, vent and volcano is anchored on, which is why the editor seeds a row
@@ -20,6 +21,49 @@ export const NEUTRONIUM_ELEMENT_ID = 'Unobtanium';
 // This is the near-black the game's own tile reads as; the database keeps the
 // export's values untouched.
 export const NEUTRONIUM_DISPLAY_COLOR = 0x0e0e0e;
+
+// What database-2024.json leaves out of an element record (see record-defaults.ts).
+export const ELEMENT_DEFAULTS = {
+  buildMenuSort: 0,
+  lowTemp: 0,
+} as const;
+
+// The fields an element record stores (the export's, not the generated ones).
+export type BElement = Pick<
+  BuildableElement,
+  | 'id'
+  | 'name'
+  | 'tag'
+  | 'oreTags'
+  | 'icon'
+  | 'buildMenuSort'
+  | 'state'
+  | 'color'
+  | 'conduitColor'
+  | 'uiColor'
+  | 'maxMass'
+  | 'defaultMass'
+  | 'defaultTemperature'
+  | 'lowTemp'
+  | 'highTemp'
+>;
+
+// An element as database-2024.json stores it: the defaults above left out, and
+// `icon` left out when it is the element id.
+export type BElementStored = Partial<BElement> & Pick<BElement, 'id'>;
+
+export function packElement(element: BElement): BElementStored {
+  const packed: any = omitDefaults(element, ELEMENT_DEFAULTS);
+  if (element.icon === element.id) delete packed.icon;
+  return packed;
+}
+
+// Idempotent: a full record comes back equal to itself.
+export function unpackElement(stored: BElementStored): BElement {
+  const element = fillDefaults<BElement>(stored, ELEMENT_DEFAULTS);
+  element.icon ??= element.id;
+  return element;
+}
 
 // Elements that buildings can be made of (Exported from the game)
 // TODO we don't currently handle "exotic" elements (ie reed fibers for paintings, or bleach stone for sanitation stations)
@@ -102,10 +146,11 @@ export class BuildableElement {
     BuildableElement.elements = [];
   }
 
-  public static load(originals: BuildableElement[]) {
+  // Takes the stored shape (BElementStored); a full record loads the same.
+  public static load(originals: BElementStored[]) {
     for (let original of originals) {
       let newElement = new BuildableElement();
-      newElement.importFrom(original);
+      newElement.importFrom(unpackElement(original) as BuildableElement);
 
       BuildableElement.elements.push(newElement);
     }

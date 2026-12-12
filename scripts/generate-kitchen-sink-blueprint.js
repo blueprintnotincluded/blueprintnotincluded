@@ -6,7 +6,10 @@ const path = require('path');
 const repoRoot = path.resolve(__dirname, '..');
 const databasePath = path.join(repoRoot, 'assets/database/database-2024.json');
 const outputPath = path.resolve(process.argv[2] || path.join(repoRoot, 'kitchen-sink.blueprint'));
-const database = JSON.parse(fs.readFileSync(databasePath, 'utf8'));
+// The database leaves default values out of its records; unpack them back in.
+// Needs the compiled lib (`npm run build:lib`).
+const { unpackDatabase } = require('../lib');
+const database = unpackDatabase(JSON.parse(fs.readFileSync(databasePath, 'utf8')));
 
 const layoutWidth = 120;
 const buildingGap = 2;

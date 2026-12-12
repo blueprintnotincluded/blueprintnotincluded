@@ -62,7 +62,9 @@ import {
   THRESHOLD_SENSORS,
   TREE_FILTERABLE_BUILDINGS,
   packBuildingSkins,
+  packDatabase,
   packGameItems,
+  unpackDatabase,
 } from '../../../lib';
 import { Overlay } from '../../../lib/src/enums/overlay';
 import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
@@ -1194,7 +1196,9 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
 
   // --- Retained mods (see RETAINED_MODS): carried forward from the database this
   // import replaces, while the mod lags the game update this export was taken after. ---
-  const previousDatabase = fs.existsSync(opts.out) ? readJson<any>(opts.out) : null;
+  // Unpacked: the records carried from it are compared and merged as full records,
+  // then packed again with the rest on write.
+  const previousDatabase = fs.existsSync(opts.out) ? unpackDatabase(readJson<any>(opts.out)) : null;
   const retainedMods = carryRetainedMods(
     RETAINED_MODS,
     { buildings, uiSprites, buildMenuItems, buildMenuCategories, mods },
@@ -1922,7 +1926,9 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   // Pretty-print (2-space) so git diffs are line-oriented: a small data change
   // touches a few lines, not the whole file. Minifying would make every edit a
   // full-file replace, defeating the point of committing JSON over the zip.
-  const jsonBytes = Buffer.from(JSON.stringify(database, null, 2) + '\n');
+  // Every visitor downloads this file, so each record leaves out the fields at their
+  // default (lib/src/b-export/b-database.ts); the loaders fill them back in.
+  const jsonBytes = Buffer.from(JSON.stringify(packDatabase(database), null, 2) + '\n');
   const jsonTargets = [
     opts.out,
     path.join(path.dirname(opts.out), '../../frontend/src/assets/database/database-2024.json'),
@@ -2884,7 +2890,6 @@ function buildingRecord(
 ): any {
   const iconParts = iconPartsRecord(b.name, uiImageRect) ?? [];
   return {
-    DefaultAnimState: b.defaultAnimState,
     name: b.nameString, // rich-text display name (legacy stored rich-text here too)
     prefabId: b.name, // plain id / lookup key
     kanimPrefix: b.name + '_',
@@ -2896,7 +2901,6 @@ function buildingRecord(
     isFoundation: b.isFoundation,
     isUtility: b.isUtility,
     isBridge: false, // not present in 2024 export
-    drawSolid: false,
     dragBuild: b.dragBuild,
     deprecated: b.deprecated === true,
     debugOnly: b.debugOnly === true,

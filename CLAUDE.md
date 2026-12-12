@@ -122,6 +122,12 @@ run the single repeatable step:
   **committed** `frontend/src/app/generated/database-zip.ts`, the import runs the script,
   and a backend test fails when the constant and the JSON disagree. The converter emits
   no `.zip` itself.
+- **Records leave their defaults out.** `buildings`, `uiSprites`, `elements` and
+  `terrainFeatures` write a field only where it differs from a default fixed in lib
+  (`BUILDING_DEFAULTS` etc.; `textureName`/`uiImage`/`kanimPrefix` derive from the id). The
+  loaders fill them back in; any other code that reads the file's records itself calls
+  `unpackDatabase(JSON.parse(...))` first. Details: `app/api/batch/convert-export-2024.md`,
+  "Defaults left out of the database".
 - Sprite sync rewrites a file only when it actually changed and prunes removed ones, so
   unchanged icons keep their mtime and git shows only real changes. A PNG it writes is
   losslessly recompressed first (`app/api/batch/png-optimize.ts`, about 16% smaller than

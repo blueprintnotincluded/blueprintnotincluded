@@ -71,6 +71,43 @@ export declare class BBuilding {
     rocketModule?: RocketModuleInfo;
     settings?: BuildingSettingsInfo;
 }
+export declare const BUILDING_DEFAULTS: {
+    readonly isTile: false;
+    readonly isFoundation: false;
+    readonly isUtility: false;
+    readonly isBridge: false;
+    readonly dragBuild: false;
+    readonly deprecated: false;
+    readonly debugOnly: false;
+    readonly backColor: 16777215;
+    readonly sizeInCells: {
+        readonly x: 1;
+        readonly y: 1;
+    };
+    readonly sceneLayer: ZIndex.Building;
+    readonly objectLayer: 1;
+    readonly permittedRotations: PermittedRotations.Unrotatable;
+    readonly viewMode: Overlay.Base;
+    readonly buildLocationRule: BuildLocationRule.Anywhere;
+    readonly tileableLeftRight: false;
+    readonly tileableTopBottom: false;
+    readonly connectionSprites: false;
+    readonly connectionScale: {
+        readonly x: 1;
+        readonly y: 1;
+    };
+    readonly dlcIds: readonly [];
+    readonly roomTags: readonly [];
+    readonly utilities: readonly [];
+    readonly uiScreens: readonly [];
+    readonly sprites: {
+        readonly groupName: "all sprites";
+        readonly spriteNames: readonly [];
+    };
+};
+export type BBuildingStored = Partial<BBuilding> & Pick<BBuilding, 'prefabId'>;
+export declare function packBuilding(building: BBuilding): BBuildingStored;
+export declare function unpackBuilding(stored: BBuildingStored): BBuilding;
 export interface BuildingSettingsInfo {
     prioritizable?: true;
     userNameable?: true;

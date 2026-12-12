@@ -1,7 +1,13 @@
 import { expect } from 'chai';
 import * as fs from 'fs';
 import * as path from 'path';
-import { DrawHelpers, MARKER_URLS, ROCKET_BACKDROP, StringHelpers } from '../../lib';
+import {
+  DrawHelpers,
+  MARKER_URLS,
+  ROCKET_BACKDROP,
+  StringHelpers,
+  unpackDatabase,
+} from '../../lib';
 
 // frontend/src/assets/images/ is the SpriteInfo image root: the renderer resolves
 // `assets/images/<textureName>.png` there, and the site's own UI art lives beside
@@ -28,7 +34,9 @@ describe('Image assets (frontend/src/assets/images)', () => {
   const CURATED_DIRS = ['miniui', 'notes', 'rocket-interior', 'ui/manual'];
 
   const readDatabase = () =>
-    JSON.parse(fs.readFileSync(path.join(repoRoot, 'assets/database/database-2024.json'), 'utf8'));
+    unpackDatabase(
+      JSON.parse(fs.readFileSync(path.join(repoRoot, 'assets/database/database-2024.json'), 'utf8'))
+    );
 
   function* walk(dir: string): Generator<string> {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -1,5 +1,5 @@
 import { Vector2 } from '../vector2';
-import { BSpriteInfo } from '../b-export/b-sprite-info';
+import { BSpriteInfo, BSpriteInfoStored, unpackSpriteInfo } from '../b-export/b-sprite-info';
 import { DrawHelpers } from './draw-helpers';
 import { ImageSource } from './image-source';
 import { PixiUtil } from './pixi-util';
@@ -36,8 +36,9 @@ export class SpriteInfo {
     SpriteInfo.spriteInfosMap = new Map<string, SpriteInfo>();
   }
 
-  public static load(uiSprites: BSpriteInfo[]) {
-    for (let uiSprite of uiSprites) {
+  // Takes the stored shape (BSpriteInfoStored); a full record loads the same.
+  public static load(uiSprites: BSpriteInfoStored[]) {
+    for (let uiSprite of uiSprites.map(unpackSpriteInfo)) {
       let newUiSpriteInfo = new SpriteInfo(uiSprite.name);
       newUiSpriteInfo.copyFrom(uiSprite);
 

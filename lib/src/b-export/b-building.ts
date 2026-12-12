@@ -8,6 +8,7 @@ import { Vector2 } from '../vector2';
 import { ZIndex } from '../enums/z-index';
 import { BuildLocationRule } from '../enums/build-location-rule';
 import { AreaOfEffect } from '../area-of-effect';
+import { fillDefaults, omitDefaults } from './record-defaults';
 
 // A building (exported from the game)
 export interface BIconPart {
@@ -119,6 +120,75 @@ export class BBuilding {
   // Which user settings the completed building accepts, with their ranges. Absent
   // when it accepts none of the ones below.
   settings?: BuildingSettingsInfo;
+}
+
+// What database-2024.json leaves out of a building record (see record-defaults.ts).
+// The value an ordinary building has, chosen once here rather than measured on an
+// import: an unrotatable 1x1 building on the building layer and the base overlay,
+// in the base game, with no utilities, room role or connection sprites.
+export const BUILDING_DEFAULTS = {
+  isTile: false,
+  isFoundation: false,
+  isUtility: false,
+  isBridge: false,
+  dragBuild: false,
+  deprecated: false,
+  debugOnly: false,
+  backColor: 0xffffff,
+  sizeInCells: { x: 1, y: 1 },
+  sceneLayer: ZIndex.Building,
+  // ObjectLayer.Building in the game.
+  objectLayer: 1,
+  permittedRotations: PermittedRotations.Unrotatable,
+  viewMode: Overlay.Base,
+  buildLocationRule: BuildLocationRule.Anywhere,
+  tileableLeftRight: false,
+  tileableTopBottom: false,
+  connectionSprites: false,
+  connectionScale: { x: 1, y: 1 },
+  dlcIds: [],
+  roomTags: [],
+  utilities: [],
+  uiScreens: [],
+  sprites: { groupName: 'all sprites', spriteNames: [] },
+} as const;
+
+// Fields earlier imports wrote that nothing reads. Packing drops them, so a
+// record carried from an older database (RETAINED_MODS) does not bring them back.
+const RETIRED_BUILDING_FIELDS = ['DefaultAnimState', 'drawSolid'];
+
+// A building as database-2024.json stores it: the defaults above left out, and
+// three names left out when they follow from the prefab id: `textureName` and
+// `uiImage` are the prefab id, `kanimPrefix` is the texture name plus "_".
+// A utility connection leaves out `isSecondary: false`.
+export type BBuildingStored = Partial<BBuilding> & Pick<BBuilding, 'prefabId'>;
+
+export function packBuilding(building: BBuilding): BBuildingStored {
+  const packed: any = omitDefaults(building, BUILDING_DEFAULTS);
+  for (const field of RETIRED_BUILDING_FIELDS) delete packed[field];
+  const textureName = building.textureName ?? building.prefabId;
+  if (building.textureName === building.prefabId) delete packed.textureName;
+  if (building.kanimPrefix === textureName + '_') delete packed.kanimPrefix;
+  if (building.uiImage === building.prefabId) delete packed.uiImage;
+  if (packed.utilities)
+    packed.utilities = packed.utilities.map((connection: UtilityConnection) => {
+      if (connection.isSecondary !== false) return connection;
+      const { isSecondary, ...rest } = connection;
+      return rest;
+    });
+  return packed;
+}
+
+// Idempotent: a full record comes back equal to itself.
+export function unpackBuilding(stored: BBuildingStored): BBuilding {
+  const building = fillDefaults<BBuilding>(stored, BUILDING_DEFAULTS);
+  building.textureName ??= building.prefabId;
+  building.kanimPrefix ??= building.textureName + '_';
+  building.uiImage ??= building.prefabId;
+  building.utilities = building.utilities.map(connection =>
+    connection.isSecondary == null ? { ...connection, isSecondary: false } : connection
+  );
+  return building;
 }
 
 // Static facts about what a prefab's side screen offers -- NOT the values a

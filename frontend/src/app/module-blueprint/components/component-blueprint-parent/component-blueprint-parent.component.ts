@@ -31,6 +31,7 @@ import {
   Vector2,
   dlcLabel,
   rocketStackWarnings,
+  unpackDatabase,
 } from "../../../../../../lib/index";
 import { describeRocketStackWarnings } from "../../utils/rocket-stack-messages";
 import { ToolType } from "../../common/tools/tool";
@@ -472,7 +473,10 @@ export class ComponentBlueprintParentComponent
           JSZip.loadAsync(data)
             .then((zipped) => {
               zipped.files["database.json"].async("text").then(async (text) => {
-                const json = JSON.parse(text);
+                // The file leaves default values out of its records; unpacked
+                // once here so this.database (the repack tools read it) holds
+                // full records too. The loaders below would fill them either way.
+                const json: any = unpackDatabase(JSON.parse(text));
 
                 this.database = json;
 

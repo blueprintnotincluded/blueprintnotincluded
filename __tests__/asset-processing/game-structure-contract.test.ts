@@ -10,6 +10,7 @@ import {
   OniItem,
   Overlay,
   ZIndex,
+  unpackDatabase,
 } from '../../lib';
 import { loadGameDatabase } from '../helpers/roomFixtures';
 
@@ -80,7 +81,7 @@ describe('Game structure contract (representative buildings)', () => {
 
   before(() => {
     const databaseJsonPath = path.join(__dirname, '../../assets/database/database-2024.json');
-    database = JSON.parse(fs.readFileSync(databaseJsonPath, 'utf8'));
+    database = unpackDatabase(JSON.parse(fs.readFileSync(databaseJsonPath, 'utf8')));
     buildingsById = new Map(database.buildings.map((b: any) => [b.prefabId, b]));
     loadGameDatabase();
   });
