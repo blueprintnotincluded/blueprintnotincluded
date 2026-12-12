@@ -73,12 +73,13 @@ unchanged pixels stay byte-identical and git shows only genuine changes.
 | `building_image_report.json` (export **root**) | nothing: diagnostic only, never imported. Per icon, the `anim`, `frame`, `render` (`spawned`/`artOnly`) and `candidates` (states weighed, with sizes) the exporter used; diff it between two exports to see why an icon changed |
 | `ui_image_facade/` | nothing today (not copied) |
 
-Current output (480 buildings, U59-744825): 81 terrain features (31 geysers, 50 plants),
-212 elements, 404 build-menu items (395
-plan-order entries less the 23 deprecated/debug-only ones, plus the 32 rocket modules),
-15 categories, 505 uiSprites (480 building icons + 17 injected element/info overlays + 8
-utility-port indicators registered from the export's `ui_image/` PNGs), 31 connectables,
-316 buildings with utility ports.
+Current output (490 buildings: 478 exported plus 12 carried by `RETAINED_MODS`,
+U60-766861): 81 terrain features (31 geysers, 50 plants), 212 elements, 405 build-menu
+items (the plan-order entries less the 20 deprecated/debug-only ones, plus the 32 rocket
+modules), 16 categories, 524 uiSprites (490 building icons + 17 injected element/info
+overlays + 17 utility-port indicators registered from the export's `ui_image/` PNGs, nine
+of them the radbolt ones), 31 connectables, 313 of the 478 exported buildings with utility
+ports.
 
 ## Image model — two kinds, used differently
 
@@ -631,7 +632,7 @@ Rendering uses the 2024 flat-icon model, not the retired multi-sprite atlas.
   `ConnectionType` enum _name_ (string); the converter maps it to the int via
   `CONNECTION_TYPE_BY_NAME`. Offsets are pre-rotation/y-up/footprint-relative and already
   match the website's internal convention (no transform). `BlueprintItem.drawPixiUtility`
-  draws the markers per overlay; the 8 indicator sprites (`input`/`output`/`logicInput`…)
+  draws the markers per overlay; the 17 indicator sprites (`input`/`output`/`logicInput`…)
   are registered from the export's own `ui_image/<name>.png` flats (copied into
   `frontend/src/assets/images/` at import) — they no longer slice the legacy atlas pages.
 - **Loaders**: backend reads `database-2024.json` directly; frontend fetches
