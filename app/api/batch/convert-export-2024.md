@@ -4,7 +4,7 @@ Reference for `convert-export-2024.ts` (`npm run import:2024`). Covers what a ga
 export must provide, what the converter produces, and the contract the export side
 must honour so re-exports don't silently break rendering.
 
-Game version baseline: **U59-744825-SCRPAN** (all DLC), export dated 2026-10-18.
+Game version baseline: **U60-766861-SCRPAN** (all DLC), export dated 2026-12-12.
 
 ## Pipeline
 
