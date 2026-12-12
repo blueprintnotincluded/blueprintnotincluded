@@ -35,6 +35,8 @@ export * from './src/b-export/b-game-item';
 export * from './src/b-export/b-building-skin';
 export * from './src/b-export/b-sprite-info';
 export * from './src/b-export/b-ui-screen';
+export * from './src/b-export/b-database';
+export * from './src/b-export/record-defaults';
 
 export * from './src/coms/blueprint-list-response';
 export * from './src/coms/social';

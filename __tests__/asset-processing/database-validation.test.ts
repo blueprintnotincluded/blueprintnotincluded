@@ -20,6 +20,7 @@ import {
   ConnectionType,
   ElementState,
   ZIndex,
+  unpackDatabase,
 } from '../../lib';
 
 describe('Database Asset Validation', () => {
@@ -28,7 +29,9 @@ describe('Database Asset Validation', () => {
   // the backend reads it directly and the frontend zips it at build time. The .zip is
   // a gitignored build derivative, so tests read the JSON.
   const databaseJsonPath = path.join(assetPath, 'database-2024.json');
-  const readDatabase = () => JSON.parse(fs.readFileSync(databaseJsonPath, 'utf8'));
+  // Defaults filled back in, as the loaders see the records.
+  const readDatabase = (): any =>
+    unpackDatabase(JSON.parse(fs.readFileSync(databaseJsonPath, 'utf8')));
   // The one served copy of the flat art: the editor fetches it, the preview worker
   // reads it from the built frontend, the import syncs into it.
   const uiImagePath = path.join(__dirname, '../../frontend/src/assets/ui_image');

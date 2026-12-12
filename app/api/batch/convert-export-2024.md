@@ -24,7 +24,8 @@ Steps:
    via its `prebuild`/`prestart` (`frontend/scripts/build-database-zip.js`). The
    converter runs that script so the committed constant naming the zip
    (`frontend/src/app/generated/database-zip.ts`) moves with the JSON; it emits no
-   `.zip` itself.
+   `.zip` itself. Records are written with their default values left out (see
+   "Defaults left out of the database" below).
 3. Detect connectables (a `connection_sprites/<prefabId>/` dir exists) and take each
    one's render scale from the cell the export declares for it in
    `connection_sprite_cells.json` (canvas ÷ cell, see "Connection-sprite scale" below).
@@ -285,6 +286,10 @@ stored blueprint loads, saves and exports with the new id; mod and modded deriva
 the same way. Buildable Natural Tile `1840755803` (no update since 2021, broken on U60) left
 that way on 2026-11-29: `NaturalTile` reads as Natural Construction's `NC_NaturalTile`
 (`3749231019`), and its record and icon were removed.
+
+Records carried this way go through the same packing as the rest: the previous database is
+unpacked before `carryRetainedMods` reads it (it compares and names icons from full records,
+`textureName` included), and the merged result is packed again on write.
 
 ### Terrain features
 
@@ -616,6 +621,35 @@ eggs only (the suits are unused). `ui_image_facade/` is also unused. `po_string`
 is read (English game strings → `strings.json`); the site is English-only, so the legacy
 per-locale `.po` files have been retired — non-English i18n would need translated sources.
 
+## Defaults left out of the database
+
+Every visitor to the editor downloads `database-2024.json` (inside the hashed zip), and every
+import renames that zip, so the file stores as little as it can. Four sections write a field
+only where it differs from a default, and leave out three names when they follow from the
+record's id:
+
+| section | defaults (`lib/src/b-export/…`) | derived when absent |
+|---|---|---|
+| `buildings` | `BUILDING_DEFAULTS` (`b-building.ts`): every flag `false`, `backColor` `0xffffff`, 1×1, `sceneLayer` Building, `objectLayer` 1, unrotatable, base overlay, `buildLocationRule` Anywhere, `connectionScale` 1×1, empty `dlcIds`/`roomTags`/`utilities`/`uiScreens`, the empty `"all sprites"` group; a utility connection leaves out `isSecondary: false` | `textureName` and `uiImage` = `prefabId`; `kanimPrefix` = `textureName + "_"` |
+| `uiSprites` | `SPRITE_INFO_DEFAULTS` (`b-sprite-info.ts`): `isIcon` true, `isInputOutput` false, `uvMin` 0,0, `pivot` 0.5,0.5 | `textureName` = `name`; `realSize` = `uvSize` |
+| `elements` | `ELEMENT_DEFAULTS` (`b-element.ts`): `buildMenuSort` 0, `lowTemp` 0 | `icon` = `id` |
+| `terrainFeatures` | `TERRAIN_FEATURE_DEFAULTS` (`b-terrain-feature.ts`): 1×1, empty `dlcIds` | — |
+
+The defaults are fixed in code, chosen as what an ordinary record means, never measured on an
+import: a shift in one export's majority must not change what the site does. The converter
+writes `packDatabase(database)` (`lib/src/b-export/b-database.ts`); the loaders
+(`OniItem.load`, `SpriteInfo.load`, `BuildableElement.load`, `TerrainFeature.load`) unpack each
+record, so nothing past them sees a missing field. Unpacking is idempotent, so a database
+written in full still loads. Anything else that reads the file's records itself (batch
+scripts, tests, the editor's repack tools) calls `unpackDatabase(JSON.parse(...))` first.
+`items` and `skins` are stored compactly by their own pack/unpack pairs; the other sections
+are written as they are.
+
+Two building fields earlier imports wrote and nothing read, `DefaultAnimState` and
+`drawSolid`, are no longer written, and packing drops them from a record carried from an
+older database. `__tests__/lib/database-defaults.test.ts` checks that the committed file
+holds no default-valued field and round-trips exactly.
+
 ## Rendering model — how the site uses the converted data
 
 Rendering uses the 2024 flat-icon model, not the retired multi-sprite atlas.
@@ -644,7 +678,8 @@ Rendering uses the 2024 flat-icon model, not the retired multi-sprite atlas.
   draws the markers per overlay; the 17 indicator sprites (`input`/`output`/`logicInput`…)
   are registered from the export's own `ui_image/<name>.png` flats (copied into
   `frontend/src/assets/images/` at import) — they no longer slice the legacy atlas pages.
-- **Loaders**: backend reads `database-2024.json` directly; frontend fetches
+- **Loaders**: backend reads `database-2024.json` directly (and unpacks it, see "Defaults
+  left out of the database"); frontend fetches
   `database-2024-<hash>.zip` (regenerated from the committed JSON by its `prebuild`/
   `prestart`, served immutable, named by the committed `generated/database-zip.ts`).
 - **Menu thumbnails**: `icon-thumbnails.ts` renders `frontend/src/assets/ui_thumb/<name>.webp`

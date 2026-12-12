@@ -2,6 +2,14 @@ import { ElementState } from '../enums/element-state';
 import { Overlay } from '../enums/overlay';
 export declare const NEUTRONIUM_ELEMENT_ID = "Unobtanium";
 export declare const NEUTRONIUM_DISPLAY_COLOR = 921102;
+export declare const ELEMENT_DEFAULTS: {
+    readonly buildMenuSort: 0;
+    readonly lowTemp: 0;
+};
+export type BElement = Pick<BuildableElement, 'id' | 'name' | 'tag' | 'oreTags' | 'icon' | 'buildMenuSort' | 'state' | 'color' | 'conduitColor' | 'uiColor' | 'maxMass' | 'defaultMass' | 'defaultTemperature' | 'lowTemp' | 'highTemp'>;
+export type BElementStored = Partial<BElement> & Pick<BElement, 'id'>;
+export declare function packElement(element: BElement): BElementStored;
+export declare function unpackElement(stored: BElementStored): BElement;
 export declare class BuildableElement {
     id: string;
     name: string;
@@ -27,7 +35,7 @@ export declare class BuildableElement {
     hasTag(tag: string): boolean;
     static elements: BuildableElement[];
     static init(): void;
-    static load(originals: BuildableElement[]): void;
+    static load(originals: BElementStored[]): void;
     static getElement(id: string): BuildableElement;
     static getElementById(id: string): BuildableElement | undefined;
     static getElementByTag(tag: number): BuildableElement | undefined;

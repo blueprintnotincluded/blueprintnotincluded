@@ -16,6 +16,7 @@ import {
   resolveSettingDescriptors,
   unpackBuildingSkins,
   unpackGameItems,
+  unpackDatabase,
 } from '../../lib';
 import { SEEDS_OF_UNCATALOGUED_PLANTS } from '../../app/api/batch/convert-export-2024';
 import { THUMB_MAX_PX } from '../../app/api/batch/icon-thumbnails';
@@ -45,7 +46,7 @@ describe('Blueprints Expanded data in database-2024.json', function () {
   };
 
   before(function () {
-    database = JSON.parse(fs.readFileSync(databasePath, 'utf8'));
+    database = unpackDatabase(JSON.parse(fs.readFileSync(databasePath, 'utf8')));
     settings = new Map(database.buildings.map((b: any) => [b.prefabId, b.settings ?? {}]));
     items = unpackGameItems(database.items);
     skins = unpackBuildingSkins(database.skins);

@@ -5,6 +5,8 @@ import {
   BThresholdSwitchSideScreen,
   BBitSelectorSideScreen,
   BSingleSliderSideScreen,
+  packDatabase,
+  unpackDatabase,
 } from '../../../lib/index';
 import { JSDOM } from 'jsdom';
 
@@ -25,7 +27,8 @@ export class FixHtmlLabels {
 
   fixHtmlLabels(path: string) {
     let rawdata = fs.readFileSync(path).toString();
-    let database = JSON.parse(rawdata) as BExport;
+    // Full records while editing, written back with defaults left out again.
+    let database = unpackDatabase(JSON.parse(rawdata)) as unknown as BExport;
 
     for (let building of database.buildings) {
       building.name = this.stripHtml(building.name);
@@ -70,7 +73,7 @@ export class FixHtmlLabels {
       console.log(element.name);
     }
 
-    let data = JSON.stringify(database, null, 2);
+    let data = JSON.stringify(packDatabase(database as any), null, 2);
     fs.writeFileSync(path, data);
 
     console.log('done fixing labels');

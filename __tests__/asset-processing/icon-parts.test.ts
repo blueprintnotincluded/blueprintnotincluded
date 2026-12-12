@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import sharp from 'sharp';
+import { unpackDatabase } from '../../lib';
 import {
   FRONTEND_ICON_PARTS_DIR,
   FRONTEND_UI_IMAGE_DIR,
@@ -147,8 +148,10 @@ describe('Icon parts (icon_parts)', function () {
 
   // The table, the database and the committed PNGs are three copies of one fact.
   describe('committed assets', () => {
-    const db = JSON.parse(
-      fs.readFileSync(path.join(__dirname, '../../assets/database/database-2024.json'), 'utf8')
+    const db: any = unpackDatabase(
+      JSON.parse(
+        fs.readFileSync(path.join(__dirname, '../../assets/database/database-2024.json'), 'utf8')
+      )
     );
 
     it('database iconParts are exactly what ICON_PARTS produces', () => {

@@ -9,6 +9,8 @@ import { ZIndex } from './enums/z-index';
 import { Overlay } from './enums/overlay';
 import {
   BBuilding,
+  BBuildingStored,
+  unpackBuilding,
   BIconPart,
   BuildingAttachPoint,
   BuildingSettingsInfo,
@@ -396,8 +398,9 @@ export class OniItem {
     OniItem.oniItemsMap = new Map<string, OniItem>();
   }
 
-  public static load(buildings: BBuilding[]) {
-    for (let building of buildings) {
+  // Takes the stored shape (BBuildingStored); a full record loads the same.
+  public static load(buildings: BBuildingStored[]) {
+    for (let building of buildings.map(unpackBuilding)) {
       let oniItem = new OniItem(building.prefabId);
       oniItem.copyFrom(building);
       oniItem.cleanUp();

@@ -1,4 +1,5 @@
 import { StringHelpers } from '../string-helpers';
+import { fillDefaults, omitDefaults } from './record-defaults';
 // Natural map features — geysers, vents, volcanoes, fissures, oil reservoirs,
 // and the wild plants and trees that grow on the map. Dupes cannot build
 // these: they are *annotations* that record what the surrounding map already
@@ -60,6 +61,26 @@ export interface BTerrainFeature {
   // render was framed to include. Absent ⇒ the renderer falls back to that
   // stretch (a database predating the field, or an id we do not know).
   uiImageRect?: { x: number; y: number; w: number; h: number };
+}
+
+// What database-2024.json leaves out of a terrainFeatures record (see
+// record-defaults.ts). `kind` is not here: an absent kind already means
+// 'terrain', for databases older than plants.
+export const TERRAIN_FEATURE_DEFAULTS = {
+  width: 1,
+  height: 1,
+  dlcIds: [],
+} as const;
+
+export type BTerrainFeatureStored = Partial<BTerrainFeature> & Pick<BTerrainFeature, 'id' | 'name'>;
+
+export function packTerrainFeature(feature: BTerrainFeature): BTerrainFeatureStored {
+  return omitDefaults(feature, TERRAIN_FEATURE_DEFAULTS) as BTerrainFeatureStored;
+}
+
+// Idempotent: a full record comes back equal to itself.
+export function unpackTerrainFeature(stored: BTerrainFeatureStored): BTerrainFeature {
+  return fillDefaults<BTerrainFeature>(stored, TERRAIN_FEATURE_DEFAULTS);
 }
 
 export class TerrainFeature implements BTerrainFeature {
@@ -133,12 +154,13 @@ export class TerrainFeature implements BTerrainFeature {
     TerrainFeature.featuresMap = new Map();
   }
 
-  public static load(originals: BTerrainFeature[] | null | undefined) {
+  // Takes the stored shape (BTerrainFeatureStored); a full record loads the same.
+  public static load(originals: BTerrainFeatureStored[] | null | undefined) {
     // Databases predating the terrain catalogue simply have no features. That
     // must degrade to an empty palette, not a crash on startup.
     for (const original of originals ?? []) {
       const feature = new TerrainFeature();
-      feature.importFrom(original);
+      feature.importFrom(unpackTerrainFeature(original));
       TerrainFeature.features.push(feature);
       TerrainFeature.featuresMap.set(feature.id, feature);
     }

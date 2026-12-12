@@ -7,7 +7,7 @@ import { SpriteModifierGroup } from './drawing/sprite-modifier-group';
 import { PermittedRotations } from './enums/permitted-rotations';
 import { ZIndex } from './enums/z-index';
 import { Overlay } from './enums/overlay';
-import { BBuilding, BIconPart, BuildingAttachPoint, BuildingSettingsInfo, RocketModuleInfo } from './b-export/b-building';
+import { BBuilding, BBuildingStored, BIconPart, BuildingAttachPoint, BuildingSettingsInfo, RocketModuleInfo } from './b-export/b-building';
 import { BuildMenuCategory } from './b-export/b-build-order';
 import { BuildLocationRule } from './enums/build-location-rule';
 import { AreaOfEffect } from './area-of-effect';
@@ -87,7 +87,7 @@ export declare class OniItem {
     static oniItemsMap: Map<string, OniItem>;
     static get oniItems(): OniItem[];
     static init(): void;
-    static load(buildings: BBuilding[]): void;
+    static load(buildings: BBuildingStored[]): void;
     static readonly objectLayerBuilding = 1;
     static readonly objectLayerBackwall = 2;
     isOverlayPrimary(overlay: Overlay): boolean;

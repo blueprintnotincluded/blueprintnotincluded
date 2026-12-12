@@ -1,5 +1,5 @@
 import { Vector2 } from '../vector2';
-import { BSpriteInfo } from '../b-export/b-sprite-info';
+import { BSpriteInfo, BSpriteInfoStored } from '../b-export/b-sprite-info';
 import { PixiUtil } from './pixi-util';
 export declare class SpriteInfo {
     spriteInfoId: string;
@@ -16,7 +16,7 @@ export declare class SpriteInfo {
     static get keys(): string[];
     static get spriteInfos(): SpriteInfo[];
     static init(): void;
-    static load(uiSprites: BSpriteInfo[]): void;
+    static load(uiSprites: BSpriteInfoStored[]): void;
     static addSpriteInfoArray(sourceArray: BSpriteInfo[]): void;
     static addSpriteInfo(spriteInfo: SpriteInfo): void;
     copyFrom(original: BSpriteInfo): void;
