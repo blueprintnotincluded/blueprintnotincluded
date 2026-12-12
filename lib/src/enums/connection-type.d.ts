@@ -13,6 +13,8 @@ export declare enum ConnectionType {
     LOGIC_RESET_UPDATE = 11,
     LOGIC_CONTROL_INPUT = 12,
     LOGIC_RIBBON_INPUT = 13,
-    LOGIC_RIBBON_OUTPUT = 14
+    LOGIC_RIBBON_OUTPUT = 14,
+    HIGH_ENERGY_PARTICLE_INPUT = 15,
+    HIGH_ENERGY_PARTICLE_OUTPUT = 16
 }
 //# sourceMappingURL=connection-type.d.ts.map

@@ -114,6 +114,7 @@ export interface BUtilityConnection2024 {
     };
     type: string;
     isSecondary: boolean;
+    direction?: string;
 }
 export interface BBuildingSubcategoryPair2024 {
     Key: string;

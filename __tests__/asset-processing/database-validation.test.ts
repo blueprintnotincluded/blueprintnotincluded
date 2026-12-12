@@ -9,12 +9,15 @@ import {
   connectionScaleFromCells,
   convertBuildMenuItems,
   plantIconRect,
+  utilitiesRecord,
 } from '../../app/api/batch/convert-export-2024';
 import {
   BuildableElement,
   BSpriteInfo,
   BSpriteModifier,
   BBuilding,
+  ConnectionHelper,
+  ConnectionType,
   ElementState,
   ZIndex,
 } from '../../lib';
@@ -543,6 +546,85 @@ describe('Database Asset Validation', () => {
         expect(fs.existsSync(png), `missing ${path.relative(process.cwd(), png)}`).to.equal(true);
         expect(fs.statSync(png).size, `${id}.png is empty`).to.be.greaterThan(0);
       }
+    });
+  });
+
+  // Radbolt ports (OniExtract2024 #29). The committed database predates them, so these
+  // cover the converter and the renderer's sprite ids directly. Once an export that carries
+  // them is imported, add the nine legend_high_energy_particles_* ids to
+  // RENDERER_INDICATOR_IDS above.
+  describe('Radbolt ports', () => {
+    const building = (utilities: unknown[]) => ({ utilities }) as any;
+
+    it('maps the two radbolt type names and keeps an output direction', () => {
+      const unknown = new Set<string>();
+      const ports = utilitiesRecord(
+        building([
+          { offset: { x: 1, y: 0 }, type: 'HighEnergyParticleInput', isSecondary: false },
+          {
+            offset: { x: 0, y: 0 },
+            type: 'HighEnergyParticleOutput',
+            isSecondary: false,
+            direction: 'Left',
+          },
+        ]),
+        unknown
+      );
+      expect([...unknown]).to.deep.equal([]);
+      expect(ports).to.deep.equal([
+        {
+          offset: { x: 1, y: 0 },
+          type: ConnectionType.HIGH_ENERGY_PARTICLE_INPUT,
+          isSecondary: false,
+        },
+        {
+          offset: { x: 0, y: 0 },
+          type: ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT,
+          isSecondary: false,
+          direction: 'Left',
+        },
+      ]);
+    });
+
+    it('adds no direction key to a port the export gave none', () => {
+      const ports = utilitiesRecord(
+        building([{ offset: { x: 0, y: 0 }, type: 'GasInput', isSecondary: false }]),
+        new Set<string>()
+      );
+      expect(ports).to.deep.equal([
+        { offset: { x: 0, y: 0 }, type: ConnectionType.GAS_INPUT, isSecondary: false },
+      ]);
+      expect(ports[0]).to.not.have.property('direction');
+    });
+
+    it('still reports a type name it does not know', () => {
+      const unknown = new Set<string>();
+      const ports = utilitiesRecord(
+        building([{ offset: { x: 0, y: 0 }, type: 'TravelTubeInput', isSecondary: false }]),
+        unknown
+      );
+      expect(ports).to.deep.equal([]);
+      expect([...unknown]).to.deep.equal(['TravelTubeInput']);
+    });
+
+    it('draws an input with the input icon and an output with its direction arrow', () => {
+      const port = (type: ConnectionType, direction?: string) =>
+        ConnectionHelper.getConnectionSprite({
+          type,
+          offset: { x: 0, y: 0 } as any,
+          isSecondary: false,
+          direction,
+        }).spriteInfoId;
+      expect(port(ConnectionType.HIGH_ENERGY_PARTICLE_INPUT)).to.equal(
+        'legend_high_energy_particles_input'
+      );
+      expect(port(ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT, 'DownLeft')).to.equal(
+        'legend_high_energy_particles_downleft'
+      );
+      // No direction of its own: the game draws the Up arrow.
+      expect(port(ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT)).to.equal(
+        'legend_high_energy_particles_up'
+      );
     });
   });
 

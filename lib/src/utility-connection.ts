@@ -8,6 +8,10 @@ export interface UtilityConnection {
   type: ConnectionType;
   offset: Vector2;
   isSecondary: boolean;
+  // Radbolt outputs only: the way the building fires as built, unrotated, as the game's
+  // EightDirection name (Up, UpLeft, Left, DownLeft, Down, DownRight, Right, UpRight).
+  // Absent where the building has no direction of its own.
+  direction?: string;
 }
 
 export interface UtilityConnectionTracker {
@@ -77,6 +81,10 @@ export class ConnectionHelper {
         return 'Conveyor Input';
       case ConnectionType.SOLID_OUTPUT:
         return 'Conveyor Output';
+      case ConnectionType.HIGH_ENERGY_PARTICLE_INPUT:
+        return 'Radbolt Input';
+      case ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT:
+        return 'Radbolt Output';
       default:
         return 'Unknown';
     }
@@ -118,6 +126,16 @@ export class ConnectionHelper {
       connectionSprite = { color: 0xffffff, spriteInfoId: 'logic_ribbon_all_in' };
     if (connectionType.type == ConnectionType.LOGIC_RIBBON_OUTPUT)
       connectionSprite = { color: 0xffffff, spriteInfoId: 'logic_ribbon_all_out' };
+    // The export writes one radbolt input icon and one output arrow per direction, named by
+    // the direction in lower case. The game draws the Up arrow where a building has none.
+    if (connectionType.type == ConnectionType.HIGH_ENERGY_PARTICLE_INPUT)
+      connectionSprite = { color: 0xffffff, spriteInfoId: 'legend_high_energy_particles_input' };
+    if (connectionType.type == ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT)
+      connectionSprite = {
+        color: 0xffffff,
+        spriteInfoId:
+          'legend_high_energy_particles_' + (connectionType.direction ?? 'Up').toLowerCase(),
+      };
 
     if (connectionType.isSecondary) connectionSprite.color = 0xfbb03b;
 
