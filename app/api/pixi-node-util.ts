@@ -3,7 +3,7 @@ const PIXI = require('../pixi-shim');
 require('../pixi-shim/lib/pixi-shim-node.js');
 
 import { Jimp, intToRGBA } from 'jimp';
-import sharp from 'sharp';
+import { canvasReadable } from './canvas-readable';
 import {
   PixiUtil,
   ImageSource,
@@ -36,26 +36,6 @@ class NodeCanvasResource extends resources.BaseImageResource {
 function releaseImage(image: any) {
   image.onerror = () => {};
   image.src = Buffer.alloc(0);
-}
-
-/**
- * What to hand node-canvas for an image file: the path itself, except for a
- * WebP, which the canvas build here cannot decode ("Unsupported image type").
- * The skin renders are WebP (app/api/batch/skin-images.ts), so those go through
- * sharp and arrive as an uncompressed PNG in memory -- already scaled to the
- * cap, so canvas never holds the full-size bitmap.
- */
-async function canvasReadable(file: string, maxDimension?: number): Promise<string | Buffer> {
-  if (!file.toLowerCase().endsWith('.webp')) return file;
-  let pipeline = sharp(file);
-  if (maxDimension != null)
-    pipeline = pipeline.resize({
-      width: maxDimension,
-      height: maxDimension,
-      fit: 'inside',
-      withoutEnlargement: true,
-    });
-  return pipeline.png({ compressionLevel: 0 }).toBuffer();
 }
 
 export class PixiNodeUtil implements PixiUtil {
