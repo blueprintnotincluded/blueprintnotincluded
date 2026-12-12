@@ -879,12 +879,15 @@ function withBuildingRange(
     );
   }
 
-  // The heater's slider range. A heater without a slider (the Liquid Tepidizer)
-  // has its power chosen by turbo mode, and its SpaceHeater entry only repeats
-  // that choice in watts: no row, like a sensor's stowaway Switch.
+  // The heater's slider range. A heater without a slider whose power turbo mode
+  // chooses (the Liquid Tepidizer) stores a SpaceHeater entry that only repeats
+  // that choice in watts: no row, like a sensor's stowaway Switch. The toggle is
+  // the control, and creating it adopts a wattage the file already holds
+  // (settingFieldFromEcho). A heater with neither slider nor turbo mode keeps
+  // its row: nothing else could edit the wattage.
   if (key == SPACE_HEATER_KEY && info.spaceHeater != null) {
     const heater = info.spaceHeater;
-    if (!heater.sliderShown) return [];
+    if (!heater.sliderShown && info.turboMode != null) return [];
     return base.map(d =>
       d.field == 'CurrentPowerConsumption'
         ? { ...d, min: heater.minPowerWatts, max: heater.maxPowerWatts }
@@ -1284,6 +1287,9 @@ interface SettingEcho {
   // What the echo holds for a given value of the owning field, where it is not
   // the same value.
   map?: (value: any) => any;
+  // The inverse: the owning field's value for what the echo holds, undefined
+  // when the echo holds something the field cannot say.
+  unmap?: (echoed: any) => any;
 }
 
 const REDUNDANT_ECHOES: Record<string, Record<string, Record<string, SettingEcho>>> = {
@@ -1313,6 +1319,8 @@ function echoesFor(prefabId: string, key: string): Record<string, SettingEcho> |
       key: SPACE_HEATER_KEY,
       field: 'CurrentPowerConsumption',
       map: on => (on ? turbo.turboPowerWatts : turbo.powerWatts),
+      unmap: watts =>
+        watts === turbo.turboPowerWatts ? true : watts === turbo.powerWatts ? false : undefined,
     },
   };
 }
@@ -1339,6 +1347,27 @@ export function redundantEchoWrite(
   const echo = echoesFor(prefabId, key)?.[field];
   if (echo == null) return null;
   return { key: echo.key, field: echo.field, value: echo.map != null ? echo.map(value) : value };
+}
+
+// The other direction, for creating `key` beside an echo the file already
+// carries: what `field` must start as so the two agree, or undefined when the
+// echo holds a value the field has no way to say (the caller then rewrites the
+// echo from the field's default instead). `fallback` is that default; an echo
+// stored as another type than it is not adopted.
+export function settingFieldFromEcho(
+  prefabId: string,
+  key: string,
+  field: string,
+  echoed: any,
+  fallback: any
+): any {
+  const echo = echoesFor(prefabId, key)?.[field];
+  if (echo == null) return undefined;
+  if (echo.unmap != null) return echo.unmap(echoed);
+  if (echo.map != null) return undefined;
+  if (typeof echoed !== typeof fallback) return undefined;
+  if (typeof echoed === 'number' && !Number.isFinite(echoed)) return undefined;
+  return echoed;
 }
 
 // Every Key that exists only to echo `key` on this prefab — i.e. every Key that

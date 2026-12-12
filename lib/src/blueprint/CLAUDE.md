@@ -944,7 +944,13 @@ The two Keys the mod added in 7.8:
   `Switch`: stored, not shown, not counted as preserved), and editing the toggle rewrites a
   stored `SpaceHeater.CurrentPowerConsumption` to `turboPowerWatts` / `powerWatts`
   (`redundantEchoWrite`, the Critter Sensor's echo mechanism with a value mapping). Clearing
-  turbo mode clears that entry too. The echo is never created, only kept in step.
+  turbo mode clears that entry too. The echo is never created, only kept in step. A
+  Tepidizer saved before 7.8 stores the wattage alone: there "Set" on Turbo mode starts
+  the toggle from that wattage (`settingFieldFromEcho`, in `addBuildingSetting`: On for
+  `turboPowerWatts`, Off for `powerWatts`), and a wattage that is neither is brought to
+  the toggle's default so the two cannot disagree. The same holds for any Key created
+  beside its echo (a Critter Sensor that carries only the `IThresholdSwitch` copy). A
+  heater with neither slider nor turbo mode (none in the game) keeps its power row.
 - **`SuitLocker { isConfigured, isWaitingForSuit }`** — the suit docks. Two rows, as stored:
   Configured, and Suit as a two-way choice labelled with the game's own buttons (Deliver
   Suit / Leave Empty). Not folded into one three-way control: the game's side screen is one,

@@ -71,5 +71,6 @@ export declare function redundantEchoWrite(prefabId: string, key: string, field:
     field: string;
     value: any;
 } | null;
+export declare function settingFieldFromEcho(prefabId: string, key: string, field: string, echoed: any, fallback: any): any;
 export declare function redundantEchoKeysFor(prefabId: string, key: string): string[];
 //# sourceMappingURL=settings-catalog.d.ts.map

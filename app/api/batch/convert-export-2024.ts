@@ -379,6 +379,14 @@ function filesDiffer(src: string, dest: string): boolean {
 // enormous gap. Dimension changes and decode failures always count as changed.
 const PNG_BLUR_PASSES = 2; // 5-tap Gaussian composed twice ~= sigma 1.2
 const PNG_BLUR_DELTA = 12; // per-channel (0-255) on blurred, alpha-premultiplied RGB
+// The same on the blurred alpha plane, which is there for what the colour planes
+// cannot see: dark art, where a coverage change scales to almost nothing once
+// premultiplied (black not at all). It is wider than the colour delta because
+// soft shadows re-rasterize at a slightly different opacity over a whole area:
+// the Oil Well's differs by up to 20 across 4,241 pixels between two exports of
+// the same art, and must stay "preserved". A real change of coverage (an area
+// appearing or going) is a step of 100 or more.
+const PNG_BLUR_ALPHA_DELTA = 32;
 const PNG_MAX_INCIDENTAL_PIXELS = 64;
 
 // Decode a PNG to raw, straight-alpha RGBA. pngjs rather than canvas: node-canvas's native
@@ -430,24 +438,27 @@ function blurPlane(src: Float32Array, w: number, h: number): Float32Array {
   return out;
 }
 
-// The three alpha-premultiplied RGB planes of an image, each blurred PNG_BLUR_PASSES times.
+// The three alpha-premultiplied RGB planes of an image and its alpha plane, each
+// blurred PNG_BLUR_PASSES times.
 function blurredPremultPlanes(img: {
   w: number;
   h: number;
   data: Uint8ClampedArray;
-}): [Float32Array, Float32Array, Float32Array] {
+}): [Float32Array, Float32Array, Float32Array, Float32Array] {
   const n = img.w * img.h;
   const r = new Float32Array(n);
   const g = new Float32Array(n);
   const b = new Float32Array(n);
+  const coverage = new Float32Array(n);
   for (let p = 0, i = 0; p < n; p++, i += 4) {
     const alpha = img.data[i + 3] / 255;
     r[p] = img.data[i] * alpha;
     g[p] = img.data[i + 1] * alpha;
     b[p] = img.data[i + 2] * alpha;
+    coverage[p] = img.data[i + 3];
   }
-  const planes: [Float32Array, Float32Array, Float32Array] = [r, g, b];
-  for (let c = 0; c < 3; c++)
+  const planes: [Float32Array, Float32Array, Float32Array, Float32Array] = [r, g, b, coverage];
+  for (let c = 0; c < planes.length; c++)
     for (let pass = 0; pass < PNG_BLUR_PASSES; pass++)
       planes[c] = blurPlane(planes[c], img.w, img.h);
   return planes;
@@ -487,8 +498,11 @@ export function pixelsVisuallyEqual(a: DecodedImage, b: DecodedImage): boolean {
   const aBytes = Buffer.from(a.data.buffer, a.data.byteOffset, a.data.byteLength);
   const bBytes = Buffer.from(b.data.buffer, b.data.byteOffset, b.data.byteLength);
   if (aBytes.equals(bBytes)) return true;
-  const [ar, ag, ab] = blurredPremultPlanes(a);
-  const [br, bg, bb] = blurredPremultPlanes(b);
+  // Coverage is compared beside the premultiplied colour: black is zero on
+  // every colour plane whether it is drawn or not, so a black area that turned
+  // from transparent to opaque shows in the alpha plane alone.
+  const [ar, ag, ab, aa] = blurredPremultPlanes(a);
+  const [br, bg, bb, ba] = blurredPremultPlanes(b);
   let changed = 0;
   for (let p = 0; p < ar.length; p++) {
     const d = Math.max(
@@ -496,7 +510,8 @@ export function pixelsVisuallyEqual(a: DecodedImage, b: DecodedImage): boolean {
       Math.abs(ag[p] - bg[p]),
       Math.abs(ab[p] - bb[p])
     );
-    if (d > PNG_BLUR_DELTA && ++changed > PNG_MAX_INCIDENTAL_PIXELS) return false;
+    const differs = d > PNG_BLUR_DELTA || Math.abs(aa[p] - ba[p]) > PNG_BLUR_ALPHA_DELTA;
+    if (differs && ++changed > PNG_MAX_INCIDENTAL_PIXELS) return false;
   }
   return true;
 }
@@ -1229,6 +1244,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     duplicateIds: [],
     missingImages: [],
     aspectMismatches: [],
+    malformedRenders: [],
     withoutRender: [],
   };
   const skins = buildSkins(
@@ -1663,6 +1679,11 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     skinsReport.aspectMismatches.length,
     listed(skinsReport.aspectMismatches.map((m) => `${m.id} off by ${Math.round(m.off * 100)}%`))
   );
+  console.log(
+    '  skin renders described by halves   :',
+    skinsReport.malformedRenders.length,
+    listed(skinsReport.malformedRenders)
+  );
   const missingCatalogueSources = [...itemsReport.missingSources, ...skinsReport.missingSources];
   console.log(
     '  catalogue files missing            :',
@@ -1776,6 +1797,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     skinsReport.duplicateIds.length +
     skinsReport.missingImages.length +
     skinsReport.aspectMismatches.length +
+    skinsReport.malformedRenders.length +
     missingCatalogueSources.length +
     rocketMenuNotModules.length +
     rocketModulesNotInMenu.length +
@@ -2186,6 +2208,9 @@ export interface SkinsReport {
   // `image` named, but the PNG is not in facade_image/.
   missingImages: string[];
   aspectMismatches: { id: string; off: number }[];
+  // `image` without `imageRect`, the reverse, or a rect that is not four
+  // finite numbers with a positive size.
+  malformedRenders: string[];
   // No render in the export (neither `image` nor `imageRect`). Not a failure:
   // the exporter could not pose it, and the building keeps its own icon.
   withoutRender: string[];
@@ -2230,7 +2255,24 @@ export function buildSkins(
     };
     if (quality) skin.quality = quality;
     const rect = permit.imageRect;
-    if (permit.image && rect && rect.w > 0 && rect.h > 0) {
+    // No render at all is the exporter saying it could not pose the skin. A
+    // render described by halves (an image with no rect, a rect with no image)
+    // or by a rect that cannot place anything is a broken export, and must not
+    // pass as the first case: that would drop a committed render in silence.
+    const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
+    if (!permit.image && rect == null) report.withoutRender.push(permit.id);
+    else if (
+      !permit.image ||
+      rect == null ||
+      !finite(rect.x) ||
+      !finite(rect.y) ||
+      !finite(rect.w) ||
+      !finite(rect.h) ||
+      rect.w <= 0 ||
+      rect.h <= 0
+    )
+      report.malformedRenders.push(permit.id);
+    else {
       const size = renderSize(permit.id);
       if (size == null) report.missingImages.push(permit.id);
       else {
@@ -2239,7 +2281,7 @@ export function buildSkins(
           report.aspectMismatches.push({ id: permit.id, off });
         skin.imageRect = { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
       }
-    } else report.withoutRender.push(permit.id);
+    }
     skins.push(skin);
   };
 

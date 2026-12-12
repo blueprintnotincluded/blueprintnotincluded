@@ -225,6 +225,57 @@ describe('Blueprints Expanded settings from the export', function () {
       ]);
     });
 
+    it('starts the toggle from a wattage the file already stores', () => {
+      withSettings('LiquidHeater', tepidizer);
+      // A Tepidizer saved before the mod stored turbo mode: the wattage alone.
+      const stored = (watts: number) => {
+        const item = BlueprintHelpers.createInstance('LiquidHeater')!;
+        item.buildingData = [{ Key: 'SpaceHeater', Value: { CurrentPowerConsumption: watts } }];
+        expect(item.addBuildingSetting('ITurboModeControl')).to.equal(true);
+        return item.buildingData.map(entry => entry.Value);
+      };
+      expect(stored(4000)).to.deep.equal([
+        { CurrentPowerConsumption: 4000 },
+        { IsTurboModeActive: true },
+      ]);
+      expect(stored(960)).to.deep.equal([
+        { CurrentPowerConsumption: 960 },
+        { IsTurboModeActive: false },
+      ]);
+      // Neither of the two the building can run at: the toggle's default
+      // stands, and the wattage is brought to it rather than left to disagree.
+      expect(stored(2000)).to.deep.equal([
+        { CurrentPowerConsumption: 960 },
+        { IsTurboModeActive: false },
+      ]);
+    });
+
+    it('starts the Critter Sensor from the threshold echo a file carries alone', () => {
+      const item = BlueprintHelpers.createInstance('LogicCritterCountSensor')!;
+      item.buildingData = [
+        { Key: 'IThresholdSwitch', Value: { Threshold: 12, ActivateAboveThreshold: false } },
+      ];
+      expect(item.addBuildingSetting('LogicCritterCountSensor')).to.equal(true);
+      expect(item.buildingData[1].Value).to.deep.include({
+        countThreshold: 12,
+        activateOnGreaterThan: false,
+      });
+      expect(item.buildingData[0].Value).to.deep.equal({
+        Threshold: 12,
+        ActivateAboveThreshold: false,
+      });
+    });
+
+    it('keeps the power row on a heater with neither a slider nor turbo mode', () => {
+      withSettings('LiquidHeater', { ...tepidizer, turboMode: undefined, dataKeys: ['SpaceHeater'] });
+      const [power] = resolveSettingDescriptors('LiquidHeater', 'SpaceHeater');
+      expect([power.field, power.min, power.max]).to.deep.equal([
+        'CurrentPowerConsumption',
+        960,
+        4000,
+      ]);
+    });
+
     it('never creates the wattage entry on its own', () => {
       withSettings('LiquidHeater', tepidizer);
       const item = BlueprintHelpers.createInstance('LiquidHeater')!;
