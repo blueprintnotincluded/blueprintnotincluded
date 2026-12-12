@@ -854,7 +854,7 @@ the mod went private. Every handler copies its field as is.
 | `SpaceHeater` | `{ CurrentPowerConsumption: float }` | Power, W. Only heaters that `produceHeat`. |
 | `Clinic` | `{ sicknessSliderValue: float }` | Health threshold, the slider's own 0–100. |
 | `DirectionControl` | `{ allowedDirection: int }` | Both / Left only / Right only — `WorkableReactable.AllowedDirection` order. |
-| `HighEnergyParticleRedirector` | `{ Direction: int }` | N…NW — `EightDirection` order, labelled as the radbolt direction side screen does. The generator's own `Direction` (same enum) is now a row on `HighEnergyParticleSpawner` too. |
+| `HighEnergyParticleRedirector` | `{ Direction: int }` | `EightDirection` order, counter-clockwise from Up: 0 = N, 1 = NW, 2 = W … 7 = NE (built firing left stores 2, measured in game 2026-12-11), labelled as the radbolt direction side screen does. The dropdown offers them clockwise from N (`enumOrder`), each still writing its own integer. The generator's own `Direction` (same enum) is now a row on `HighEnergyParticleSpawner` too. |
 | `SingleEntityReceptacle` | `{ requestedEntityTag, requestedEntityAdditionalFilterTag: string, autoReplaceEntity: bool }` | Planted / Mutation **read-only**, Auto-replant editable. |
 
 - **`readOnly`** is a new descriptor flag: shown as text, never a control. The planter's tag

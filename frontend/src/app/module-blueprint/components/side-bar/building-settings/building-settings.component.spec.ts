@@ -1471,16 +1471,20 @@ describe("BuildingSettingsComponent", () => {
         "Direction",
         "particleThreshold",
       ]);
-      expect(component.rows[0].options?.map((o) => o.label)).toEqual([
-        "N",
-        "NE",
-        "E",
-        "SE",
-        "S",
-        "SW",
-        "W",
-        "NW",
-      ]);
+      // Offered clockwise, as a compass reads; the stored EightDirection runs
+      // counter-clockwise from Up, so each label keeps its own integer.
+      expect(component.rows[0].options?.map((o) => [o.label, o.value])).toEqual(
+        [
+          ["N", 0],
+          ["NE", 7],
+          ["E", 6],
+          ["SE", 5],
+          ["S", 4],
+          ["SW", 3],
+          ["W", 2],
+          ["NW", 1],
+        ],
+      );
       component.onFieldInput(component.rows[1], "150");
       expect(component.blueprintItem.buildingData).toEqual([
         {
@@ -1488,6 +1492,24 @@ describe("BuildingSettingsComponent", () => {
           Value: { Direction: 2, particleThreshold: 150 },
         },
       ]);
+    });
+
+    // Measured in game: built firing left stores Direction 2.
+    it("writes the game's integer for the direction picked", () => {
+      setItem("HighEnergyParticleRedirector", [
+        { Key: "HighEnergyParticleRedirector", Value: { Direction: 2 } },
+      ]);
+
+      const row = component.rows[0];
+      expect(row.displayValue).toBe(2);
+      expect(row.options?.find((o) => o.value === 2)?.label).toBe("W");
+      const east = row.options!.find((o) => o.label === "E")!;
+      component.onFieldInput(row, String(east.value));
+      expect(component.blueprintItem.setBuildingSetting).toHaveBeenCalledWith(
+        "HighEnergyParticleRedirector",
+        "Direction",
+        6,
+      );
     });
 
     it("pulls a negative threshold up to zero", () => {

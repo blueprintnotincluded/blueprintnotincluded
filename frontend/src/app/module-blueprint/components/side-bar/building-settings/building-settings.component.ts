@@ -60,10 +60,11 @@ interface EditableSettingRow {
   // (critter and seed tags), so `element` is routinely undefined and the raw
   // name is what gets rendered.
   tags?: ResolvedTag[];
-  // type: 'enum' only. The choices offered, in stored-value order. Always
-  // includes the value currently stored, even one the catalogue has no label
-  // for or that this building is not normally offered (a Bunker Door stored on
-  // Auto), so the control can never show a state the model does not hold.
+  // type: 'enum' only. The choices offered, in the catalogue's enumOrder where
+  // it has one, otherwise in stored-value order. Always includes the value
+  // currently stored, even one the catalogue has no label for or that this
+  // building is not normally offered (a Bunker Door stored on Auto), so the
+  // control can never show a state the model does not hold.
   options?: EnumOption[];
   displayValue: any;
   displayMin?: number;
@@ -88,7 +89,16 @@ function enumOptions(
     !options.some((option) => option.value === current)
   )
     options.push({ value: current, label: String(current) });
-  return options.sort((a, b) => a.value - b.value);
+  // The catalogue's enumOrder first (a compass reads clockwise; the game's
+  // EightDirection runs counter-clockwise), then the rest by stored value.
+  const order = descriptor.enumOrder ?? [];
+  const rank = (value: number) => {
+    const at = order.indexOf(value);
+    return at < 0 ? order.length : at;
+  };
+  return options.sort(
+    (a, b) => rank(a.value) - rank(b.value) || a.value - b.value,
+  );
 }
 
 interface ResolvedTag {

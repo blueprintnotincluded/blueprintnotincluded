@@ -8,6 +8,7 @@ export interface SettingFieldDescriptor {
     min?: number;
     max?: number;
     enumLabels?: Record<number, string>;
+    enumOrder?: number[];
     hidden?: boolean;
     readOnly?: boolean;
     displayScale?: number;
