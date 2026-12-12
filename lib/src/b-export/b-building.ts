@@ -151,6 +151,10 @@ export const BUILDING_DEFAULTS = {
   utilities: [],
   uiScreens: [],
   sprites: { groupName: 'all sprites', spriteNames: [] },
+  // Every building in the game has materials; empty only so a record without
+  // them (hand-written, malformed) still loads instead of throwing in copyFrom.
+  materialCategory: [],
+  materialMass: [],
 } as const;
 
 // Fields earlier imports wrote that nothing reads. Packing drops them, so a

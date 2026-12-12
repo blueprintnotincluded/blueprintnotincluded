@@ -104,6 +104,8 @@ export declare const BUILDING_DEFAULTS: {
         readonly groupName: "all sprites";
         readonly spriteNames: readonly [];
     };
+    readonly materialCategory: readonly [];
+    readonly materialMass: readonly [];
 };
 export type BBuildingStored = Partial<BBuilding> & Pick<BBuilding, 'prefabId'>;
 export declare function packBuilding(building: BBuilding): BBuildingStored;

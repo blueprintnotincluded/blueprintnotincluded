@@ -58,8 +58,6 @@ describe('database default elision', () => {
         'textureName',
         'uiImage',
         ...Object.keys(BUILDING_DEFAULTS),
-        'materialCategory',
-        'materialMass',
       ];
       for (const building of full.buildings!)
         for (const field of required)
@@ -104,6 +102,14 @@ describe('database default elision', () => {
       expect(b.dlcIds).to.deep.equal([]);
       expect(b.connectionScale).to.deep.equal({ x: 1, y: 1 });
       expect(unpackBuilding({ prefabId: 'C' }).dlcIds).to.deep.equal([]);
+    });
+
+    it('loads a bare record into OniItem without throwing', () => {
+      loadGameDatabase();
+      const building = unpackBuilding({ prefabId: 'Bare' });
+      expect(building.materialCategory).to.deep.equal([]);
+      expect(building.materialMass).to.deep.equal([]);
+      expect(() => new OniItem('Bare').copyFrom(building)).to.not.throw();
     });
 
     it('does not modify the stored record', () => {
