@@ -81,22 +81,28 @@ impact. Shipped from this audit: the eight `note_arrow_*` symbols, and catalogue
 nine one-field Keys (`lib/src/blueprint/CLAUDE.md` → "Per-building toggles and sliders").
 Remaining, by what they need:
 
+Shipped from the 2026-12-12 export (OniExtract2024 #30 and #35; `lib/src/blueprint/CLAUDE.md`
+→ "Settings the export describes", "Receptacles", "Skins and artworks"): building skins and
+artworks (drawn on the canvas and in previews, named and picked in the settings panel),
+what a receptacle holds (named, with a picker of what the building accepts), the two 7.8
+Keys `ITurboModeControl` and `SuitLocker`, and per-building ranges, units and creatable
+defaults read from the export instead of kept by hand.
+
 **Need new export information (OniExtract2024):**
 
-- **Building skins** — `BuildingFacade { CurrentFacade }` (any skinnable building) and
-  `Artable { CurrentStage }` (sculptures, paintings: the chosen artwork). The mod's own Steam
-  page names this as the thing "bpni does not support". The export's `ui_image_facade/`
-  (988 PNGs, currently skipped) has the art but nothing maps it: needed are
-  `Db.GetBuildingFacades()` → `{id, prefabId, name, dlcId/permit, uiSprite file}` and
-  `Db.GetArtableStages()` → `{id, prefabId, name, quality (Bad/Okay/Great), anim+file}`,
-  one JSON each, plus a flat render per stage for artables (the facade PNGs may already be
-  per facade id — confirm the naming). Site side then: render the skinned art on the canvas
-  and in previews, show "Skin: X" in the settings panel, and (later) a picker. Mod-added
-  skins (`DecorPackA_MoodLamp`, `Backwalls_Backwall`, True Tiles) stay opaque.
-- **What is planted** — `SingleEntityReceptacle.requestedEntityTag` now shows as the raw
-  seed/egg id. Showing "Prickle Flower" and drawing the crop in the farm tile needs the
-  seed → plant mapping: the plant names and flat icons are now in the terrain catalogue
-  (`kind: 'plant'` entries of `terrainFeatures`), so what is missing is only the seed ids.
+- **Drawing what is planted** — the seed → plant mapping is imported (`GameItem.plantId`)
+  and the plant has an icon and a footprint in the terrain catalogue; what is missing is
+  where the plant sits relative to its receptacle
+  (`SingleEntityReceptacle.occupyingObjectRelativePosition`). Open item in
+  `app/api/batch/convert-export-2024.md`.
+- **Shape Projector** — the mod's `ShapeProjector_ShapeProjectorLogic` Key is opaque. The
+  export schema has `shape_projector.json` (shape catalogue, icons) and
+  `shape_projector/cell_fixtures.json` (expected cells, to test a port of the mod's shape
+  calculation against), but only an export taken with the mod loaded writes them, and none
+  has been. `app/api/batch/convert-export-2024.md` → "Shape Projector".
+- **Mod-added skins** (`DecorPackA_MoodLamp { currentVariantID, colorHex }`,
+  `Backwalls_Backwall { colorHex, pattern }`, True Tiles) stay opaque: they are their own
+  Keys with their own art, not `BuildingFacade` values.
 - **Blueprint list icon** — the mod's top-level `icon`/`icontint` is a building prefab id
   (`BuildingDef.GetUISprite`) _or_ any name in `Assets.Sprites`. The site parses and
   round-trips it but never shows it. Prefab-id icons need nothing new (we have `ui_image/`);

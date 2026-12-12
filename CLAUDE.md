@@ -145,8 +145,19 @@ run the single repeatable step:
   `rocketModuleMenu`, under the site's own `rocketmodules` subcategory; every other entry keeps
   the game's subcategory from `buildingAndSubcategoryDataPairs`. Details:
   `app/api/batch/convert-export-2024.md`.
-- `ui_image_facade/` is intentionally skipped (unused by the app); one-line flip in
-  `app/api/batch/convert-export-2024.ts` to enable.
+- **Blueprints Expanded data** (2026-12-12 export on): the import also carries, per building,
+  the settings facts the editor reads (`settings.dataKeys`, threshold units and ranges,
+  receptacle contents, ...), an `items` catalogue (what receptacles hold) and a `skins`
+  catalogue (building skins and artworks). The skin renders in the export's `facade_image/`
+  are **converted, not mirrored**: lossy WebP at the same pixel size into
+  `frontend/src/assets/skin_image/<id>.webp`, plus a 128 px `skin_thumb/<id>.webp`
+  (`app/api/batch/skin-images.ts`). They load only for skins a blueprint on screen uses. An
+  export without `blueprintDataKeys` or the two skin files fails the import.
+- `ui_image_facade/` is intentionally skipped: the game's inventory icons for the same skins,
+  which the site does not need while every skin has a render.
+- `shape_projector.json` (Shape Projector mod) has not been in any export yet and is not
+  imported; the import log says which case it saw, and the `TODO` in the converter is the
+  starting point.
 - After import: restart `npm run dev` (backend reads `database-2024.json` at startup) and
   restart the frontend (`cd frontend && npm start`) so its `prestart` regenerates the zip.
   No lib rebuild needed for data/icon-only iterations.

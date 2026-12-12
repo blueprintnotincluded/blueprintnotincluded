@@ -44,8 +44,9 @@ Steps:
    differing by more than a threshold) and **preserved** when visually identical. The blur
    is what separates genuine redraws from re-rasterization jitter even on densely-textured
    sprites (doors, gas blobs), where a raw pixel count cannot. Sync logs report the preserved
-   count as `preserved N re-encoded`. `ui_image_facade/` is skipped (unused; one-line flip
-   near the top of the converter to enable).
+   count as `preserved N re-encoded`. The skin and artwork renders (`facade_image/`) are
+   converted rather than mirrored: "Skins and artworks" below. `ui_image_facade/` (the game's
+   inventory icons for the same skins) is not synced.
 5. Flatten `database/po_string.json` into `frontend/src/assets/strings/strings.json` —
    the English game-string map the website resolves display names against (element,
    building, category names + overlay labels). Keys are prefixed with `STRINGS.` to match
@@ -72,7 +73,12 @@ unchanged pixels stay byte-identical and git shows only genuine changes.
 | `category_icons/<categoryIcon>.png` | the build-menu tab icons, one per `buildMenuCategories` entry (OniExtract2024 #27, 16 for U60), copied into `frontend/src/assets/images/ui/`, where `BuildMenuCategory` resolves them. That folder also holds the site's own art, so only the named files are written and nothing is pruned; a missing icon is an import problem. Before the 12-11 export they were not imported, and the Farming tab showed a copy of Food's icon |
 | `connection_sprite_cells.json` (export **root**) | where the cell sits on each connectable's sprites — the source of `connectionScale` (see below) |
 | `building_image_report.json` (export **root**) | nothing: diagnostic only, never imported. Per icon, the `anim`, `frame`, `render` (`spawned`/`artOnly`) and `candidates` (states weighed, with sizes) the exporter used; diff it between two exports to see why an icon changed |
-| `ui_image_facade/` | nothing today (not copied) |
+| `database/items.json` | seed and egg names, and each seed's plant (`plantableSeed.plantId`), for the receptacle-item catalogue |
+| `database/building_facades.json`, `database/artable_stages.json` | the skins catalogue: ids, names and `imageRect` of every building skin and artwork |
+| `facade_image/<id>.png` | one render per skin and artwork, at the scale of `ui_image/`: converted to `skin_image/<id>.webp` + `skin_thumb/<id>.webp` |
+| `facade_image_rects.json`, `facade_image_report.json` (export **root**) | nothing: each rect is already beside its skin as `imageRect`; the report is diagnostic |
+| `ui_image_facade/` | nothing (not copied): inventory icons, not renders. Would be the picker thumbnail of a skin the export could not render |
+| `database/shape_projector.json`, `shape_projector/` | nothing yet: written only with the Shape Projector mod loaded, and no export so far had it. The import log says which case it saw; see "Shape Projector" below |
 
 Current output (490 buildings: 478 exported plus 12 carried by `RETAINED_MODS`,
 U60-766861): 81 terrain features (31 geysers, 50 plants), 212 elements, 405 build-menu
@@ -80,7 +86,7 @@ items (the plan-order entries less the 20 deprecated/debug-only ones, plus the 3
 modules), 16 categories, 524 uiSprites (490 building icons + 17 injected element/info
 overlays + 17 utility-port indicators registered from the export's `ui_image/` PNGs, nine
 of them the radbolt ones), 31 connectables, 313 of the 478 exported buildings with utility
-ports.
+ports, 411 receptacle items, 544 skins and artworks.
 
 ## Image model — two kinds, used differently
 
@@ -600,11 +606,12 @@ Current export: 32 gas, 52 liquid, 125 solid, 3 vacuum.
 
 ## Unused export files (future capabilities, not wired up)
 
-7 of 13 JSONs are intentionally unread today; the schema unblocks them if/when we add
-the capability: `items` (eggs/seeds/suits), `food`, `recipe`, `multiEntities` (space POIs),
+6 of the original 13 JSONs are intentionally unread today; the schema unblocks them if/when we add
+the capability: `food`, `recipe`, `multiEntities` (space POIs),
 `tags`, `attribute`, `db` (duplicant DB, ~20 MB, case-sensitive parse). `geyser` and
 `entities` are read, but only for the terrain-feature catalogue (geysers and `Plant`-tagged
-entities) — the rest of `entities` (critters) is still unused. `ui_image_facade/` (988 files) is also unused. `po_string`
+entities) — the rest of `entities` (critters) is still unused. `items` is read for its seeds and
+eggs only (the suits are unused). `ui_image_facade/` is also unused. `po_string`
 is read (English game strings → `strings.json`); the site is English-only, so the legacy
 per-locale `.po` files have been retired — non-English i18n would need translated sources.
 
@@ -653,7 +660,85 @@ Rendering uses the 2024 flat-icon model, not the retired multi-sprite atlas.
   for Spaced Out buildings). The converter (`import:2024`) populates this from the raw export's
   `kPrefabID.requiredDlcIds`. Used by `BlueprintAnalyzer` to derive metadata.
 
+## Blueprints Expanded data (settings, receptacles, skins)
+
+Three additions of OniExtract2024 #30 and #35, first imported from the 2026-12-12 export.
+The field-level contract is the exporter's `docs/EXPORT_SCHEMA.md` ("Blueprint settings",
+"Receptacles", "building_facades.json", "artable_stages.json", "facade_image_rects.json");
+what the site does with each value is in `lib/src/blueprint/CLAUDE.md` ("Settings the export
+describes", "Receptacles", "Skins and artworks"). What the converter does:
+
+- **Settings facts** — `settingsRecord` adds to each building's `settings`: `dataKeys`
+  (the export's `blueprintDataKeys`), and trimmed copies of `thresholdSwitch`, `filterable`,
+  `spaceHeater`, `activationRange`, `turboMode`, `suitLocker`, `treeFilterable` (only where
+  the building carries the Key) and `receptacle`. Only the fields the site reads are kept;
+  `BuildingSettingsInfo` in `lib/src/b-export/b-building.ts` is the list. The export's label
+  **string keys are resolved to English here** (`settingLabel`: po_string lookup, markup and
+  the side screens' trailing colon stripped), because the settings panel shows catalogue
+  labels as they are. A key that is not in `po_string.json` (another mod's) leaves the label
+  out and the site keeps its own.
+- **Receptacle items** — `buildGameItems` makes `items`: one entry per prefab id named in
+  any building's `receptacle.acceptedEntities` (retained mods' included), named from
+  `items.json` (seeds, eggs) or `uiSpriteInfo.json` (everything else), with a seed's
+  `plantId` when that plant is in the terrain catalogue. No art is synced for them: the
+  icon is the prefab's own `ui_image/<id>.png`, already carried. 411 items from the
+  2026-12-12 export (47 seeds, 54 eggs; the rest is what a pedestal or a shelf shows).
+  `SEEDS_OF_UNCATALOGUED_PLANTS` names the seeds expected to have no plant: today the
+  Wheezewort's, see "Open items to the export side".
+- **Skins and artworks** — `buildSkins` makes `skins` from the two files, grouped by
+  building. A skin keeps its `imageRect` only when `facade_image/<id>.png` is on disk, and
+  the rect is checked against the PNG's aspect exactly as `uiImageRect` is.
+  `skin-images.ts` then converts each render to **lossy WebP at the same pixel size**
+  (`SKIN_IMAGE_QUALITY`, alpha lossless) into `frontend/src/assets/skin_image/`, and makes a
+  128 px thumbnail of each into `skin_thumb/` (the same renderer as `ui_thumb/`, reading the
+  WebP). The export's set is 544 PNGs and 63 MB for looks most blueprints never use, which
+  is why these are not committed as PNG like `ui_image/`; nothing fetches one until a
+  building on screen wears that skin or its picker is opened. Content-aware like the sprite
+  sync: a render that encodes differently but decodes to visually identical pixels
+  (`pixelsVisuallyEqual`, the same comparison as `pngVisuallyEqual`) keeps the committed
+  file, and a file whose skin left the catalogue is pruned. Server-side, node-canvas cannot
+  decode WebP, so the preview worker reads these through `app/api/canvas-readable.ts`.
+  The 2026-12-12 export: 544 (436 skins, 108 artworks), every one rendered; 65 MB of PNG
+  became 15 MB of WebP and 3 MB of thumbnails, at a median 42 dB against the source
+  (worst 32 dB, on the 1x1 drywall patterns) with alpha untouched.
+
+The import **fails** (non-zero exit, like a missing icon) on: an export with no
+`blueprintDataKeys` at all (it predates #30, and importing it would take every fact above
+back out of the database), a threshold `storedUnit` the site has no display for, an accepted
+entity with no name, a seed whose plant is not in the terrain catalogue (unless
+`SEEDS_OF_UNCATALOGUED_PLANTS` names it; an entry there whose plant *is* catalogued fails
+too, so the list cannot go stale), `items.json`,
+`building_facades.json` or `artable_stages.json` missing, a skin for a building the database
+does not have, a repeated or non-file-name skin id, a named render that is not on disk, and
+a skin `imageRect` that does not fit its render. It **reports without failing**: accepted
+entities with no icon (the picker shows the name alone) and skins the export did not render
+(they keep the building's own icon).
+
+### Shape Projector
+
+`shape_projector.json` and `shape_projector/cell_fixtures.json` are written only by an
+export taken with the Shape Projector mod loaded (its Key is
+`ShapeProjector_ShapeProjectorLogic` on `SP_PlanShapeProjector`). None has been yet, so
+nothing reads them; the import log prints `shape_projector.json : not in this export` or
+`present, NOT imported yet`, and the `TODO` beside that line in the converter is the
+starting point: import the shape catalogue and icons, then port the mod's shape calculation
+and test the port against `cell_fixtures.json`.
+
 ## Open items to the export side
+
+- **Where a planted plant sits.** A blueprint says what a farm tile grows
+  (`SingleEntityReceptacle.requestedEntityTag`), and the import now maps the seed to its
+  plant and that plant has an icon and a footprint. What is missing to draw it is the
+  plant's position relative to the receptacle: `SingleEntityReceptacle.occupyingObjectRelativePosition`
+  (and whether it turns with a rotated tile). The export has `plantablePlot.occupyingObjectVisualOffset`
+  only, which is a visual nudge, not the cell offset. Until it is exported the site names
+  the crop in the settings panel and does not draw it.
+- **The Wheezewort is not a plant to the export.** `ColdBreather` carries no `Plant` tag
+  (the game builds it by hand, not through `ExtendEntityToBasicPlant`), so `entities.json`
+  gives it no `width`/`height` and `ui_image_rects.json` no rect, and the terrain catalogue,
+  which takes the `Plant`-tagged entities, leaves it out: it cannot be annotated, and
+  `ColdBreatherSeed` is the one seed with no plant (`SEEDS_OF_UNCATALOGUED_PLANTS`).
+  Wanted: the plant treatment for every `plantableSeed.plantId` target, tagged or not.
 
 Resolved by the 2026-10-11 export (U59-744825): the wire bridges now ship real
 `PowerInput(-1,0)`+`PowerOutput(1,0)` ports (all five, the two `*HighWattage` ones
