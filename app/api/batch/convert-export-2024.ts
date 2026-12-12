@@ -69,6 +69,7 @@ import {
 import { Overlay } from '../../../lib/src/enums/overlay';
 import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
 import { ElementState } from '../../../lib/src/enums/element-state';
+import { regenerateAssetVersions } from './asset-versions';
 import { syncSiteIconThumbnails } from './icon-thumbnails';
 import { syncSiteSkinImages } from './skin-images';
 import { iconPartSizeProblems, iconPartsRecord, syncSiteIconParts } from './icon-parts';
@@ -2017,6 +2018,10 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   // ui_image_facade/ is intentionally NOT synced: the game's inventory icons for
   // the same skins and artworks, which the site does not need while every one
   // has a render to make its thumbnail from (the report above names any without).
+
+  // The art urls carry each directory's content hash (lib/src/generated/
+  // asset-versions.ts); regenerate it so it lands in the same commit as the art.
+  regenerateAssetVersions();
 }
 
 function normalizeDlcIds(raw: string[] | string | null | undefined): string[] {

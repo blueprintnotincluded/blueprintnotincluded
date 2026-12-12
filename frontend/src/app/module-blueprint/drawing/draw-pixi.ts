@@ -7,6 +7,7 @@ import {
   PixiUtil,
   ZIndex,
   stableSortChildren,
+  versionedAssetUrl,
 } from "../../../../../lib/index";
 import { ComponentMenuComponent } from "../components/component-menu/component-menu.component";
 
@@ -27,14 +28,18 @@ export class DrawPixi implements PixiUtil {
   getNewGraphics() {
     return new PIXI.Graphics();
   }
+  // The canvas's way in for art urls: each gets its directory's content
+  // version (lib/src/asset-url.ts), so a redrawn sprite is never drawn stale.
   getSpriteFrom(ressource: any) {
-    return PIXI.Sprite.from(ressource);
+    return PIXI.Sprite.from(
+      typeof ressource === "string" ? versionedAssetUrl(ressource) : ressource,
+    );
   }
   getNewText(text: string, style?: any) {
     return new PIXI.Text(text, style);
   }
   getNewBaseTexture(url: string) {
-    return PIXI.Texture.from(url);
+    return PIXI.Texture.from(versionedAssetUrl(url));
   }
   getNewTexture(baseTex: any, rectangle: any) {
     return new PIXI.Texture(baseTex, rectangle);

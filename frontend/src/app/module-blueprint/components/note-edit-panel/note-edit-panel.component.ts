@@ -4,6 +4,7 @@ import {
   NOTE_SYMBOLS,
   noteSymbolUrl,
   resolveNoteSymbol,
+  versionedAssetUrl,
 } from "../../../../../../lib/index";
 import { WorldNoteService } from "../../services/world-note.service";
 import { ToolService } from "../../services/tool-service";
@@ -85,7 +86,7 @@ export class NoteEditPanelComponent {
   readonly symbols: string[] = NOTE_SYMBOLS;
 
   symbolUrl(symbol: string): string {
-    return noteSymbolUrl(symbol);
+    return versionedAssetUrl(noteSymbolUrl(symbol));
   }
 
   isSelectedSymbol(symbol: string): boolean {

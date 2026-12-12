@@ -48,7 +48,11 @@ Steps:
    sprites (doors, gas blobs), where a raw pixel count cannot. Sync logs report the preserved
    count as `preserved N re-encoded`. The skin and artwork renders (`facade_image/`) are
    converted rather than mirrored: "Skins and artworks" below. `ui_image_facade/` (the game's
-   inventory icons for the same skins) is not synced.
+   inventory icons for the same skins) is not synced. Last, the converter rewrites
+   `lib/src/generated/asset-versions.ts`, the content hash of each art directory, which
+   the editor puts in its art urls so a redrawn icon gets a new url and is never served
+   from a cache stale (`frontend/scripts/build-asset-versions.js`; CLAUDE.md, "Art urls
+   carry a content version").
 5. Flatten `database/po_string.json` into `frontend/src/assets/strings/strings.json` —
    the English game-string map the website resolves display names against (element,
    building, category names + overlay labels). Keys are prefixed with `STRINGS.` to match

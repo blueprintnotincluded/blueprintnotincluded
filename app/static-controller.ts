@@ -3,7 +3,7 @@ import { Request, Response } from 'express';
 import { isbot } from 'isbot';
 
 import { OpenGraphMeta, WebsiteMeta } from './websiteMeta';
-import { previewImageUrl } from '../lib/index';
+import { assetVersionFor, previewImageUrl } from '../lib/index';
 import { BlueprintModel } from './api/models/blueprint';
 import { UserModel } from './api/models/user';
 import {
@@ -36,42 +36,51 @@ const plural = (n: number, word: string) =>
 
 // Cache-Control for a file express.static serves out of app/public, or null for
 // the default (`max-age=0`, revalidated with the ETag on every visit — which is
-// what everything got before, and what Cloudflare passes through uncached).
+// what Cloudflare passes through uncached).
 //
-// Two kinds of file can be told apart by their path alone:
-//   - Angular's hashed bundles (main-ABC12345.js, styles-….css, chunk-….js): the
-//     name changes with the content, so the file never changes under its name.
-//   - The game art under assets/: a thousand-odd icons that change only on an
-//     `import:2024`, and a connection-sprite set of ~500. Before this, a visit
-//     that opened the build menu re-requested every icon it showed and got a
-//     304 back from the origin for each; a day's TTL turns those into cache hits
-//     here and at the edge. The cost is that a redrawn icon can show stale for
-//     up to a day after a deploy that changes it (new names are unaffected).
-// The database zip is hashed too — frontend/scripts/build-database-zip.js names it
-// after the JSON's SHA-256 and bakes that name into the bundle — so it joins the
-// bundles at a year. The string map and index.html stay on the default: a cached
-// stale file under a new bundle is not something to risk for one request.
-const HASHED_BUNDLE = /[-.][0-9A-Za-z]{8,}\.(?:js|css|woff2?)$/;
+// A file may be cached for long only when its url changes with its content:
+//   - Angular's hashed bundles (main-ABC12345.js, styles-….css, chunk-….js) and
+//     the files the stylesheets pull in (fonts, primeicons, Font Awesome:
+//     `fa-brands-400.0e53fe4feaaacc48.ttf`): the name changes with the content.
+//   - The game and site art, requested as `assets/<dir>/<file>?v=<hash>`: the
+//     editor appends its directory's content hash (lib/src/asset-url.ts), so a
+//     redrawn icon gets a new url. Only a `v` that equals the hash this build
+//     carries is immutable: a bundle from before a deploy asks with the old
+//     hash and gets today's file, which must not be stored for a year under the
+//     old url (a rollback would bring that url back). The same art without a
+//     `v` (a link nobody versioned) gets the default and is revalidated.
+//     Before this the art was served `max-age=86400` under its fixed names, and
+//     a redrawn icon showed stale for up to a day after the deploy that changed
+//     it, in browsers and at the edge alike: the Farming tab kept Food's icon.
+//   - The database zip: frontend/scripts/build-database-zip.js names it after
+//     the JSON's SHA-256 and bakes that name into the bundle.
+// fonts/ keeps a day: the stylesheet now reaches the fonts through hashed copies
+// the build emits, so these are only asked for by a bundle from before that.
+// The string map and index.html stay on the default: a cached stale file under
+// a new bundle is not something to risk for one request.
+const HASHED_BUNDLE = /[-.][0-9A-Za-z]{8,}\.(?:js|css|woff2?|ttf|otf|eot|svg)$/;
 const HASHED_DATABASE_ZIP = /\/assets\/database\/database-2024-[0-9a-f]{16}\.zip$/;
-const LONG_LIVED_ASSET_DIRS = [
-  'assets/ui_image/',
-  'assets/ui_thumb/',
-  'assets/skin_image/',
-  'assets/skin_thumb/',
-  'assets/connection_sprites/',
-  'assets/images/',
-  'assets/fonts/',
-];
+const DAY_LONG_ASSET_DIRS = ['assets/fonts/'];
+const VERSIONED_ASSET = /\/(assets\/[^/]+\/.*)$/;
 export const ONE_DAY_SECONDS = 86400;
 export const ONE_YEAR_SECONDS = 31536000;
+const IMMUTABLE = `public, max-age=${ONE_YEAR_SECONDS}, immutable`;
 
-export function staticCacheControl(filePath: string): string | null {
+/**
+ * `version` is the request's `v` query parameter, when it has exactly one.
+ */
+export function staticCacheControl(filePath: string, version?: unknown): string | null {
   const relative = filePath.split(path.sep).join('/');
-  if (LONG_LIVED_ASSET_DIRS.some((dir) => relative.includes('/' + dir)))
+  const asset = VERSIONED_ASSET.exec(relative);
+  if (asset != null) {
+    const current = assetVersionFor(asset[1]);
+    if (current != null) return version === current ? IMMUTABLE : null;
+  }
+  if (DAY_LONG_ASSET_DIRS.some(dir => relative.includes('/' + dir)))
     return `public, max-age=${ONE_DAY_SECONDS}`;
   if (HASHED_BUNDLE.test(path.basename(relative)) && !relative.includes('/assets/'))
-    return `public, max-age=${ONE_YEAR_SECONDS}, immutable`;
-  if (HASHED_DATABASE_ZIP.test(relative)) return `public, max-age=${ONE_YEAR_SECONDS}, immutable`;
+    return IMMUTABLE;
+  if (HASHED_DATABASE_ZIP.test(relative)) return IMMUTABLE;
   return null;
 }
 
