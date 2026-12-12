@@ -332,6 +332,10 @@ edits.
   defaults aren't confirmed), stays edit-only-when-the-file-already-has-it: synthesizing an
   incomplete or wrong default for a gameplay-affecting field would silently change build
   behaviour on export. Extend the list only once a key's real in-game defaults are verified.
+  Since the 2026-12-12 export there is a second source that meets the same bar without a
+  hand entry: the export reads the defaults off the game, per building, and
+  `exportedCreatableSettings` builds a creatable Value from them for seven Keys, five of
+  which were not creatable before ("Settings the export describes" below). `LogicCounter` is not among them and stays edit-only.
 - **Edits commit on blur/Enter/change** (one undo step per completed edit, not per keystroke),
   matching the world-notes editor pattern — `blueprintService.blueprint.emitBlueprintChanged()`.
   Editing a setting invalidates `rawSource` through the same fingerprint comparison phase 1's
@@ -833,9 +837,12 @@ the bare float a meaning; conversion is affine both ways
   (`HEPStorageThreshold` in the RotatableRadboltStorage mod makes the same inversion, which
   is a hint the interface itself reads that way rather than these three buildings being odd.)
 
-  Those three are the whole carrier list, not a sample: the Smart Storage Bin stores
-  `IUserControlledCapacity` instead, and the Radbolt Chamber its own `HEPBattery`
-  `particleThreshold` — both now catalogued (range-carrying settings; Storage Tile and radbolt
+  Those three were the whole carrier list when this was checked (2026-10). The 2026-12-12
+  export lists `IActivationRangeTarget` among the Keys of two more buildings, the Smart
+  Storage Bin (beside its `IUserControlledCapacity`) and the Massage Table, and gives each
+  carrier's own two labels, which the rows now use ("Settings the export describes" below):
+  high/low on four of the five, break start/end on the Massage Table. The Radbolt Chamber
+  still stores its own `HEPBattery` `particleThreshold` (Storage Tile and radbolt
   thresholds).
 
 ### Per-building toggles and sliders (Repairable, AutoDisinfectable, FoodStorage, EnergyGenerator, SpaceHeater, Clinic, DirectionControl, HighEnergyParticleRedirector, SingleEntityReceptacle)

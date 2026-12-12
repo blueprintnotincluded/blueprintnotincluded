@@ -135,9 +135,10 @@ Open items:
 
 - **Rename `import:2024`** to a version-neutral name — "2024" leaked everywhere from the
   milestone. Keep an alias for one cycle (`convert:2024` already aliases it).
-- **Unread export JSONs (7 of 13):** `items`, `food`, `recipe`, `multiEntities`, `tags`,
+- **Unread export JSONs (6 of the original 13):** `food`, `recipe`, `multiEntities`, `tags`,
   `attribute`, `db` — future capabilities (critters/recipes/etc.), nothing wired yet.
-  `geyser` and `entities` are read for the terrain catalogue only. Non-English i18n still
+  `geyser` and `entities` are read for the terrain catalogue only, `items` for its seeds
+  and eggs. Non-English i18n still
   open: site has zh/ru/ko builds but the export ships English only.
 
 ## DLC requirements — shipped; one upstream gap
