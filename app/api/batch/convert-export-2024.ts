@@ -15,6 +15,9 @@
 //      HTTP, the server preview from the built frontend. Content-aware: only files whose
 //      pixels actually changed are rewritten (losslessly recompressed, png-optimize.ts)
 //      and only removed files are pruned, so unchanged icons keep their mtime (no churn).
+//   3b. Copies export/category_icons/<categoryIcon>.png (OniExtract2024 #27) — the
+//      build-menu tab icons — into frontend/src/assets/images/ui/, beside the site's own
+//      art, so only the named files are written and nothing there is pruned.
 //   4. Flattens export/database/po_string.json into the frontend's English game-string
 //      map (frontend/src/assets/strings/strings.json) — the display names the website
 //      resolves element/building/category ids against. Without this, freshly added
@@ -772,10 +775,57 @@ function writeEnglishStrings(strings: Record<string, string>, outBase: string): 
   console.log('---', changed ? 'wrote' : 'unchanged', path.normalize(stringsTarget), '---');
 }
 
+// Build-menu tab icons. OniExtract2024 #27 writes one PNG per buildMenuCategories entry
+// to export/category_icons/<categoryIcon>.png (its own folder: every file in ui_image/ is
+// checked against uiSpriteInfo.json). The site resolves a tab's icon as
+// assets/images/ui/<categoryIcon>.png (BuildMenuCategory, StringHelpers.createUrl), a
+// folder that also holds the site's own art, so only the declared names are written and
+// nothing is pruned. A categoryIcon that is not a bare file name never reaches a file
+// operation; it is reported like a missing PNG.
+export function categoryIconProblems(categoryIcons: unknown[], categoryIconDir: string): string[] {
+  return categoryIcons
+    .filter(
+      (name) =>
+        typeof name !== 'string' ||
+        name.length === 0 ||
+        name !== path.basename(name) ||
+        name !== path.win32.basename(name) ||
+        name === '.' ||
+        name === '..' ||
+        !fs.existsSync(path.join(categoryIconDir, name + '.png'))
+    )
+    .map(String);
+}
+
+// Copy each category icon that is not already there with the same pixels (classifySprite:
+// a re-encode of unchanged art keeps the committed file and its mtime), losslessly
+// recompressed. Call with the names categoryIconProblems did not report.
+export async function syncCategoryIcons(
+  categoryIcons: string[],
+  categoryIconDir: string,
+  destDir: string
+): Promise<{ copied: string[]; unchanged: number }> {
+  fs.mkdirSync(destDir, { recursive: true });
+  const copied: string[] = [];
+  let unchanged = 0;
+  for (const name of categoryIcons) {
+    const src = path.join(categoryIconDir, name + '.png');
+    const dest = path.join(destDir, name + '.png');
+    if (classifySprite(src, dest) !== 'changed') {
+      unchanged++;
+      continue;
+    }
+    fs.writeFileSync(dest, await optimizeOrKeep(fs.readFileSync(src), src));
+    copied.push(name);
+  }
+  return { copied, unchanged };
+}
+
 export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   const dbDir = path.join(opts.exportDir, 'database');
   const uiImageDir = path.join(opts.exportDir, 'ui_image');
   const connectionDir = path.join(opts.exportDir, 'connection_sprites');
+  const categoryIconDir = path.join(opts.exportDir, 'category_icons');
 
   // English game strings (element/building/category names, overlay labels). The website
   // resolves rich-text display names against this map at load time; without it, new
@@ -1038,6 +1088,13 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   }));
   const categoryNameToId = new Map<string, number>();
   for (const c of buildMenuCategories) categoryNameToId.set(c.categoryName.toLowerCase(), c.category);
+  const missingCategoryIcons = categoryIconProblems(
+    buildMenuCategories.map((c) => c.categoryIcon),
+    categoryIconDir
+  );
+  const categoryIconsToSync = buildMenuCategories
+    .map((c) => c.categoryIcon)
+    .filter((name) => !missingCategoryIcons.includes(String(name)));
 
   // Both halves of the game's own menu gate:
   //   !Deprecated && (!DebugOnly || Game.Instance.DebugOnlyBuildingsAllowed)
@@ -1329,6 +1386,12 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
       ? '(not bare file names, skipped: ' + invalidIndicatorNames.map((n) => JSON.stringify(n)).join(', ') + ')'
       : ''
   );
+  console.log('  category icons missing             :', missingCategoryIcons.length);
+  if (missingCategoryIcons.length)
+    console.log(
+      '    not in export/category_icons (the build-menu tab keeps its old icon):',
+      missingCategoryIcons.map((n) => JSON.stringify(n)).join(', ')
+    );
   console.log('  utility indicator PNGs missing     :', missingIndicatorPngs.length);
   if (missingIndicatorPngs.length)
     console.log('    missing from export/ui_image (utility overlays will be broken):', missingIndicatorPngs.join(', '));
@@ -1559,6 +1622,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     (hasUtilityIndicators ? 0 : 1) +
     invalidIndicatorNames.length +
     missingIndicatorPngs.length +
+    missingCategoryIcons.length +
     roomTagsUnmatched.length +
     roomTagsNotInVocabulary.length +
     roomDoorsMissing.length +
@@ -1646,6 +1710,17 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     '--- synced utility indicators ->',
     path.normalize(imagesDir),
     `(updated ${indicatorsCopied}/${utilityIndicatorNames.length}) ---`
+  );
+
+  // Build-menu tab icons -> assets/images/ui/, where BuildMenuCategory resolves them.
+  const categoryIconsDest = path.join(imagesDir, 'ui');
+  const categoryIconSync = await syncCategoryIcons(categoryIconsToSync, categoryIconDir, categoryIconsDest);
+  console.log(
+    '--- synced category icons ->',
+    path.normalize(categoryIconsDest),
+    `(updated ${categoryIconSync.copied.length}/${categoryIconsToSync.length}` +
+      (categoryIconSync.copied.length ? `: ${categoryIconSync.copied.join(', ')}` : '') +
+      ') ---'
   );
 
   // Sync sprites into the served asset root. The DB references these by filename,
