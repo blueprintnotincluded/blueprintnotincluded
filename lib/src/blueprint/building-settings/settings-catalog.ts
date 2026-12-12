@@ -37,6 +37,10 @@ export interface SettingFieldDescriptor {
   max?: number;
   // type: 'enum' only. Keyed by the raw stored integer.
   enumLabels?: Record<number, string>;
+  // type: 'enum' only. The stored values in the order the editor offers them,
+  // where that is not ascending stored value. A value not listed follows the
+  // listed ones, in stored-value order.
+  enumOrder?: number[];
   // Preserved and round-tripped, never shown or offered for edit. Only
   // `LogicTimerSensor.timeElapsedInCurrentState` today — a runtime value the
   // mod's TryApplyData still requires present in a written Value object.
@@ -207,20 +211,29 @@ function suppressesStowawaySwitch(prefabId: string): boolean {
 
 // Keyed by the component `Key` (nameof the ONI component class — the mod's
 // own registry, API_Methods.cs RegisterVanillaBuildings()).
-// EightDirection, the game's own enum order (Up, UpRight, Right, DownRight,
-// Down, DownLeft, Left, UpLeft), labelled the way the Radbolt direction side
-// screen labels them (UI.UISIDESCREENS.HIGHENERGYPARTICLEDIRECTIONSIDESCREEN
-// .DIRECTION_N ... .DIRECTION_NW in strings.json).
+// EightDirection, the game's own enum order, counter-clockwise from Up: Up,
+// UpLeft, Left, DownLeft, Down, DownRight, Right, UpRight (OniExtract2024
+// GAME_INTERNALS.md indexes the radbolt output icons by (int)EightDirection in
+// that order). Measured in game 2026-12-11 (U60-766861): a Radbolt Generator
+// and a Radbolt Reflector built firing left both store Direction 2. Labelled
+// the way the Radbolt direction side screen labels them
+// (UI.UISIDESCREENS.HIGHENERGYPARTICLEDIRECTIONSIDESCREEN.DIRECTION_N ...
+// .DIRECTION_NW in strings.json) -- strings.json lists those clockwise, which
+// is not the enum's order.
 const EIGHT_DIRECTION_LABELS: Record<number, string> = {
   0: 'N',
-  1: 'NE',
-  2: 'E',
-  3: 'SE',
+  1: 'NW',
+  2: 'W',
+  3: 'SW',
   4: 'S',
-  5: 'SW',
-  6: 'W',
-  7: 'NW',
+  5: 'SE',
+  6: 'E',
+  7: 'NE',
 };
+
+// The dropdown lists the eight directions clockwise from N, as a compass reads,
+// not by stored value (which runs counter-clockwise).
+const EIGHT_DIRECTION_COMPASS_ORDER = [0, 7, 6, 5, 4, 3, 2, 1];
 
 // WorkableReactable.AllowedDirection, the game's own enum order: Any, Left,
 // Right. The Duplicant Checkpoint's (and one-way doors') side screen.
@@ -451,7 +464,13 @@ export const SETTINGS_CATALOG: Record<string, SettingFieldDescriptor[]> = {
   // Radbolt Reflector. The generator's own Direction is on
   // HighEnergyParticleSpawner below.
   HighEnergyParticleRedirector: [
-    { field: 'Direction', labelKey: 'Direction', type: 'enum', enumLabels: EIGHT_DIRECTION_LABELS },
+    {
+      field: 'Direction',
+      labelKey: 'Direction',
+      type: 'enum',
+      enumLabels: EIGHT_DIRECTION_LABELS,
+      enumOrder: EIGHT_DIRECTION_COMPASS_ORDER,
+    },
   ],
 
   // Planter boxes, farm tiles, hydroponic farms, incubators, pedestals: what
@@ -579,7 +598,13 @@ export const SETTINGS_CATALOG: Record<string, SettingFieldDescriptor[]> = {
     },
   ],
   HighEnergyParticleSpawner: [
-    { field: 'Direction', labelKey: 'Direction', type: 'enum', enumLabels: EIGHT_DIRECTION_LABELS },
+    {
+      field: 'Direction',
+      labelKey: 'Direction',
+      type: 'enum',
+      enumLabels: EIGHT_DIRECTION_LABELS,
+      enumOrder: EIGHT_DIRECTION_COMPASS_ORDER,
+    },
     {
       field: 'particleThreshold',
       labelKey: 'Radbolt threshold',

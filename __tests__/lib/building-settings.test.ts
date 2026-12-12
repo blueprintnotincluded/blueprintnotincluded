@@ -132,7 +132,7 @@ describe('building-settings catalogue', function () {
           Key: 'HighEnergyParticleRedirector',
           Value: { Direction: 6 },
         })
-      ).to.deep.equal([{ field: 'Direction', label: 'Direction', text: 'W' }]);
+      ).to.deep.equal([{ field: 'Direction', label: 'Direction', text: 'E' }]);
       // The generator now shows both of its fields, Direction first.
       expect(
         formatBuildingDataEntry({
@@ -143,6 +143,37 @@ describe('building-settings catalogue', function () {
         { field: 'Direction', label: 'Direction', text: 'N' },
         { field: 'particleThreshold', label: 'Radbolt threshold', text: '100 radbolts' },
       ]);
+    });
+
+    // Measured in game 2026-12-11 (U60-766861, BlueprintsV2): a Radbolt
+    // Generator and a Radbolt Reflector, both built firing left, store these
+    // exact Values. EightDirection runs counter-clockwise from Up.
+    it('labels a radbolt building built firing left, Direction 2, as W', () => {
+      expect(
+        formatBuildingDataEntry({ Key: 'HighEnergyParticleRedirector', Value: { Direction: 2 } })
+      ).to.deep.equal([{ field: 'Direction', label: 'Direction', text: 'W' }]);
+      expect(
+        formatBuildingDataEntry({
+          Key: 'HighEnergyParticleSpawner',
+          Value: { Direction: 2, particleThreshold: 50.0 },
+        })
+      ).to.deep.equal([
+        { field: 'Direction', label: 'Direction', text: 'W' },
+        { field: 'particleThreshold', label: 'Radbolt threshold', text: '50 radbolts' },
+      ]);
+    });
+
+    it('numbers the eight radbolt directions counter-clockwise from N', () => {
+      for (const key of ['HighEnergyParticleRedirector', 'HighEnergyParticleSpawner']) {
+        const d = SETTINGS_CATALOG[key].find(f => f.field == 'Direction')!;
+        expect(d.enumLabels, key).to.deep.equal({
+          0: 'N', 1: 'NW', 2: 'W', 3: 'SW', 4: 'S', 5: 'SE', 6: 'E', 7: 'NE',
+        });
+        // Offered clockwise, as a compass reads.
+        expect(d.enumOrder!.map(v => d.enumLabels![v]), key).to.deep.equal([
+          'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW',
+        ]);
+      }
     });
 
     it('shows a planter\'s seed tag read-only, with the toggle editable', () => {
@@ -1598,14 +1629,14 @@ describe('Storage Tile and radbolt threshold settings (#254, #268)', function ()
       ).to.deep.equal([
         { field: 'particleThreshold', label: 'Radbolt threshold', text: '47 radbolts' },
       ]);
-      // Direction (EightDirection, 2 = E in the fixture) is a row since 2026-10.
+      // Direction (EightDirection, 2 = W in the fixture) is a row since 2026-10.
       expect(
         formatBuildingDataEntry(
           settingOf(buildings, 'HighEnergyParticleSpawner'),
           'HighEnergyParticleSpawner'
         )
       ).to.deep.equal([
-        { field: 'Direction', label: 'Direction', text: 'E' },
+        { field: 'Direction', label: 'Direction', text: 'W' },
         { field: 'particleThreshold', label: 'Radbolt threshold', text: '83 radbolts' },
       ]);
     });
