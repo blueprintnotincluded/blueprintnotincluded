@@ -145,8 +145,8 @@ run the single repeatable step:
   the game's subcategory from `buildingAndSubcategoryDataPairs`. Details:
   `app/api/batch/convert-export-2024.md`.
 - **Blueprints Expanded data** (2026-12-12 export on): the import also carries, per building,
-  the settings facts the editor reads (`settings.dataKeys`, threshold units and ranges,
-  receptacle contents, ...), an `items` catalogue (what receptacles hold) and a `skins`
+  the settings facts the editor reads (threshold units and ranges, receptacle contents, ...,
+  each only where the building carries its Key; the Key lists are checked, not stored), an `items` catalogue (what receptacles hold) and a `skins`
   catalogue (building skins and artworks). The skin renders in the export's `facade_image/`
   are **converted, not mirrored**: lossy WebP at the same pixel size into
   `frontend/src/assets/skin_image/<id>.webp`, plus a 128 px `skin_thumb/<id>.webp`

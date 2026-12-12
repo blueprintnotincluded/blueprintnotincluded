@@ -95,7 +95,6 @@ export interface BuildingSettingsInfo {
         units: string;
         source: string;
     };
-    dataKeys?: string[];
     thresholdSwitch?: {
         storedUnit?: string;
         rangeMin: number;
@@ -131,10 +130,6 @@ export interface BuildingSettingsInfo {
         defaultIsConfigured: boolean;
         defaultIsWaitingForSuit: boolean;
     };
-    treeFilterable?: {
-        storageFilters: string[];
-        onlyFetchMarkedItems: boolean;
-    };
     receptacle?: BuildingReceptacleInfo;
 }
 export interface BuildingReceptacleInfo {
@@ -142,7 +137,8 @@ export interface BuildingReceptacleInfo {
     direction: string;
     rotatable: boolean;
     plantedWild?: true;
-    acceptedEntities: string[];
+    acceptedEntities?: string[];
+    acceptsAllItemsExcept?: string[];
 }
 export interface BuildingAttachPoint {
     offset: {

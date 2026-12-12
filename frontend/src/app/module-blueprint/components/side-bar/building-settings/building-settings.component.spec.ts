@@ -1593,7 +1593,6 @@ describe("BuildingSettingsComponent", () => {
   // What a receptacle holds, picked from what the export says it accepts.
   describe("receptacle rows with the export's accepted entities", () => {
     const farmTile: BuildingSettingsInfo = {
-      dataKeys: ["SingleEntityReceptacle"],
       receptacle: {
         type: "PlantablePlot",
         direction: "Top",
@@ -1614,14 +1613,12 @@ describe("BuildingSettingsComponent", () => {
 
     beforeEach(() => {
       withExportSettings({ FarmTile: farmTile });
-      GameItem.load([
-        { id: "PrickleFlowerSeed", name: "Blossom Seed", kind: "seed" },
-        {
-          id: "BasicSingleHarvestPlantSeed",
-          name: "Mealwood Seed",
-          kind: "seed",
+      GameItem.load({
+        seed: {
+          PrickleFlowerSeed: { name: "Blossom Seed" },
+          BasicSingleHarvestPlantSeed: { name: "Mealwood Seed" },
         },
-      ]);
+      });
     });
 
     it("offers an unset plot its own row, and sets it to an empty one", () => {
@@ -1720,24 +1717,20 @@ describe("BuildingSettingsComponent", () => {
   // building's own look is the Key being absent.
   describe("skin and artwork rows", () => {
     beforeEach(() => {
-      BuildingSkin.load([
-        {
-          id: "Bed_canopy",
-          prefabId: "Bed",
-          name: "Canopy Cot",
-          kind: "facade",
-          imageRect: { x: 0, y: 0, w: 2, h: 2 },
+      BuildingSkin.load({
+        Bed: {
+          Bed_canopy: { name: "Canopy Cot", rect: [0, 0, 2, 2] },
+          Bed_plain: { name: "Plain Cot" },
         },
-        { id: "Bed_plain", prefabId: "Bed", name: "Plain Cot", kind: "facade" },
-        {
-          id: "Canvas_Bad",
-          prefabId: "Canvas",
-          name: "Doodle",
-          kind: "artwork",
-          quality: "Bad",
-          imageRect: { x: 0, y: 0, w: 2, h: 2 },
+        Canvas: {
+          Canvas_Bad: {
+            name: "Doodle",
+            kind: "artwork",
+            quality: "Bad",
+            rect: [0, 0, 2, 2],
+          },
         },
-      ]);
+      });
     });
 
     it("offers a building with skins its Skin row while nothing is stored", () => {
@@ -1849,7 +1842,6 @@ describe("BuildingSettingsComponent", () => {
     it("names a second creatable Key on its button instead of calling it automation", () => {
       withExportSettings({
         Thing: {
-          dataKeys: ["ITurboModeControl", "IActivationRangeTarget"],
           turboMode: { defaultOn: false, powerWatts: 1, turboPowerWatts: 2 },
           activationRange: {
             minValue: 0,

@@ -1,17 +1,20 @@
 import { describe, it, before, afterEach } from 'mocha';
 import { expect } from 'chai';
 import {
+  BBuildingSkin,
+  BGameItem,
   BlueprintHelpers,
   BlueprintItem,
   BuildingSettingsInfo,
   BuildingSkin,
-  creatableSettingsKeysFor,
   formatBuildingDataEntry,
   GameItem,
   getCreatableSettingDefaults,
   ImageSource,
   isKnownSettingsKey,
   OniItem,
+  packBuildingSkins,
+  packGameItems,
   primarySettingsKey,
   redundantEchoKeysFor,
   resolveSettingDescriptors,
@@ -20,6 +23,8 @@ import {
   STORED_UNIT_DISPLAY,
   THRESHOLD_SENSORS,
   thresholdSpecWithExport,
+  unpackBuildingSkins,
+  unpackGameItems,
 } from '../../lib/index';
 import { loadGameDatabase } from '../helpers/roomFixtures';
 
@@ -112,7 +117,6 @@ describe('Blueprints Expanded settings from the export', function () {
       // A building the hand table has never heard of: the export alone gives it
       // its row, its bounds and the Value a fresh one stores.
       withSettings('Wire', {
-        dataKeys: ['IThresholdSwitch'],
         thresholdSwitch: {
           storedUnit: 'watts',
           rangeMin: 0,
@@ -134,29 +138,11 @@ describe('Blueprints Expanded settings from the export', function () {
         label: 'Wattage',
       });
     });
-
-    it('does not create a Key the building does not carry', () => {
-      // The export describes the component; `dataKeys` says whether a copy
-      // stores it. Without the Key there, writing one would show a row the mod
-      // ignores.
-      withSettings('Wire', {
-        dataKeys: [],
-        thresholdSwitch: {
-          storedUnit: 'watts',
-          rangeMin: 0,
-          rangeMax: 1,
-          defaultThreshold: 0,
-          defaultActivateAbove: true,
-        },
-      });
-      expect(creatableSettingsKeysFor('Wire')).to.deep.equal([]);
-      expect(primarySettingsKey('Wire')).to.equal(null);
-    });
   });
 
   describe('Filterable', () => {
     it('takes the picker phase from the export for a building the table lacks', () => {
-      withSettings('Wire', { dataKeys: ['Filterable'], filterable: { elementState: 'Liquid' } });
+      withSettings('Wire', { filterable: { elementState: 'Liquid' } });
       expect(resolveSettingDescriptors('Wire', 'Filterable')[0].elementForceTag).to.equal('Liquid');
       expect(getCreatableSettingDefaults('Wire', 'Filterable')).to.deep.equal({
         SelectedTag: 'Void',
@@ -165,14 +151,13 @@ describe('Blueprints Expanded settings from the export', function () {
     });
 
     it('ignores a phase that is not one', () => {
-      withSettings('Wire', { dataKeys: ['Filterable'], filterable: { elementState: 'Plasma' } });
+      withSettings('Wire', { filterable: { elementState: 'Plasma' } });
       expect(getCreatableSettingDefaults('Wire', 'Filterable')).to.equal(undefined);
     });
   });
 
   describe('turbo mode and the heater it drives', () => {
     const tepidizer: BuildingSettingsInfo = {
-      dataKeys: ['ITurboModeControl', 'SpaceHeater'],
       turboMode: { defaultOn: false, powerWatts: 960, turboPowerWatts: 4000 },
       spaceHeater: {
         minPowerWatts: 960,
@@ -267,7 +252,7 @@ describe('Blueprints Expanded settings from the export', function () {
     });
 
     it('keeps the power row on a heater with neither a slider nor turbo mode', () => {
-      withSettings('LiquidHeater', { ...tepidizer, turboMode: undefined, dataKeys: ['SpaceHeater'] });
+      withSettings('LiquidHeater', { ...tepidizer, turboMode: undefined });
       const [power] = resolveSettingDescriptors('LiquidHeater', 'SpaceHeater');
       expect([power.field, power.min, power.max]).to.deep.equal([
         'CurrentPowerConsumption',
@@ -285,7 +270,6 @@ describe('Blueprints Expanded settings from the export', function () {
 
     it('leaves a turbo building with no heater alone', () => {
       withSettings('Wire', {
-        dataKeys: ['ITurboModeControl'],
         turboMode: { defaultOn: false, powerWatts: 1200, turboPowerWatts: 2400 },
       });
       expect(redundantEchoKeysFor('Wire', 'ITurboModeControl')).to.deep.equal([]);
@@ -293,7 +277,6 @@ describe('Blueprints Expanded settings from the export', function () {
 
     it('bounds a heater with a slider and creates it on its own default', () => {
       withSettings('SpaceHeater', {
-        dataKeys: ['SpaceHeater'],
         spaceHeater: {
           minPowerWatts: 120,
           maxPowerWatts: 240,
@@ -317,7 +300,6 @@ describe('Blueprints Expanded settings from the export', function () {
     it('creates the dock as the game builds it and names both fields', () => {
       expect(isKnownSettingsKey('SuitLocker')).to.equal(true);
       withSettings('SuitLocker', {
-        dataKeys: ['SuitLocker'],
         suitLocker: { defaultIsConfigured: false, defaultIsWaitingForSuit: false },
       });
       expect(getCreatableSettingDefaults('SuitLocker', 'SuitLocker')).to.deep.equal({
@@ -339,7 +321,6 @@ describe('Blueprints Expanded settings from the export', function () {
   describe('activation range', () => {
     it('takes the range and step from the export and keeps the site labels without game ones', () => {
       withSettings('BatterySmart', {
-        dataKeys: ['IActivationRangeTarget'],
         activationRange: {
           minValue: 0,
           maxValue: 100,
@@ -367,7 +348,6 @@ describe('Blueprints Expanded settings from the export', function () {
 
     it('uses the game label emitted beside each value', () => {
       withSettings('BatterySmart', {
-        dataKeys: ['IActivationRangeTarget'],
         activationRange: {
           minValue: 0,
           maxValue: 100,
@@ -386,7 +366,6 @@ describe('Blueprints Expanded settings from the export', function () {
 
   describe('receptacles', () => {
     const farmTile: BuildingSettingsInfo = {
-      dataKeys: ['SingleEntityReceptacle'],
       receptacle: {
         type: 'PlantablePlot',
         direction: 'Top',
@@ -421,7 +400,6 @@ describe('Blueprints Expanded settings from the export', function () {
 
     it('names the occupant by what the receptacle is', () => {
       withSettings('EggIncubator', {
-        dataKeys: ['SingleEntityReceptacle'],
         receptacle: {
           type: 'EggIncubator',
           direction: 'Top',
@@ -431,7 +409,6 @@ describe('Blueprints Expanded settings from the export', function () {
       });
       expect(settingsKeyLabel('EggIncubator', 'SingleEntityReceptacle')).to.equal('Egg');
       withSettings('ItemPedestal', {
-        dataKeys: ['SingleEntityReceptacle'],
         receptacle: {
           type: 'OrnamentReceptacle',
           direction: 'Any',
@@ -445,9 +422,7 @@ describe('Blueprints Expanded settings from the export', function () {
     it('names a catalogued seed, an empty plot, and a seed it has never heard of', () => {
       withSettings('FarmTile', farmTile);
       GameItem.init();
-      GameItem.load([
-        { id: 'PrickleFlowerSeed', name: 'Blossom Seed', kind: 'seed', plantId: 'PrickleFlower' },
-      ]);
+      GameItem.load({ seed: { PrickleFlowerSeed: { name: 'Blossom Seed', plantId: 'PrickleFlower' } } });
       const textFor = (tag: string) =>
         formatBuildingDataEntry(
           {
@@ -469,15 +444,22 @@ describe('Blueprints Expanded settings from the export', function () {
   describe('GameItem', () => {
     it('loads the catalogue and resolves a thumbnail per item', () => {
       GameItem.init();
-      GameItem.load([
-        { id: 'HatchEgg', name: 'Hatchling Egg', kind: 'egg' },
-        { id: 'ColdBreatherSeed', name: 'Wort Seed', kind: 'seed', plantId: 'ColdBreather' },
+      GameItem.load({
+        seed: { ColdBreatherSeed: { name: 'Wort Seed', plantId: 'ColdBreather' } },
+        egg: { HatchEgg: 'Hatchling Egg' },
         // Repeats and junk are dropped rather than failing the load.
-        { id: 'HatchEgg', name: 'Again', kind: 'egg' },
-        null as any,
-        { id: '', name: 'No id', kind: 'item' },
+        item: { HatchEgg: 'Again', '': 'No id', Bare: null as any },
+      });
+      // By id, whatever the kind.
+      expect(GameItem.items.map(item => item.id)).to.deep.equal([
+        'Bare',
+        'ColdBreatherSeed',
+        'HatchEgg',
       ]);
-      expect(GameItem.items.map(item => item.id)).to.deep.equal(['HatchEgg', 'ColdBreatherSeed']);
+      expect(GameItem.get('HatchEgg')!.kind).to.equal('egg');
+      expect(GameItem.get('HatchEgg')!.name).to.equal('Hatchling Egg');
+      // A name the file lost shows the id, as an uncatalogued item does.
+      expect(GameItem.get('Bare')!.name).to.equal('Bare');
       expect(GameItem.get('HatchEgg')!.thumbUrl).to.equal('assets/ui_thumb/HatchEgg.webp');
       expect(GameItem.get('ColdBreatherSeed')!.plantId).to.equal('ColdBreather');
       expect(GameItem.get('Nope')).to.equal(undefined);
@@ -489,30 +471,72 @@ describe('Blueprints Expanded settings from the export', function () {
       GameItem.load(undefined);
       expect(GameItem.items).to.deep.equal([]);
     });
+
+    it('stores by kind and reads back the same items', () => {
+      const items: BGameItem[] = [
+        { id: 'HatchEgg', name: 'Hatchling Egg', kind: 'egg' },
+        { id: 'Algae', name: 'Algae', kind: 'item' },
+        { id: 'ColdBreatherSeed', name: 'Wort Seed', kind: 'seed' },
+        { id: 'PrickleFlowerSeed', name: 'Blossom Seed', kind: 'seed', plantId: 'PrickleFlower' },
+      ];
+      const stored = packGameItems(items);
+      expect(stored).to.deep.equal({
+        seed: {
+          ColdBreatherSeed: { name: 'Wort Seed' },
+          PrickleFlowerSeed: { name: 'Blossom Seed', plantId: 'PrickleFlower' },
+        },
+        egg: { HatchEgg: 'Hatchling Egg' },
+        item: { Algae: 'Algae' },
+      });
+      expect(unpackGameItems(JSON.parse(JSON.stringify(stored)))).to.deep.equal(
+        [...items].sort((a, b) => a.id.localeCompare(b.id))
+      );
+    });
+
+    it('expands a receptacle that takes every item but a few', () => {
+      GameItem.init();
+      GameItem.load({ seed: { KelpPlantSeed: { name: 'Kelp' } }, item: { Algae: 'Algae', Rust: 'Rust' } });
+      const base = { type: 'OrnamentReceptacle', direction: 'Any', rotatable: false };
+      expect(GameItem.acceptedBy({ ...base, acceptsAllItemsExcept: [] })).to.deep.equal([
+        'Algae',
+        'KelpPlantSeed',
+        'Rust',
+      ]);
+      expect(GameItem.acceptedBy({ ...base, acceptsAllItemsExcept: ['KelpPlantSeed'] })).to.deep.equal(
+        ['Algae', 'Rust']
+      );
+      expect(GameItem.acceptedBy({ ...base, acceptedEntities: ['Rust'] })).to.deep.equal(['Rust']);
+      withSettings('ItemPedestal', { receptacle: { ...base, acceptsAllItemsExcept: ['Rust'] } });
+      const item = resolveSettingDescriptors('ItemPedestal', 'SingleEntityReceptacle').find(
+        d => d.field == 'requestedEntityTag'
+      )!;
+      expect(item.entityOptions).to.deep.equal(['Algae', 'KelpPlantSeed']);
+    });
   });
 
   describe('skins and artworks', () => {
+    const skinList: BBuildingSkin[] = [
+      {
+        id: 'Bed_canopy',
+        prefabId: 'Bed',
+        name: 'Canopy Cot',
+        kind: 'facade',
+        imageRect: { x: -0.1, y: 0, w: 2.2, h: 2.05 },
+      },
+      { id: 'Bed_norender', prefabId: 'Bed', name: 'Unrendered Cot', kind: 'facade' },
+      {
+        id: 'Canvas_Bad',
+        prefabId: 'Canvas',
+        name: 'Doodle',
+        kind: 'artwork',
+        quality: 'Bad',
+        imageRect: { x: 0, y: 0, w: 2, h: 2 },
+      },
+    ];
     const loadSkins = () => {
       ImageSource.init();
       BuildingSkin.init();
-      BuildingSkin.load([
-        {
-          id: 'Bed_canopy',
-          prefabId: 'Bed',
-          name: 'Canopy Cot',
-          kind: 'facade',
-          imageRect: { x: -0.1, y: 0, w: 2.2, h: 2.05 },
-        },
-        { id: 'Bed_norender', prefabId: 'Bed', name: 'Unrendered Cot', kind: 'facade' },
-        {
-          id: 'Canvas_Bad',
-          prefabId: 'Canvas',
-          name: 'Doodle',
-          kind: 'artwork',
-          quality: 'Bad',
-          imageRect: { x: 0, y: 0, w: 2, h: 2 },
-        },
-      ]);
+      BuildingSkin.load(packBuildingSkins(skinList));
     };
     const flatIconOf = (item: BlueprintItem) => item.drawParts[0].flatIconId;
 
@@ -626,6 +650,18 @@ describe('Blueprints Expanded settings from the export', function () {
         'BuildingFacade',
       ]);
       expect(item.buildingData[1].Value).to.deep.equal({ CurrentFacade: 'Bed_canopy' });
+    });
+
+    it('stores by building, naming only the kind that is not the usual one', () => {
+      const stored = packBuildingSkins(skinList);
+      expect(stored).to.deep.equal({
+        Bed: {
+          Bed_canopy: { name: 'Canopy Cot', rect: [-0.1, 0, 2.2, 2.05] },
+          Bed_norender: { name: 'Unrendered Cot' },
+        },
+        Canvas: { Canvas_Bad: { name: 'Doodle', kind: 'artwork', quality: 'Bad', rect: [0, 0, 2, 2] } },
+      });
+      expect(unpackBuildingSkins(JSON.parse(JSON.stringify(stored)))).to.deep.equal(skinList);
     });
 
     it('is empty, not broken, on a database that predates it', () => {

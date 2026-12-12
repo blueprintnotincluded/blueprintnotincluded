@@ -17,6 +17,19 @@ export interface BBuildingSkin {
         h: number;
     };
 }
+export interface BBuildingSkinEntry {
+    name: string;
+    kind?: 'artwork';
+    quality?: string;
+    rect?: [number, number, number, number];
+}
+export interface BBuildingSkinsCatalogue {
+    [prefabId: string]: {
+        [skinId: string]: BBuildingSkinEntry;
+    };
+}
+export declare function packBuildingSkins(skins: BBuildingSkin[]): BBuildingSkinsCatalogue;
+export declare function unpackBuildingSkins(catalogue: BBuildingSkinsCatalogue | null | undefined): BBuildingSkin[];
 export declare class BuildingSkin implements BBuildingSkin {
     id: string;
     prefabId: string;
@@ -37,7 +50,7 @@ export declare class BuildingSkin implements BBuildingSkin {
     private static byPrefab;
     static skins: BuildingSkin[];
     static init(): void;
-    static load(originals: BBuildingSkin[] | null | undefined): void;
+    static load(catalogue: BBuildingSkinsCatalogue | null | undefined): void;
     static get(id: string | null | undefined): BuildingSkin | undefined;
     static forPrefab(prefabId: string, kind?: BuildingSkinKind): BuildingSkin[];
 }

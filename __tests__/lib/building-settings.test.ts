@@ -1280,8 +1280,8 @@ describe('range-carrying settings (Prioritizable, Door, Valve, LimitValve, capac
     expect(OniItem.getOniItem('BunkerDoor').settings!.door!.allowAutoControl).to.equal(false);
     expect(OniItem.getOniItem('StorageLocker').settings!.prioritizable).to.equal(true);
     expect(OniItem.getOniItem('StorageLocker').settings!.userNameable).to.equal(true);
-    // A wire accepts none of them: all it carries is the list of its Keys.
-    expect(Object.keys(OniItem.getOniItem('Wire').settings ?? {})).to.deep.equal(['dataKeys']);
+    // A wire accepts none of them.
+    expect(Object.keys(OniItem.getOniItem('Wire').settings ?? {})).to.deep.equal([]);
   });
 
   describe('Prioritizable', () => {

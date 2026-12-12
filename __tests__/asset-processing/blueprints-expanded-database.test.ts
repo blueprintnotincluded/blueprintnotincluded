@@ -7,13 +7,15 @@ import {
   BGameItem,
   BuildingSettingsInfo,
   FILTERABLE_BUILDINGS,
+  GameItem,
   STORED_UNIT_DISPLAY,
   THRESHOLD_SENSORS,
-  TREE_FILTERABLE_BUILDINGS,
   creatableSettingsKeysFor,
   getCreatableSettingDefaults,
   primarySettingsKey,
   resolveSettingDescriptors,
+  unpackBuildingSkins,
+  unpackGameItems,
 } from '../../lib';
 import { SEEDS_OF_UNCATALOGUED_PLANTS } from '../../app/api/batch/convert-export-2024';
 import { THUMB_MAX_PX } from '../../app/api/batch/icon-thumbnails';
@@ -45,21 +47,19 @@ describe('Blueprints Expanded data in database-2024.json', function () {
   before(function () {
     database = JSON.parse(fs.readFileSync(databasePath, 'utf8'));
     settings = new Map(database.buildings.map((b: any) => [b.prefabId, b.settings ?? {}]));
-    items = database.items ?? [];
-    skins = database.skins ?? [];
+    items = unpackGameItems(database.items);
+    skins = unpackBuildingSkins(database.skins);
     loadGameDatabase();
   });
 
   describe('settings facts', () => {
-    it('says which keys a copy of a building carries', () => {
-      expect(settingsOf('GasFilter').dataKeys).to.include('Filterable');
-      expect(settingsOf('LogicTimerSensor').dataKeys).to.include('LogicTimerSensor');
-      expect(settingsOf('GasValve').dataKeys).to.include('Valve');
-      expect(settingsOf('GasLogicValve').dataKeys ?? []).to.not.include('Valve');
-      // Never listed: the two flags beside it say it.
-      for (const info of settings.values()) {
-        expect(info.dataKeys ?? []).to.not.include('Prioritizable');
-        expect(info.dataKeys ?? []).to.not.include('UserNameable');
+    // Every visitor downloads this file. The import reads the Key lists and the
+    // storage filters to decide and to check (handTableKeyProblems); the site
+    // reads neither, so neither ships.
+    it('stores no Key lists and no storage filters', () => {
+      for (const [prefabId, info] of settings) {
+        expect(info, prefabId).to.not.have.property('dataKeys');
+        expect(info, prefabId).to.not.have.property('treeFilterable');
       }
     });
 
@@ -124,7 +124,6 @@ describe('Blueprints Expanded data in database-2024.json', function () {
       for (const prefabId of Object.keys(THRESHOLD_SENSORS)) {
         const info = settingsOf(prefabId);
         expect(info.thresholdSwitch, `${prefabId} thresholdSwitch`).to.not.equal(undefined);
-        expect(info.dataKeys, `${prefabId} dataKeys`).to.include('IThresholdSwitch');
       }
     });
 
@@ -142,31 +141,13 @@ describe('Blueprints Expanded data in database-2024.json', function () {
     it('agrees with the hand-kept filter table on every phase', () => {
       for (const [prefabId, phase] of Object.entries(FILTERABLE_BUILDINGS)) {
         expect(settingsOf(prefabId).filterable, prefabId).to.deep.equal({ elementState: phase });
-        expect(settingsOf(prefabId).dataKeys, prefabId).to.include('Filterable');
       }
       expect(settingsOf('SolidFilter').filterable).to.deep.equal({ elementState: 'Solid' });
-    });
-
-    it('carries TreeFilterable on the buildings the editor creates it for', () => {
-      for (const prefabId of TREE_FILTERABLE_BUILDINGS)
-        expect(settingsOf(prefabId).dataKeys, prefabId).to.include('TreeFilterable');
-      expect(settingsOf('StorageLocker').dataKeys).to.include('TreeFilterable');
-      expect(settingsOf('StorageTile').dataKeys).to.include('StorageTile');
-      expect(settingsOf('StorageTile').dataKeys).to.not.include('TreeFilterable');
-    });
-
-    it('never makes a Key creatable on a building that does not carry it', () => {
-      for (const [prefabId, info] of settings) {
-        if (!info.dataKeys?.length) continue;
-        const carried = new Set([...info.dataKeys, prefabId]);
-        for (const key of creatableSettingsKeysFor(prefabId))
-          expect(carried.has(key), `${prefabId} creates ${key}`).to.equal(true);
-      }
     });
   });
 
   describe('receptacles and what they hold', () => {
-    const accepted = (prefabId: string) => settingsOf(prefabId).receptacle!.acceptedEntities;
+    const accepted = (prefabId: string) => GameItem.acceptedBy(settingsOf(prefabId).receptacle!);
 
     it('knows what each kind of plot accepts', () => {
       expect(settingsOf('FarmTile').receptacle).to.deep.include({
@@ -194,9 +175,24 @@ describe('Blueprints Expanded data in database-2024.json', function () {
       expect(new Set(ids).size).to.equal(ids.length);
       const catalogued = new Set(ids);
       for (const [prefabId, info] of settings)
-        for (const id of info.receptacle?.acceptedEntities ?? [])
-          expect(catalogued.has(id), `${prefabId} accepts ${id}`).to.equal(true);
+        for (const id of [
+          ...(info.receptacle?.acceptedEntities ?? []),
+          ...(info.receptacle?.acceptsAllItemsExcept ?? []),
+        ])
+          expect(catalogued.has(id), `${prefabId} names ${id}`).to.equal(true);
       for (const item of items) expect(item.name, item.id).to.be.a('string').and.not.equal('');
+    });
+
+    it('stores the shelf and the pedestals as everything but what they refuse', () => {
+      for (const prefabId of ['Shelf', 'ItemPedestal'])
+        expect(settingsOf(prefabId).receptacle!.acceptsAllItemsExcept, prefabId).to.deep.equal([]);
+      const gravitas = settingsOf('GravitasPedestal').receptacle!;
+      expect(gravitas.acceptedEntities).to.equal(undefined);
+      expect(gravitas.acceptsAllItemsExcept).to.include('KelpPlantSeed');
+      expect(accepted('GravitasPedestal')).to.not.include('KelpPlantSeed');
+      expect(accepted('ItemPedestal')).to.deep.equal(items.map(item => item.id).sort());
+      // A short list stays a list.
+      expect(settingsOf('FarmTile').receptacle!.acceptedEntities).to.include('KelpPlantSeed');
     });
 
     it('links every seed to a plant in the terrain catalogue', () => {

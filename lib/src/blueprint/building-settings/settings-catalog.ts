@@ -6,6 +6,7 @@ import {
 import { OniItem } from '../../oni-item';
 import { BuildingSettingsInfo } from '../../b-export/b-building';
 import { BuildingSkinKind, SKIN_STORAGE } from '../../b-export/b-building-skin';
+import { GameItem } from '../../b-export/b-game-item';
 
 // Curated catalogue of the BlueprintsV2 `buildingData` component keys we
 // know how to display (and, from phase 3, edit) — spec/building-settings-plan.md
@@ -919,7 +920,7 @@ function withBuildingRange(
         ? {
             ...d,
             labelKey: receptacleLabel(receptacle.type),
-            entityOptions: [...receptacle.acceptedEntities],
+            entityOptions: GameItem.acceptedBy(receptacle),
           }
         : d
     );
@@ -1136,38 +1137,37 @@ for (const prefabId of Object.keys(FILTERABLE_BUILDINGS)) {
 }
 
 // What a fresh building stores under each Key the export describes well enough
-// to write one from scratch: the Key is among those the building carries
-// (`dataKeys`), and every field of the Value is a default the export read off
-// the game. Creating such a Key therefore changes nothing until it is edited,
+// to write one from scratch: the building carries the Key (the import writes a
+// fact only where it does, so the fact's presence says it), and every field of
+// the Value is a default the export read off the game. Creating such a Key therefore changes nothing until it is edited,
 // which is the bar CREATABLE_SETTINGS sets -- the export meets it for every
 // building at once, mods included, where the table above could only list the
 // ones checked by hand. Empty without a database, or with one from an export
 // older than OniExtract2024 #30.
 function exportedCreatableSettings(prefabId: string): Record<string, Record<string, any>> {
   const info = buildingSettingsInfo(prefabId);
-  const carried = new Set(info?.dataKeys ?? []);
   const creatable: Record<string, Record<string, any>> = {};
-  if (info == null || carried.size == 0) return creatable;
+  if (info == null) return creatable;
 
   const threshold = thresholdSpecFor(prefabId);
-  if (carried.has(THRESHOLD_KEY) && info.thresholdSwitch != null && threshold != null)
+  if (info.thresholdSwitch != null && threshold != null)
     creatable[THRESHOLD_KEY] = {
       Threshold: threshold.defaultThreshold,
       ActivateAboveThreshold: threshold.defaultActivateAbove,
     };
-  if (carried.has(FILTERABLE_KEY) && filterableBuildingForceTag(prefabId) != null)
+  if (info.filterable != null && filterableBuildingForceTag(prefabId) != null)
     creatable[FILTERABLE_KEY] = { SelectedTag: NONE_TAG };
-  if (carried.has(TURBO_MODE_KEY) && info.turboMode != null)
+  if (info.turboMode != null)
     creatable[TURBO_MODE_KEY] = { IsTurboModeActive: info.turboMode.defaultOn };
-  if (carried.has(SUIT_LOCKER_KEY) && info.suitLocker != null)
+  if (info.suitLocker != null)
     creatable[SUIT_LOCKER_KEY] = {
       isConfigured: info.suitLocker.defaultIsConfigured,
       isWaitingForSuit: info.suitLocker.defaultIsWaitingForSuit,
     };
   // Not the Liquid Tepidizer's: it has no power slider (see withBuildingRange).
-  if (carried.has(SPACE_HEATER_KEY) && info.spaceHeater?.sliderShown)
+  if (info.spaceHeater?.sliderShown)
     creatable[SPACE_HEATER_KEY] = { CurrentPowerConsumption: info.spaceHeater.defaultPowerWatts };
-  if (carried.has(ACTIVATION_RANGE_KEY) && info.activationRange != null)
+  if (info.activationRange != null)
     creatable[ACTIVATION_RANGE_KEY] = {
       ActivateValue: info.activationRange.defaultActivateValue,
       DeactivateValue: info.activationRange.defaultDeactivateValue,
@@ -1176,7 +1176,7 @@ function exportedCreatableSettings(prefabId: string): Record<string, Record<stri
   // request, no mutation filter (BlueprintsV2 DataTransfer_SingleEntityReceptacle
   // turns an invalid tag into ""), and the component's default of not replacing
   // its occupant.
-  if (carried.has(RECEPTACLE_KEY) && info.receptacle != null)
+  if (info.receptacle != null)
     creatable[RECEPTACLE_KEY] = {
       requestedEntityTag: '',
       requestedEntityAdditionalFilterTag: '',

@@ -144,11 +144,12 @@ export interface BuildingSettingsInfo {
   // --- Blueprints Expanded settings (OniExtract2024 #30). All absent on a
   // database imported from an older export, and every reader falls back to the
   // hand-kept tables in building-settings/ when they are. ---
+  //
+  // Each fact below is written only on a building whose copies carry its Key
+  // (the export's `blueprintDataKeys`, which the import reads and does not
+  // store): a fact present means the Key is carried. That is what makes a Key
+  // creatable from export data, so the Key list itself never ships.
 
-  // The buildingData Keys a copy of this building can carry, as the mod's own
-  // handlers decide it (`blueprintDataKeys`), sorted. `Prioritizable` and
-  // `UserNameable` are never listed: the two flags above say it.
-  dataKeys?: string[];
   // IThresholdSwitch: what `Threshold` is stored in, its soft range, and a new
   // sensor's own values. `storedUnit` is absent on a sensor from a mod the
   // exporter does not know; `valueName` is the game's name for the quantity.
@@ -186,11 +187,8 @@ export interface BuildingSettingsInfo {
   turboMode?: { defaultOn: boolean; powerWatts: number; turboPowerWatts: number };
   // SuitLocker: a new dock's two flags.
   suitLocker?: { defaultIsConfigured: boolean; defaultIsWaitingForSuit: boolean };
-  // TreeFilterable, on the buildings that carry the Key: the tag categories the
-  // game's picker offers and a new building's "Sweep Only".
-  treeFilterable?: { storageFilters: string[]; onlyFetchMarkedItems: boolean };
-  // SingleEntityReceptacle: what can be planted or placed here. `acceptedEntities`
-  // are GameItem ids (seeds, eggs, pedestal items), sorted.
+  // SingleEntityReceptacle: what can be planted or placed here. Read the
+  // accepted ids through GameItem.acceptedBy, never the fields directly.
   receptacle?: BuildingReceptacleInfo;
 }
 
@@ -202,7 +200,11 @@ export interface BuildingReceptacleInfo {
   rotatable: boolean;
   // Natural Construction's planters: the plant is set free as a wild one.
   plantedWild?: true;
-  acceptedEntities: string[];
+  // GameItem ids (seeds, eggs, pedestal items), sorted. One of the two is set:
+  // a receptacle that takes nearly every catalogued item (shelf, pedestals)
+  // stores only the ones it refuses, `[]` for none.
+  acceptedEntities?: string[];
+  acceptsAllItemsExcept?: string[];
 }
 
 export interface BuildingAttachPoint {

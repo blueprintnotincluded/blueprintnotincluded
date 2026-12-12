@@ -890,15 +890,23 @@ through `buildingSettingsInfo(prefabId)`:
 
 | on the building | from the export's | used for |
 |---|---|---|
-| `dataKeys` | `blueprintDataKeys` | which Keys a copy of this building carries: the gate on creating one |
 | `thresholdSwitch` | `thresholdSwitch` | a sensor's stored unit, soft range, and a new sensor's own values |
 | `filterable` | `filterable.elementState` | the element picker's phase |
 | `spaceHeater` | `spaceHeater` | the power slider's range and default, and whether there is a slider |
 | `activationRange` | `activationRange` | range, whole-number step, defaults, the game's two labels |
 | `turboMode` | `turboMode` | a new building's state, and the wattage either way |
 | `suitLocker` | `suitLocker` | a new dock's two flags |
-| `treeFilterable` | `treeFilterable` | the picker's tag categories and a new building's Sweep Only (carried, not yet read) |
 | `receptacle` | `receptacle` | what can be planted or placed ("Receptacles" below) |
+
+Each fact is written **only on a building whose copies carry its Key** (the export's
+`blueprintDataKeys`), so a fact present means the Key is carried. The import reads the Key
+lists and does not store them: every visitor downloads the database, and the site's one use
+of them was this gate. The same goes for `treeFilterable`: the storage-filter picker still
+reads `TREE_FILTERABLE_BUILDINGS`, so the export's filters are not carried; add them back
+with the reader that uses them. The import instead **fails** when a hand-kept table
+(`CREATABLE_SETTINGS`, `THRESHOLD_SENSORS`, `FILTERABLE_BUILDINGS`,
+`TREE_FILTERABLE_BUILDINGS`) names a Key the building does not carry
+(`handTableKeyProblems`).
 
 Rules that hold across all of them:
 
@@ -918,8 +926,8 @@ Rules that hold across all of them:
 - **Creatable means: the building carries the Key, and every field is a game default.**
   `exportedCreatableSettings` builds the Value a fresh building stores for
   `IThresholdSwitch`, `Filterable`, `ITurboModeControl`, `SuitLocker`, `SpaceHeater`,
-  `IActivationRangeTarget` and `SingleEntityReceptacle`, only for a Key in `dataKeys` and
-  only from values the export read off the game. That is the bar `CREATABLE_SETTINGS` always
+  `IActivationRangeTarget` and `SingleEntityReceptacle`, only where the building has the
+  fact (so carries the Key) and only from values the export read off the game. That is the bar `CREATABLE_SETTINGS` always
   set ("creating the Key changes nothing until it is edited"), met for every building at
   once, mods included. Where both have a Key the export wins: `THRESHOLD_SENSORS`' defaults
   were neutral starting points, the export's are what a new sensor holds (a new Atmo Sensor
@@ -964,6 +972,11 @@ export's `receptacle.acceptedEntities` lists, per building, every id the game's 
 screen would offer (it runs the game's filters rather than describing them, so a Planter Box
 refuses a water seed and a hanging one without the site knowing why).
 
+- **Stored compactly.** A receptacle that takes nearly every catalogued item (the Shelf, the
+  Item Pedestal, the Gravitas Pedestal) stores `acceptsAllItemsExcept` instead of
+  `acceptedEntities`: the catalogue is the union of every receptacle's list, so the
+  complement is exact and the shelf's 411 ids become none. The import keeps whichever list
+  is shorter (`storeReceptaclesCompactly`); read either through `GameItem.acceptedBy`.
 - **`type: 'entity'`** is the field type. `resolveSettingDescriptors` puts the building's
   accepted ids on the descriptor as `entityOptions` and labels the row by receptacle class
   (`receptacleLabel`: Planted / Egg / Item). The panel renders a button with the occupant's
@@ -979,7 +992,9 @@ refuses a water seed and a hanging one without the site knowing why).
   `DataTransfer_SingleEntityReceptacle`).
 - **`GameItem`** (`lib/src/b-export/b-game-item.ts`, `items` in the database) is the
   catalogue that names them: every id some receptacle accepts, with a plain-text name, a
-  kind (`seed` / `egg` / `item`) and, for a seed, `plantId` — the terrain-catalogue plant it
+  kind (`seed` / `egg` / `item`) and, for a seed, `plantId`. Stored grouped by kind
+  (`BGameItemsCatalogue`: an egg or item is its name alone; `packGameItems` /
+  `unpackGameItems`), so the kind is not written 411 times — the terrain-catalogue plant it
   grows (`plantableSeed.plantId` in the export's `items.json`). Icons are the ones the
   export already ships per prefab (`ui_thumb/<id>.webp`); nothing new is synced for them.
   One seed has no `plantId`: the Wheezewort's, whose plant the game does not tag `Plant`
@@ -1000,7 +1015,9 @@ the Key being absent**: the mod stores neither `DEFAULT_FACADE` nor `Default`
 
 - **`BuildingSkin`** (`lib/src/b-export/b-building-skin.ts`, `skins` in the database): id,
   building, name, kind (`facade` / `artwork`), an artwork's quality, and `imageRect` when the
-  export rendered it. `SKIN_STORAGE` maps each kind to its Key, field and default value.
+  export rendered it. Stored as building → skin id → entry (`BBuildingSkinsCatalogue`):
+  `kind` written only for an artwork, the rect as `[x, y, w, h]`; `packBuildingSkins` /
+  `unpackBuildingSkins` convert, and `BuildingSkin.load` takes the stored shape. `SKIN_STORAGE` maps each kind to its Key, field and default value.
 - **Drawn.** `BlueprintItem.skin` is the catalogue skin a building wears, when it is this
   building's own and has a render; `buildDrawParts` then makes the flat draw part from the
   skin's image (`ImageSource` id `skin_<id>`, URL `assets/skin_image/<id>.webp`) and `rect`

@@ -54,6 +54,12 @@ import {
   BGameItem,
   BBuildingSkin,
   ROCKET_ATTACH_TAG,
+  CREATABLE_SETTINGS,
+  FILTERABLE_BUILDINGS,
+  THRESHOLD_SENSORS,
+  TREE_FILTERABLE_BUILDINGS,
+  packBuildingSkins,
+  packGameItems,
 } from '../../../lib';
 import { Overlay } from '../../../lib/src/enums/overlay';
 import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
@@ -1224,7 +1230,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   if (!fs.existsSync(itemsFilePath)) itemsReport.missingSources.push('items.json');
   const buildingsWithReceptacle = retainedMods.buildings.filter((b) => b.settings?.receptacle);
   const items = buildGameItems(
-    buildingsWithReceptacle.flatMap((b) => b.settings.receptacle.acceptedEntities as string[]),
+    buildingsWithReceptacle.flatMap((b) => (b.settings.receptacle.acceptedEntities ?? []) as string[]),
     fs.existsSync(itemsFilePath) ? readJson<BItemsFile2024>(itemsFilePath) : null,
     Object.fromEntries(Object.entries(uiSpriteInfos).map(([id, info]) => [id, info?.name])),
     uiImageFiles,
@@ -1255,6 +1261,10 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     skinsReport
   );
   const renderedSkinIds = skins.filter((skin) => skin.imageRect).map((skin) => skin.id);
+  const receptaclesTakingAll = storeReceptaclesCompactly(
+    retainedMods.buildings,
+    items.map((item) => item.id)
+  );
 
   const database = {
     buildings: retainedMods.buildings,
@@ -1264,8 +1274,8 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     buildMenuItems: retainedMods.buildMenuItems,
     elements,
     terrainFeatures,
-    items,
-    skins,
+    items: packGameItems(items),
+    skins: packBuildingSkins(skins),
     mods: retainedMods.mods,
   };
 
@@ -1576,18 +1586,30 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   // Blueprints Expanded settings (OniExtract2024 #30). An export older than that
   // carries none of it, and an import from one would take every range and
   // default below back out of the database: counted as a problem.
-  const withDataKeys = buildings.filter((b) => b.settings?.dataKeys?.length);
+  const defsWithDataKeys = buildingFile.bBuildingDefList.filter((b) => blueprintDataKeysOf(b).length);
   const dataKeyCounts = new Map<string, number>();
-  for (const b of withDataKeys)
-    for (const key of b.settings.dataKeys as string[])
-      dataKeyCounts.set(key, (dataKeyCounts.get(key) ?? 0) + 1);
-  const hasBlueprintDataKeys = withDataKeys.length > 0;
+  for (const b of defsWithDataKeys)
+    for (const key of blueprintDataKeysOf(b)) dataKeyCounts.set(key, (dataKeyCounts.get(key) ?? 0) + 1);
+  const hasBlueprintDataKeys = defsWithDataKeys.length > 0;
   console.log(
     '  buildings with blueprint data keys :',
-    withDataKeys.length,
+    defsWithDataKeys.length,
     '/',
     buildings.length,
     hasBlueprintDataKeys ? `(${dataKeyCounts.size} distinct keys)` : '(export predates them)'
+  );
+  const handTableProblems = hasBlueprintDataKeys
+    ? handTableKeyProblems(buildingFile.bBuildingDefList)
+    : [];
+  console.log(
+    '  hand tables on Keys not carried    :',
+    handTableProblems.length,
+    handTableProblems.length ? '(' + handTableProblems.join(', ') + ')' : ''
+  );
+  console.log(
+    '  receptacles taking all items but   :',
+    receptaclesTakingAll.length,
+    receptaclesTakingAll.length ? '(' + receptaclesTakingAll.join(', ') + ')' : ''
   );
   console.log(
     '  blueprint setting facts            :',
@@ -1598,7 +1620,6 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
       'activationRange',
       'turboMode',
       'suitLocker',
-      'treeFilterable',
       'receptacle',
     ]
       .map((key) => `${key} ${buildings.filter((b) => b.settings?.[key]).length}`)
@@ -1789,6 +1810,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     rectAspectMismatches.length +
     unknownCapacityUnits.size +
     (hasBlueprintDataKeys ? 0 : 1) +
+    handTableProblems.length +
     unknownThresholdUnits.size +
     itemsReport.missingNames.length +
     itemsReport.seedsWithoutPlant.length +
@@ -2156,6 +2178,27 @@ export interface GameItemsReport {
 // other seed without a plant fails the import, and so does an entry here whose
 // plant has since been catalogued (remove it).
 export const SEEDS_OF_UNCATALOGUED_PLANTS: ReadonlySet<string> = new Set(['ColdBreatherSeed']);
+
+// A receptacle that accepts nearly every catalogued item (the shelf and the two
+// pedestals) stores what it refuses instead of what it takes: `items` is the
+// union of every receptacle's list, so the complement is exact, and the shelf's
+// 411 ids become none. Whichever list is shorter is kept. Rewrites the
+// buildings in place, after buildGameItems has read the full lists; returns the
+// prefab ids it rewrote, for the report.
+export function storeReceptaclesCompactly(buildings: any[], catalogueIds: string[]): string[] {
+  const rewritten: string[] = [];
+  for (const b of buildings) {
+    const receptacle = b.settings?.receptacle;
+    if (!Array.isArray(receptacle?.acceptedEntities)) continue;
+    const accepted = new Set<string>(receptacle.acceptedEntities);
+    const refused = catalogueIds.filter((id) => !accepted.has(id)).sort();
+    if (refused.length >= accepted.size) continue;
+    delete receptacle.acceptedEntities;
+    receptacle.acceptsAllItemsExcept = refused;
+    rewritten.push(b.prefabId);
+  }
+  return rewritten;
+}
 
 export function buildGameItems(
   acceptedIds: Iterable<string>,
@@ -2583,6 +2626,21 @@ function attachmentRecord(b: BBuildingDef2024): any {
 // render as a bare number.
 export const KNOWN_CAPACITY_UNITS = ['kg', 'Critters', 'Radbolts'];
 
+// The Key each Blueprints Expanded fact belongs to. A fact is written only on a
+// building whose copies carry that Key (`blueprintDataKeys`): the export
+// describes components on buildings the mod's handlers skip as well, and the
+// site reads a fact's presence as "this Key can be created here". The Key list
+// itself is not stored; every visitor downloads the database.
+export const SETTING_FACT_KEYS = {
+  thresholdSwitch: 'IThresholdSwitch',
+  filterable: 'Filterable',
+  spaceHeater: 'SpaceHeater',
+  activationRange: 'IActivationRangeTarget',
+  turboMode: 'ITurboModeControl',
+  suitLocker: 'SuitLocker',
+  receptacle: 'SingleEntityReceptacle',
+} as const;
+
 // What an import learns about the settings while converting the buildings.
 export interface SettingsImportContext {
   englishStrings: Record<string, string>;
@@ -2596,6 +2654,39 @@ export interface SettingsImportContext {
 // absent or not in po_string (another mod's string): the site then keeps its own label.
 function settingLabel(englishStrings: Record<string, string>, key: string | undefined): string {
   return stripRichText(lookupGameString(englishStrings, key)).replace(/\s*:\s*$/, '');
+}
+
+// The buildingData Keys a copy of this building carries, as the mod's handlers
+// decide it. Read at import time only.
+export function blueprintDataKeysOf(b: BBuildingDef2024): string[] {
+  return (b.blueprintDataKeys ?? []).filter((key) => typeof key === 'string' && key);
+}
+
+// The hand-kept tables the site falls back on (and still uses for the storage
+// filter) must name only Keys the building's copies carry. Checked here, where
+// the Key lists are, because they are not stored: a table entry for a Key the
+// mod never writes would offer a row it ignores. A Key named after the prefab
+// itself (the logic sensors' own handlers) counts as carried, and a building
+// the export lists no Keys for is not judged.
+export function handTableKeyProblems(defs: BBuildingDef2024[]): string[] {
+  const carriedBy = new Map(
+    defs
+      .map((b) => [b.name, blueprintDataKeysOf(b)] as const)
+      .filter(([, keys]) => keys.length)
+      .map(([prefabId, keys]) => [prefabId, new Set([...keys, prefabId])])
+  );
+  const problems: string[] = [];
+  const check = (table: string, prefabId: string, key: string) => {
+    const carried = carriedBy.get(prefabId);
+    if (carried != null && !carried.has(key)) problems.push(`${table}: ${prefabId} ${key}`);
+  };
+  for (const [prefabId, keys] of Object.entries(CREATABLE_SETTINGS))
+    for (const key of Object.keys(keys)) check('CREATABLE_SETTINGS', prefabId, key);
+  for (const prefabId of Object.keys(THRESHOLD_SENSORS)) check('THRESHOLD_SENSORS', prefabId, 'IThresholdSwitch');
+  for (const prefabId of Object.keys(FILTERABLE_BUILDINGS)) check('FILTERABLE_BUILDINGS', prefabId, 'Filterable');
+  for (const prefabId of TREE_FILTERABLE_BUILDINGS)
+    check('TREE_FILTERABLE_BUILDINGS', prefabId, 'TreeFilterable');
+  return problems;
 }
 
 // Which user settings the completed building accepts, and their ranges. Passed
@@ -2637,9 +2728,9 @@ export function settingsRecord(b: BBuildingDef2024, ctx: SettingsImportContext):
     };
   }
 
-  const dataKeys = (b.blueprintDataKeys ?? []).filter((key) => typeof key === 'string' && key);
-  if (dataKeys.length) settings.dataKeys = [...dataKeys].sort();
-  if (b.thresholdSwitch) {
+  const carried = new Set(blueprintDataKeysOf(b));
+  const keyFor = (fact: keyof typeof SETTING_FACT_KEYS) => carried.has(SETTING_FACT_KEYS[fact]);
+  if (b.thresholdSwitch && keyFor('thresholdSwitch')) {
     const threshold = b.thresholdSwitch;
     // An omitted unit is the exporter saying it does not know this sensor (a mod's):
     // the site shows that one as a bare number. A unit it names but the site has no
@@ -2656,16 +2747,16 @@ export function settingsRecord(b: BBuildingDef2024, ctx: SettingsImportContext):
       ...(valueName ? { valueName } : {}),
     };
   }
-  if (b.filterable?.elementState)
+  if (b.filterable?.elementState && keyFor('filterable'))
     settings.filterable = { elementState: b.filterable.elementState };
-  if (b.spaceHeater)
+  if (b.spaceHeater && keyFor('spaceHeater'))
     settings.spaceHeater = {
       minPowerWatts: b.spaceHeater.minPowerWatts,
       maxPowerWatts: b.spaceHeater.maxPowerWatts,
       defaultPowerWatts: b.spaceHeater.defaultPowerWatts,
       sliderShown: b.spaceHeater.sliderShown === true,
     };
-  if (b.activationRange) {
+  if (b.activationRange && keyFor('activationRange')) {
     const range = b.activationRange;
     const activateLabel = settingLabel(englishStrings, range.activateLabelKey);
     const deactivateLabel = settingLabel(englishStrings, range.deactivateLabelKey);
@@ -2679,25 +2770,22 @@ export function settingsRecord(b: BBuildingDef2024, ctx: SettingsImportContext):
       ...(deactivateLabel ? { deactivateLabel } : {}),
     };
   }
-  if (b.turboMode)
+  if (b.turboMode && keyFor('turboMode'))
     settings.turboMode = {
       defaultOn: b.turboMode.defaultOn === true,
       powerWatts: b.turboMode.powerWatts,
       turboPowerWatts: b.turboMode.turboPowerWatts,
     };
-  if (b.suitLocker)
+  if (b.suitLocker && keyFor('suitLocker'))
     settings.suitLocker = {
       defaultIsConfigured: b.suitLocker.defaultIsConfigured === true,
       defaultIsWaitingForSuit: b.suitLocker.defaultIsWaitingForSuit === true,
     };
-  // Only where a copy carries the Key: the export describes the component on
-  // buildings the mod's handler skips as well.
-  if (b.treeFilterable && dataKeys.includes('TreeFilterable'))
-    settings.treeFilterable = {
-      storageFilters: [...(b.treeFilterable.storageFilters ?? [])],
-      onlyFetchMarkedItems: b.treeFilterable.onlyFetchMarkedItems === true,
-    };
-  if (b.receptacle)
+  // `treeFilterable` is not carried: the storage-filter picker still reads the
+  // hand-kept TREE_FILTERABLE_BUILDINGS, and the import checks that table
+  // against the Keys instead (handTableKeyProblems). Add it back with the
+  // reader that uses it.
+  if (b.receptacle && keyFor('receptacle'))
     settings.receptacle = {
       type: b.receptacle.type,
       direction: b.receptacle.direction,

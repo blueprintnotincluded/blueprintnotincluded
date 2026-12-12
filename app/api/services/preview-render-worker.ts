@@ -46,7 +46,7 @@ import {
   TerrainFeature,
   BTerrainFeature,
   BuildingSkin,
-  BBuildingSkin,
+  BBuildingSkinsCatalogue,
   MARKER_URLS,
   MarkerName,
   NOTE_ICON_TILE_FRACTION,
@@ -112,7 +112,7 @@ function initSharedLib() {
   // the catalogue registers one URL per skin; a file is decoded only when a
   // blueprint being rendered uses it (collectImageIds).
   BuildingSkin.init();
-  BuildingSkin.load(json.skins as BBuildingSkin[]);
+  BuildingSkin.load(json.skins as BBuildingSkinsCatalogue);
 }
 
 function rssMb(): number {
