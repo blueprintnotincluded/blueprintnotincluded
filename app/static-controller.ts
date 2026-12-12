@@ -59,29 +59,43 @@ const plural = (n: number, word: string) =>
 // The string map and index.html stay on the default: a cached stale file under
 // a new bundle is not something to risk for one request.
 const HASHED_BUNDLE = /[-.][0-9A-Za-z]{8,}\.(?:js|css|woff2?|ttf|otf|eot|svg)$/;
-const HASHED_DATABASE_ZIP = /\/assets\/database\/database-2024-[0-9a-f]{16}\.zip$/;
-const DAY_LONG_ASSET_DIRS = ['assets/fonts/'];
-const VERSIONED_ASSET = /\/(assets\/[^/]+\/.*)$/;
+const HASHED_DATABASE_ZIP = /^\/assets\/database\/database-2024-[0-9a-f]{16}\.zip$/;
+const DAY_LONG_ASSET_DIRS = ['/assets/fonts/'];
+const VERSIONED_ASSET = /^\/(assets\/[^/]+\/.*)$/;
 export const ONE_DAY_SECONDS = 86400;
 export const ONE_YEAR_SECONDS = 31536000;
 const IMMUTABLE = `public, max-age=${ONE_YEAR_SECONDS}, immutable`;
 
 /**
- * `version` is the request's `v` query parameter, when it has exactly one.
+ * `relativePath` is the file's path relative to the static root it is served
+ * from (app/public, or app/public/admin): matching on the absolute path would
+ * read a checkout under some `.../assets/...` directory as art. `version` is
+ * the request's `v` query parameter, when it has exactly one.
  */
-export function staticCacheControl(filePath: string, version?: unknown): string | null {
-  const relative = filePath.split(path.sep).join('/');
+export function staticCacheControl(relativePath: string, version?: unknown): string | null {
+  const relative = '/' + relativePath.split(path.sep).join('/').replace(/^\/+/, '');
   const asset = VERSIONED_ASSET.exec(relative);
   if (asset != null) {
     const current = assetVersionFor(asset[1]);
     if (current != null) return version === current ? IMMUTABLE : null;
   }
-  if (DAY_LONG_ASSET_DIRS.some(dir => relative.includes('/' + dir)))
+  if (DAY_LONG_ASSET_DIRS.some(dir => relative.startsWith(dir)))
     return `public, max-age=${ONE_DAY_SECONDS}`;
-  if (HASHED_BUNDLE.test(path.basename(relative)) && !relative.includes('/assets/'))
+  if (HASHED_BUNDLE.test(path.basename(relative)) && !relative.startsWith('/assets/'))
     return IMMUTABLE;
   if (HASHED_DATABASE_ZIP.test(relative)) return IMMUTABLE;
   return null;
+}
+
+/**
+ * express.static's `setHeaders` for a static root: the policy above, read
+ * against the file's path within that root.
+ */
+export function staticCacheHeaders(root: string) {
+  return (res: Response, filePath: string) => {
+    const cacheControl = staticCacheControl(path.relative(root, filePath), res.req.query.v);
+    if (cacheControl != null) res.setHeader('Cache-Control', cacheControl);
+  };
 }
 
 const GENERIC_BLUEPRINT_DESCRIPTION = 'A blueprint for use in Oxygen Not Included.';
