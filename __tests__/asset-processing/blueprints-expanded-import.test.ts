@@ -20,7 +20,7 @@ import { BBuildingDef2024 } from '../../lib';
 // What `npm run import:2024` makes of the Blueprints Expanded part of the export
 // (OniExtract2024 #30 and #35): the per-building settings facts, the receptacle
 // items and the skins. Pure conversions on hand-built export entries; what the
-// real import carried is checked in database-validation.test.ts.
+// real import carried is checked in blueprints-expanded-database.test.ts.
 describe('Blueprints Expanded import', function () {
   const context = (strings: Record<string, string> = {}): SettingsImportContext => ({
     englishStrings: strings,
@@ -263,6 +263,29 @@ describe('Blueprints Expanded import', function () {
     });
   });
 
+  describe('pixelsVisuallyEqual', () => {
+    const image = (alpha: number, patch?: { alpha: number }) => {
+      const w = 40;
+      const data = new Uint8ClampedArray(w * w * 4);
+      for (let y = 0; y < w; y++)
+        for (let x = 0; x < w; x++) {
+          const inPatch = patch != null && x >= 10 && x < 30 && y >= 10 && y < 30;
+          // Black everywhere: only the alpha channel ever differs.
+          data[(y * w + x) * 4 + 3] = inPatch ? patch!.alpha : alpha;
+        }
+      return { w, h: w, data };
+    };
+
+    it('sees a black area turn from transparent to opaque', () => {
+      expect(pixelsVisuallyEqual(image(0), image(0, { alpha: 255 }))).to.equal(false);
+    });
+
+    it('still forgives a soft shadow that came out a little lighter or darker', () => {
+      expect(pixelsVisuallyEqual(image(200), image(200, { alpha: 220 }))).to.equal(true);
+      expect(pixelsVisuallyEqual(image(200), image(200, { alpha: 100 }))).to.equal(false);
+    });
+  });
+
   describe('buildSkins', () => {
     const report = (): SkinsReport => ({
       missingSources: [],
@@ -270,6 +293,7 @@ describe('Blueprints Expanded import', function () {
       duplicateIds: [],
       missingImages: [],
       aspectMismatches: [],
+      malformedRenders: [],
       withoutRender: [],
     });
     const facades = {
@@ -334,6 +358,26 @@ describe('Blueprints Expanded import', function () {
       expect(r.withoutRender).to.deep.equal(['Bed_plain', 'Canvas_Waiting']);
       expect(r.missingImages).to.deep.equal([]);
       expect(r.aspectMismatches).to.deep.equal([]);
+    });
+
+    it('fails a render described by halves or by an unusable rect, not as unrendered', () => {
+      const skin = (id: string, extra: object) => ({ id, prefabId: 'Bed', name: id, ...extra });
+      const file = {
+        facades: [
+          skin('ImageOnly', { image: 'facade_image/ImageOnly.png' }),
+          skin('RectOnly', { imageRect: { x: 0, y: 0, w: 2, h: 1 } }),
+          skin('ZeroWide', { image: 'x.png', imageRect: { x: 0, y: 0, w: 0, h: 1 } }),
+          skin('NotANumber', { image: 'x.png', imageRect: { x: 'a', y: 0, w: 2, h: 1 } }),
+          // A render that starts left of and below the building is ordinary.
+          skin('Offset', { image: 'x.png', imageRect: { x: -0.5, y: -0.25, w: 2, h: 1 } }),
+          skin('Unrendered', {}),
+        ],
+      } as any;
+      const r = report();
+      const skins = buildSkins(file, { stages: [] } as any, prefabs, () => ({ x: 400, y: 200 }), r);
+      expect(r.malformedRenders).to.deep.equal(['ImageOnly', 'RectOnly', 'ZeroWide', 'NotANumber']);
+      expect(r.withoutRender).to.deep.equal(['Unrendered']);
+      expect(skins.filter(s => s.imageRect != null).map(s => s.id)).to.deep.equal(['Offset']);
     });
 
     it('reports a render that is named but absent, and drops its rect', () => {

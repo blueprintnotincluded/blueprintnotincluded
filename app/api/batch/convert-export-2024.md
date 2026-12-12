@@ -41,7 +41,8 @@ Steps:
    across game updates — Klei re-rasterizes untouched art, spraying sub-pixel anti-aliasing
    jitter along icon edges — so a byte-different PNG is additionally compared *perceptually*
    (`pngVisuallyEqual`: alpha-premultiply → 2-pass Gaussian blur → count pixels still
-   differing by more than a threshold) and **preserved** when visually identical. The blur
+   differing by more than a threshold on a colour plane, or by more than a wider one on the
+   alpha plane, which is what shows a black area turning opaque) and **preserved** when visually identical. The blur
    is what separates genuine redraws from re-rasterization jitter even on densely-textured
    sprites (doors, gas blobs), where a raw pixel count cannot. Sync logs report the preserved
    count as `preserved N re-encoded`. The skin and artwork renders (`facade_image/`) are
@@ -709,8 +710,10 @@ entity with no name, a seed whose plant is not in the terrain catalogue (unless
 `SEEDS_OF_UNCATALOGUED_PLANTS` names it; an entry there whose plant *is* catalogued fails
 too, so the list cannot go stale), `items.json`,
 `building_facades.json` or `artable_stages.json` missing, a skin for a building the database
-does not have, a repeated or non-file-name skin id, a named render that is not on disk, and
-a skin `imageRect` that does not fit its render. It **reports without failing**: accepted
+does not have, a repeated or non-file-name skin id, a named render that is not on disk, a
+render described by halves (`image` without `imageRect`, or the reverse) or by a rect that
+is not four finite numbers with a positive size, and a skin `imageRect` that does not fit
+its render. It **reports without failing**: accepted
 entities with no icon (the picker shows the name alone) and skins the export did not render
 (they keep the building's own icon).
 

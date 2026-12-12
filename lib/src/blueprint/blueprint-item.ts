@@ -8,7 +8,11 @@ import { OniItem } from '../oni-item';
 import { DrawPart } from '../drawing/draw-part';
 import { OniBuilding } from '../io/oni/oni-building';
 import { BniBuilding, BniBuildingData } from '../io/bni/bni-building';
-import { getCreatableSettingDefaults, redundantEchoWrite } from './building-settings/settings-catalog';
+import {
+  getCreatableSettingDefaults,
+  redundantEchoWrite,
+  settingFieldFromEcho,
+} from './building-settings/settings-catalog';
 import { MdbBuilding } from '../io/mdb/mdb-building';
 import { SpriteTag } from '../enums/sprite-tag';
 import { CameraService } from '../drawing/camera-service';
@@ -90,7 +94,23 @@ export class BlueprintItem {
     if (defaults == null) return false;
 
     if (this.buildingData == null) this.buildingData = [];
-    this.buildingData.push({ Key: key, Value: structuredClone(defaults) });
+    const value = structuredClone(defaults);
+    // An echo of this Key may already be in the file without it (a Tepidizer
+    // saved before the mod stored turbo mode holds only the wattage). Creating
+    // the Key must leave the two agreeing: start each field from its echo, and
+    // where the echo holds something the field cannot say, bring the echo to
+    // the field's default instead.
+    for (const field of Object.keys(value)) {
+      const echo = redundantEchoWrite(this.id, key, field, value[field]);
+      if (echo == null) continue;
+      const echoValue = this.buildingData.find(entry => entry.Key == echo.key)?.Value;
+      if (echoValue == null || typeof echoValue !== 'object' || !(echo.field in echoValue))
+        continue;
+      const adopted = settingFieldFromEcho(this.id, key, field, echoValue[echo.field], value[field]);
+      if (adopted !== undefined) value[field] = adopted;
+      else echoValue[echo.field] = echo.value;
+    }
+    this.buildingData.push({ Key: key, Value: value });
     this.refreshSkin();
     return true;
   }

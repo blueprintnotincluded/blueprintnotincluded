@@ -225,6 +225,14 @@ dormant `uiScreens` model; Angular standalone migration (unblocks bundle splitti
 - **Bundle size** — production bundle ~3.25 MB, budget `3.5mb warn / 4mb error`; tightening
   further requires real reduction work (tree-shaking pixi.js, lazy-loading PrimeNG modules)
 
+- **Undo leaves the selection on destroyed items.** `BlueprintService.reloadUndoIndex`
+  replaces every live item (`destroyAndCopyItems`), but the select tool and the side panel
+  keep the items they held. A settings edit made in the still-open panel after an undo
+  (any row: a threshold, a skin, a planted seed) changes a destroyed item, so nothing on
+  the canvas changes, and the change event it emits drops the redo states. Fix in the undo
+  flow: clear the selection, or rebind it to the new items at the same positions.
+  Found in review of #343; older than it.
+
 ---
 
 ## Next steps
