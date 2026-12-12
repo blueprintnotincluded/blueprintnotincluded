@@ -669,10 +669,13 @@ The field-level contract is the exporter's `docs/EXPORT_SCHEMA.md` ("Blueprint s
 what the site does with each value is in `lib/src/blueprint/CLAUDE.md` ("Settings the export
 describes", "Receptacles", "Skins and artworks"). What the converter does:
 
-- **Settings facts** — `settingsRecord` adds to each building's `settings`: `dataKeys`
-  (the export's `blueprintDataKeys`), and trimmed copies of `thresholdSwitch`, `filterable`,
-  `spaceHeater`, `activationRange`, `turboMode`, `suitLocker`, `treeFilterable` (only where
-  the building carries the Key) and `receptacle`. Only the fields the site reads are kept;
+- **Settings facts** — `settingsRecord` adds to each building's `settings` trimmed copies of
+  `thresholdSwitch`, `filterable`, `spaceHeater`, `activationRange`, `turboMode`,
+  `suitLocker` and `receptacle`, each only where the building's `blueprintDataKeys` carry
+  its Key (`SETTING_FACT_KEYS`). The Key lists themselves are read and not stored, and
+  neither is `treeFilterable` (nothing on the site reads it yet): every visitor downloads
+  the database. `handTableKeyProblems` fails the import when a hand-kept settings table
+  names a Key a building does not carry. Only the fields the site reads are kept;
   `BuildingSettingsInfo` in `lib/src/b-export/b-building.ts` is the list. The export's label
   **string keys are resolved to English here** (`settingLabel`: po_string lookup, markup and
   the side screens' trailing colon stripped), because the settings panel shows catalogue
@@ -685,9 +688,12 @@ describes", "Receptacles", "Skins and artworks"). What the converter does:
   icon is the prefab's own `ui_image/<id>.png`, already carried. 411 items from the
   2026-12-12 export (47 seeds, 54 eggs; the rest is what a pedestal or a shelf shows).
   `SEEDS_OF_UNCATALOGUED_PLANTS` names the seeds expected to have no plant: today the
-  Wheezewort's, see "Open items to the export side".
+  Wheezewort's, see "Open items to the export side". Stored grouped by kind
+  (`packGameItems`). Afterwards `storeReceptaclesCompactly` rewrites a receptacle whose
+  refused list is shorter than its accepted one as `acceptsAllItemsExcept` (the Shelf and
+  both pedestals).
 - **Skins and artworks** — `buildSkins` makes `skins` from the two files, grouped by
-  building. A skin keeps its `imageRect` only when `facade_image/<id>.png` is on disk, and
+  building and stored as building → id → entry (`packBuildingSkins`). A skin keeps its `imageRect` only when `facade_image/<id>.png` is on disk, and
   the rect is checked against the PNG's aspect exactly as `uiImageRect` is.
   `skin-images.ts` then converts each render to **lossy WebP at the same pixel size**
   (`SKIN_IMAGE_QUALITY`, alpha lossless) into `frontend/src/assets/skin_image/`, and makes a

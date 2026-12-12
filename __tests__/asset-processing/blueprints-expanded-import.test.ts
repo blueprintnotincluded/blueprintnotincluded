@@ -8,10 +8,13 @@ import {
   SettingsImportContext,
   SkinsReport,
   SEEDS_OF_UNCATALOGUED_PLANTS,
+  SETTING_FACT_KEYS,
   buildGameItems,
   buildSkins,
+  handTableKeyProblems,
   pixelsVisuallyEqual,
   settingsRecord,
+  storeReceptaclesCompactly,
 } from '../../app/api/batch/convert-export-2024';
 import { SKIN_IMAGE_EXT, syncSkinImages } from '../../app/api/batch/skin-images';
 import { syncIconThumbnails, THUMB_MAX_PX } from '../../app/api/batch/icon-thumbnails';
@@ -27,20 +30,42 @@ describe('Blueprints Expanded import', function () {
     unknownCapacityUnits: new Set(),
     unknownThresholdUnits: new Set(),
   });
+  // Carries every Key a fact needs unless the case says otherwise: most cases
+  // are about the fact, and one below is about the Key.
   const building = (fields: Partial<BBuildingDef2024>): BBuildingDef2024 =>
-    ({ name: 'Thing', ...fields }) as BBuildingDef2024;
+    ({
+      name: 'Thing',
+      blueprintDataKeys: Object.values(SETTING_FACT_KEYS),
+      ...fields,
+    }) as BBuildingDef2024;
 
   describe('settingsRecord', () => {
     it('adds nothing for a building the export says nothing about', () => {
       expect(settingsRecord(building({}), context())).to.deep.equal({});
     });
 
-    it('carries the data keys sorted', () => {
-      const { settings } = settingsRecord(
-        building({ blueprintDataKeys: ['Switch', 'IThresholdSwitch'] }),
-        context()
+    it('stores no Key list: the facts it writes say which Keys are carried', () => {
+      expect(
+        settingsRecord(building({ blueprintDataKeys: ['Switch', 'IThresholdSwitch'] }), context())
+      ).to.deep.equal({});
+    });
+
+    it('drops a fact whose Key the building does not carry', () => {
+      // The export describes the component; the Key list says whether a copy
+      // stores it. Writing the fact anyway would let the site create a Key the
+      // mod ignores.
+      const fields = {
+        turboMode: { defaultOn: false, powerWatts: 960, turboPowerWatts: 4000 },
+        suitLocker: { defaultIsConfigured: false, defaultIsWaitingForSuit: false },
+      } as Partial<BBuildingDef2024>;
+      expect(
+        settingsRecord(building({ ...fields, blueprintDataKeys: ['SuitLocker'] }), context())
+      ).to.deep.equal({
+        settings: { suitLocker: { defaultIsConfigured: false, defaultIsWaitingForSuit: false } },
+      });
+      expect(settingsRecord(building({ ...fields, blueprintDataKeys: [] }), context())).to.deep.equal(
+        {}
       );
-      expect(settings.dataKeys).to.deep.equal(['IThresholdSwitch', 'Switch']);
     });
 
     it('trims a threshold to what the site reads and names the quantity in English', () => {
@@ -149,18 +174,11 @@ describe('Blueprints Expanded import', function () {
       expect(settings.filterable).to.deep.equal({ elementState: 'Gas' });
     });
 
-    it('describes a storage filter only where a copy carries the Key', () => {
-      const treeFilterable = {
-        storageFilters: ['Metal', 'BuildableRaw'],
-        onlyFetchMarkedItems: false,
-      };
+    it('does not carry the storage filter, which nothing on the site reads yet', () => {
+      const treeFilterable = { storageFilters: ['Metal'], onlyFetchMarkedItems: false };
       expect(
-        settingsRecord(
-          building({ treeFilterable, blueprintDataKeys: ['TreeFilterable'] }),
-          context()
-        ).settings.treeFilterable
-      ).to.deep.equal({ storageFilters: ['Metal', 'BuildableRaw'], onlyFetchMarkedItems: false });
-      expect(settingsRecord(building({ treeFilterable }), context())).to.deep.equal({});
+        settingsRecord(building({ treeFilterable, blueprintDataKeys: ['TreeFilterable'] }), context())
+      ).to.deep.equal({});
     });
 
     it('carries a receptacle with its accepted entities sorted', () => {
@@ -184,6 +202,47 @@ describe('Blueprints Expanded import', function () {
         plantedWild: true,
         acceptedEntities: ['BasicSingleHarvestPlantSeed', 'PrickleFlowerSeed'],
       });
+    });
+  });
+
+  describe('storeReceptaclesCompactly', () => {
+    const receptacle = (prefabId: string, acceptedEntities: string[]) => ({
+      prefabId,
+      settings: { receptacle: { type: 'T', direction: 'Any', rotatable: false, acceptedEntities } },
+    });
+
+    it('stores what a receptacle refuses when that is the shorter list', () => {
+      const catalogue = ['A', 'B', 'C', 'D', 'E'];
+      const buildings: any[] = [
+        receptacle('Shelf', ['A', 'B', 'C', 'D', 'E']),
+        receptacle('Pedestal', ['A', 'B', 'C', 'E']),
+        receptacle('FarmTile', ['A', 'B']),
+        { prefabId: 'Wire' },
+      ];
+      expect(storeReceptaclesCompactly(buildings, catalogue)).to.deep.equal(['Shelf', 'Pedestal']);
+      expect(buildings.map(b => b.settings?.receptacle)).to.deep.equal([
+        { type: 'T', direction: 'Any', rotatable: false, acceptsAllItemsExcept: [] },
+        { type: 'T', direction: 'Any', rotatable: false, acceptsAllItemsExcept: ['D'] },
+        { type: 'T', direction: 'Any', rotatable: false, acceptedEntities: ['A', 'B'] },
+        undefined,
+      ]);
+    });
+  });
+
+  describe('handTableKeyProblems', () => {
+    it('names a hand-table entry for a Key the building does not carry', () => {
+      // Real table entries: the Smart Storage Bin is in TREE_FILTERABLE_BUILDINGS
+      // and the Gas Filter in FILTERABLE_BUILDINGS.
+      const def = (name: string, blueprintDataKeys: string[]) =>
+        ({ name, blueprintDataKeys }) as BBuildingDef2024;
+      expect(
+        handTableKeyProblems([def('StorageLockerSmart', ['TreeFilterable']), def('GasFilter', ['Filterable'])])
+      ).to.deep.equal([]);
+      expect(handTableKeyProblems([def('StorageLockerSmart', ['Prioritizable'])])).to.include(
+        'TREE_FILTERABLE_BUILDINGS: StorageLockerSmart TreeFilterable'
+      );
+      // A building the export lists no Keys for is not judged.
+      expect(handTableKeyProblems([def('GasFilter', [])])).to.deep.equal([]);
     });
   });
 
