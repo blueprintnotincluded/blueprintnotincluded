@@ -123,6 +123,14 @@ describe("ComponentMenuComponent", () => {
     expect(roomsItem!.label).toBe("Rooms");
   });
 
+  it("offers the Radbolt overlay in the overlay switcher", () => {
+    const radboltItem = component.overlayMenuItems.find(
+      (item) => item.id == Overlay.Radiation.toString(),
+    );
+    expect(radboltItem).toBeTruthy();
+    expect(radboltItem!.label).toBe("Radbolts");
+  });
+
   // The camera is a static singleton that outlives each fixture, so the only
   // way to see ngOnInit's defaults land is to knock the camera off them
   // first and build a fresh component. Display.None rather than blueprint:

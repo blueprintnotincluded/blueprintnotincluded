@@ -244,6 +244,14 @@ describe("ToolService", () => {
       expect(mockScissors.visible).toBe(false);
     });
 
+    it("declines the scissors shortcut on the Radbolt overlay, which has no connections", () => {
+      vi.spyOn(CameraService, "cameraService", "get").mockReturnValue({
+        overlay: Overlay.Radiation,
+      } as any);
+      expect(service.handleShortcut(ShortcutAction.toolScissors)).toBe(false);
+      expect(mockScissors.visible).toBe(false);
+    });
+
     it("switches to scissors on a connectable overlay", () => {
       vi.spyOn(CameraService, "cameraService", "get").mockReturnValue({
         overlay: Overlay.Power,

@@ -17,7 +17,13 @@ export declare class ConnectionSprite {
     spriteInfoId: string;
     color: number;
 }
+export declare const RADBOLT_INPUT_TINT = 16777215;
+export declare const RADBOLT_OUTPUT_TINT = 7066500;
+export declare const EIGHT_DIRECTIONS: readonly ["Up", "UpLeft", "Left", "DownLeft", "Down", "DownRight", "Right", "UpRight"];
 export declare class ConnectionHelper {
+    static isRadbolt(connectionType: ConnectionType): boolean;
+    static getConnectionIconScale(connectionType: ConnectionType): number;
+    static transformEightDirection(direction: string, transform: (v: Vector2) => Vector2): string;
     static getConnectionOverlay(connectionType: ConnectionType): Overlay;
     static getConnectionName(connectionType: ConnectionType): string;
     static getConnectionSprite(connectionType: UtilityConnection): ConnectionSprite;

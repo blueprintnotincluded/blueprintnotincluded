@@ -122,6 +122,10 @@ export class ComponentMenuComponent
         name: $localize`:overlay switch on the menu:Shipment`,
       },
       { id: Overlay.Room, name: $localize`:overlay switch on the menu:Rooms` },
+      {
+        id: Overlay.Radiation,
+        name: $localize`:overlay switch on the menu:Radbolts`,
+      },
     ];
     this.overlayMenuItems = [];
     overlayList.map((overlay) => {
