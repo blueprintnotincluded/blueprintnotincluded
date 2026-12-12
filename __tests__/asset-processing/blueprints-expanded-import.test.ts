@@ -7,6 +7,7 @@ import {
   GameItemsReport,
   SettingsImportContext,
   SkinsReport,
+  SEEDS_OF_UNCATALOGUED_PLANTS,
   buildGameItems,
   buildSkins,
   pixelsVisuallyEqual,
@@ -192,6 +193,8 @@ describe('Blueprints Expanded import', function () {
       missingNames: [],
       missingIcons: [],
       seedsWithoutPlant: [],
+      knownSeedsWithoutPlant: [],
+      staleSeedExceptions: [],
     });
     const itemsFile = {
       buildVersion: 'x',
@@ -241,6 +244,22 @@ describe('Blueprints Expanded import', function () {
       expect(r.missingNames).to.deep.equal(['Nameless']);
       expect(r.missingIcons).to.deep.equal(['Nameless']);
       expect(r.seedsWithoutPlant).to.deep.equal(['OrphanSeed']);
+    });
+
+    it('expects the seeds it names to have no plant, and says when one has', () => {
+      const [known] = [...SEEDS_OF_UNCATALOGUED_PLANTS];
+      const file = {
+        seeds: [{ name: known, nameString: 'Known Seed', plantableSeed: { plantId: 'Uncatalogued' } }],
+      } as any;
+      const missing = report();
+      const [item] = buildGameItems([known], file, {}, new Set([known]), new Set(), missing);
+      expect(item).to.deep.equal({ id: known, name: 'Known Seed', kind: 'seed' });
+      expect(missing.seedsWithoutPlant).to.deep.equal([]);
+      expect(missing.knownSeedsWithoutPlant).to.deep.equal([known]);
+
+      const catalogued = report();
+      buildGameItems([known], file, {}, new Set([known]), new Set(['Uncatalogued']), catalogued);
+      expect(catalogued.staleSeedExceptions).to.deep.equal([known]);
     });
   });
 

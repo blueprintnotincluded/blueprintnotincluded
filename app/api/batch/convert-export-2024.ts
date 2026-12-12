@@ -1260,6 +1260,8 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     missingNames: [],
     missingIcons: [],
     seedsWithoutPlant: [],
+    knownSeedsWithoutPlant: [],
+    staleSeedExceptions: [],
   };
   if (!fs.existsSync(itemsFilePath)) itemsReport.missingSources.push('items.json');
   const buildingsWithReceptacle = retainedMods.buildings.filter((b) => b.settings?.receptacle);
@@ -1682,6 +1684,17 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     listed(itemsReport.seedsWithoutPlant)
   );
   console.log(
+    '  seeds of plants not catalogued yet :',
+    itemsReport.knownSeedsWithoutPlant.length,
+    listed(itemsReport.knownSeedsWithoutPlant),
+    '(expected: SEEDS_OF_UNCATALOGUED_PLANTS)'
+  );
+  console.log(
+    '  seed exceptions no longer needed   :',
+    itemsReport.staleSeedExceptions.length,
+    listed(itemsReport.staleSeedExceptions)
+  );
+  console.log(
     '  skins and artworks                 :',
     skins.length,
     `(${skins.filter((skin) => skin.kind === 'facade').length} skins, ` +
@@ -1822,6 +1835,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     unknownThresholdUnits.size +
     itemsReport.missingNames.length +
     itemsReport.seedsWithoutPlant.length +
+    itemsReport.staleSeedExceptions.length +
     skinsReport.unknownPrefabs.length +
     skinsReport.duplicateIds.length +
     skinsReport.missingImages.length +
@@ -2181,7 +2195,20 @@ export interface GameItemsReport {
   missingIcons: string[];
   // A seed whose plant is not in the terrain catalogue.
   seedsWithoutPlant: string[];
+  // The same, for a seed SEEDS_OF_UNCATALOGUED_PLANTS names: expected, reported.
+  knownSeedsWithoutPlant: string[];
+  // Named there, but its plant is in the catalogue now: the entry is stale.
+  staleSeedExceptions: string[];
 }
+
+// Seeds whose plant the terrain catalogue cannot hold yet. The catalogue takes
+// the entities the game tags `Plant`, and the Wheezewort is not one of them
+// (ColdBreatherConfig builds it by hand instead of through
+// ExtendEntityToBasicPlant), so the export writes it no footprint and no icon
+// rect. Such a seed is still offered and named; it only has no `plantId`. Any
+// other seed without a plant fails the import, and so does an entry here whose
+// plant has since been catalogued (remove it).
+export const SEEDS_OF_UNCATALOGUED_PLANTS: ReadonlySet<string> = new Set(['ColdBreatherSeed']);
 
 export function buildGameItems(
   acceptedIds: Iterable<string>,
@@ -2207,7 +2234,10 @@ export function buildGameItems(
     };
     const plantId = seeds.get(id)?.plantableSeed?.plantId;
     if (item.kind === 'seed') {
-      if (plantId && plantIds.has(plantId)) item.plantId = plantId;
+      if (plantId && plantIds.has(plantId)) {
+        item.plantId = plantId;
+        if (SEEDS_OF_UNCATALOGUED_PLANTS.has(id)) report.staleSeedExceptions.push(id);
+      } else if (SEEDS_OF_UNCATALOGUED_PLANTS.has(id)) report.knownSeedsWithoutPlant.push(id);
       else report.seedsWithoutPlant.push(id);
     }
     items.push(item);
