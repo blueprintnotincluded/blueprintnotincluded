@@ -12,4 +12,7 @@ export enum Overlay {
   Temperature,
   Room,
   Unknown,
+  // Appended, not inserted: the enum's numbers are stored (a building's viewMode in the
+  // database) and must not move.
+  Radiation,
 }

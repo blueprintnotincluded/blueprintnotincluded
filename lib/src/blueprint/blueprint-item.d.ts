@@ -10,6 +10,8 @@ import { BniBuilding, BniBuildingData } from '../io/bni/bni-building';
 import { MdbBuilding } from '../io/mdb/mdb-building';
 import { SpriteTag } from '../enums/sprite-tag';
 import { CameraService } from '../drawing/camera-service';
+import { UtilityConnection } from '../utility-connection';
+import { SpriteInfo } from '../drawing/sprite-info';
 import { PixiUtil } from '../drawing/pixi-util';
 import { BuildingSkin, BuildingSkinKind } from '../b-export/b-building-skin';
 export declare class BlueprintItem {
@@ -97,11 +99,15 @@ export declare class BlueprintItem {
     modulateSelectedTint(camera: CameraService): void;
     applyTileablesToDrawPart(drawPart: DrawPart): void;
     utilitySprites: any[];
+    utilitySpriteIds: string[];
     container: any;
     containerCreated: boolean;
     reloadCamera: boolean;
     drawPixi(camera: CameraService, pixiUtil: PixiUtil): void;
     static offscreenMarginCells: number;
+    radboltOutputDirection(connection: UtilityConnection): string | undefined;
+    static radboltDirectionTurnsWithBuilding: Set<string>;
+    static radboltMarker(pixiUtil: PixiUtil, texture: any, spriteInfo: SpriteInfo, tint: number): any;
     private drawPixiUtility;
     sortChildren(): void;
     destroyed: boolean;

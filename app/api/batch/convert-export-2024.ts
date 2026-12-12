@@ -96,7 +96,10 @@ const VIEW_MODE_TO_OVERLAY: { [name: string]: Overlay } = {
   Light: Overlay.Light,
   Temperature: Overlay.Temperature,
   Rooms: Overlay.Room,
-  Radiation: Overlay.Unknown, // real game overlay, no dedicated website overlay
+  // The editor has a Radbolts overlay (Overlay.Radiation), but it draws only ports and
+  // keeps every building at Base, so a building tagged with it would change nothing; kept
+  // Unknown so the stored viewMode numbers do not move.
+  Radiation: Overlay.Unknown,
   Disease: Overlay.Unknown, // mapping exists game-side; unseen in this build
   Crop: Overlay.Unknown, // ditto
 };
