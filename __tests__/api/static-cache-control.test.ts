@@ -11,6 +11,8 @@ describe('staticCacheControl', () => {
     for (const file of [
       'assets/ui_image/Tile.png',
       'assets/ui_thumb/Tile.webp',
+      'assets/skin_image/Bed_canopy.webp',
+      'assets/skin_thumb/Bed_canopy.webp',
       'assets/connection_sprites/Wire/15.png',
       'assets/images/ui/manual/logo.png',
       'assets/fonts/GraysonPixel.woff2',
