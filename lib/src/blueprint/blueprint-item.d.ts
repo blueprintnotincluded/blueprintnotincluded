@@ -11,6 +11,7 @@ import { MdbBuilding } from '../io/mdb/mdb-building';
 import { SpriteTag } from '../enums/sprite-tag';
 import { CameraService } from '../drawing/camera-service';
 import { PixiUtil } from '../drawing/pixi-util';
+import { BuildingSkin, BuildingSkinKind } from '../b-export/b-building-skin';
 export declare class BlueprintItem {
     static defaultRotation: number;
     static defaultScale: Vector2;
@@ -71,6 +72,13 @@ export declare class BlueprintItem {
     nextOrientation(): void;
     changeOrientation(newOrientation: Orientation | undefined): void;
     cleanUp(): void;
+    get skin(): BuildingSkin | undefined;
+    storedSkinId(kind: BuildingSkinKind): string | undefined;
+    setSkin(kind: BuildingSkinKind, skinId: string | null): boolean;
+    private drawnSkinId;
+    private drawPartsBuilt;
+    private refreshSkin;
+    private buildDrawParts;
     toMdbBuilding(): MdbBuilding;
     toBniBuilding(): BniBuilding;
     getSelectedElementsTag(): number[];

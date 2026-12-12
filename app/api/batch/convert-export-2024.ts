@@ -51,14 +51,21 @@ import {
   BPoStringFile2024,
   BGeyserFile2024,
   BEntitiesFile2024,
+  BItemsFile2024,
+  BBuildingFacadesFile2024,
+  BArtableStagesFile2024,
+  BGameItem,
+  BBuildingSkin,
   ROCKET_ATTACH_TAG,
 } from '../../../lib';
 import { Overlay } from '../../../lib/src/enums/overlay';
 import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
 import { ElementState } from '../../../lib/src/enums/element-state';
 import { syncSiteIconThumbnails } from './icon-thumbnails';
+import { syncSiteSkinImages } from './skin-images';
 import { iconPartSizeProblems, iconPartsRecord, syncSiteIconParts } from './icon-parts';
 import { optimizePng } from './png-optimize';
+import { STORED_UNIT_DISPLAY } from '../../../lib/src/blueprint/building-settings/threshold-sensors';
 import {
   ROOM_BOUNDARY_DOORS,
   ROOM_TAGS_USED,
@@ -455,14 +462,27 @@ function blurredPremultPlanes(img: {
 // survive it. Any decode failure or dimension change returns false (treat as changed, so we
 // never silently drop a real update).
 function pngVisuallyEqual(src: string, dest: string): boolean {
-  let a: { w: number; h: number; data: Uint8ClampedArray };
-  let b: { w: number; h: number; data: Uint8ClampedArray };
+  let a: DecodedImage;
+  let b: DecodedImage;
   try {
     a = decodePng(src);
     b = decodePng(dest);
   } catch {
     return false;
   }
+  return pixelsVisuallyEqual(a, b);
+}
+
+export interface DecodedImage {
+  w: number;
+  h: number;
+  // RGBA, 8 bits a channel, not premultiplied.
+  data: Uint8ClampedArray;
+}
+
+// The comparison itself, on decoded pixels, for callers that hold an image in
+// another container (the skin renders are WebP: skin-images.ts).
+export function pixelsVisuallyEqual(a: DecodedImage, b: DecodedImage): boolean {
   if (!a.w || !a.h || a.w !== b.w || a.h !== b.h) return false;
   // The committed file is the export's PNG recompressed (optimizePng), so after a
   // re-import of the same art the bytes always differ while the pixels never do.
@@ -968,6 +988,12 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
   const unknownViewModes = new Set<string>();
   const unknownConnectionTypes = new Set<string>();
   const unknownCapacityUnits = new Set<string>();
+  const unknownThresholdUnits = new Set<string>();
+  const settingsContext: SettingsImportContext = {
+    englishStrings,
+    unknownCapacityUnits,
+    unknownThresholdUnits,
+  };
   const missingIcons: string[] = [];
   const missingUiSpriteInfo: string[] = [];
   const missingMenuBuildings: string[] = [];
@@ -1009,7 +1035,7 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
         unknownConnectionTypes,
         roomTagVocabulary,
         pinnedIconFiles.has(iconKey + '.png') ? PINNED_ICONS[iconKey].rect : b.uiImageRect,
-        unknownCapacityUnits
+        settingsContext
       )
     );
 
@@ -1226,6 +1252,49 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     missingTerrainSources
   );
 
+  // What receptacles hold, from every building that ends up in the database
+  // (a retained mod's planters included).
+  const itemsFilePath = path.join(dbDir, 'items.json');
+  const itemsReport: GameItemsReport = {
+    missingSources: [],
+    missingNames: [],
+    missingIcons: [],
+    seedsWithoutPlant: [],
+  };
+  if (!fs.existsSync(itemsFilePath)) itemsReport.missingSources.push('items.json');
+  const buildingsWithReceptacle = retainedMods.buildings.filter((b) => b.settings?.receptacle);
+  const items = buildGameItems(
+    buildingsWithReceptacle.flatMap((b) => b.settings.receptacle.acceptedEntities as string[]),
+    fs.existsSync(itemsFilePath) ? readJson<BItemsFile2024>(itemsFilePath) : null,
+    Object.fromEntries(Object.entries(uiSpriteInfos).map(([id, info]) => [id, info?.name])),
+    uiImageFiles,
+    new Set(terrainFeatures.filter((f) => f.kind === 'plant').map((f) => f.id)),
+    itemsReport
+  );
+
+  // Skins and artworks, and the renders that go with them.
+  const facadeImageDir = path.join(opts.exportDir, 'facade_image');
+  const readOptionalJson = <T>(name: string): T | null => {
+    const file = path.join(dbDir, name);
+    return fs.existsSync(file) ? readJson<T>(file) : null;
+  };
+  const skinsReport: SkinsReport = {
+    missingSources: [],
+    unknownPrefabs: [],
+    duplicateIds: [],
+    missingImages: [],
+    aspectMismatches: [],
+    withoutRender: [],
+  };
+  const skins = buildSkins(
+    readOptionalJson<BBuildingFacadesFile2024>('building_facades.json'),
+    readOptionalJson<BArtableStagesFile2024>('artable_stages.json'),
+    new Set(retainedMods.buildings.map((b) => b.prefabId as string)),
+    (id) => readPngSize(path.join(facadeImageDir, id + '.png')),
+    skinsReport
+  );
+  const renderedSkinIds = skins.filter((skin) => skin.imageRect).map((skin) => skin.id);
+
   const database = {
     buildings: retainedMods.buildings,
     uiSprites: [...retainedMods.uiSprites, ...overlayUiSprites, ...indicatorSprites],
@@ -1234,6 +1303,8 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     buildMenuItems: retainedMods.buildMenuItems,
     elements,
     terrainFeatures,
+    items,
+    skins,
     mods: retainedMods.mods,
   };
 
@@ -1546,6 +1617,117 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     unknownCapacityUnits.size,
     unknownCapacityUnits.size ? '(' + [...unknownCapacityUnits].join(', ') + ')' : ''
   );
+
+  // Blueprints Expanded settings (OniExtract2024 #30). An export older than that
+  // carries none of it, and an import from one would take every range and
+  // default below back out of the database: counted as a problem.
+  const withDataKeys = buildings.filter((b) => b.settings?.dataKeys?.length);
+  const dataKeyCounts = new Map<string, number>();
+  for (const b of withDataKeys)
+    for (const key of b.settings.dataKeys as string[])
+      dataKeyCounts.set(key, (dataKeyCounts.get(key) ?? 0) + 1);
+  const hasBlueprintDataKeys = withDataKeys.length > 0;
+  console.log(
+    '  buildings with blueprint data keys :',
+    withDataKeys.length,
+    '/',
+    buildings.length,
+    hasBlueprintDataKeys ? `(${dataKeyCounts.size} distinct keys)` : '(export predates them)'
+  );
+  console.log(
+    '  blueprint setting facts            :',
+    [
+      'thresholdSwitch',
+      'filterable',
+      'spaceHeater',
+      'activationRange',
+      'turboMode',
+      'suitLocker',
+      'treeFilterable',
+      'receptacle',
+    ]
+      .map((key) => `${key} ${buildings.filter((b) => b.settings?.[key]).length}`)
+      .join(', ')
+  );
+  console.log(
+    '  unknown threshold units            :',
+    unknownThresholdUnits.size,
+    unknownThresholdUnits.size ? '(' + [...unknownThresholdUnits].join(', ') + ')' : ''
+  );
+  const listed = (names: string[], max = 10) =>
+    names.length
+      ? '(' + names.slice(0, max).join(', ') + (names.length > max ? ', ...' : '') + ')'
+      : '';
+  console.log(
+    '  receptacle items                   :',
+    items.length,
+    `(${items.filter((i) => i.kind === 'seed').length} seeds, ` +
+      `${items.filter((i) => i.kind === 'egg').length} eggs) for`,
+    buildingsWithReceptacle.length,
+    'buildings'
+  );
+  console.log(
+    '  receptacle items without a name    :',
+    itemsReport.missingNames.length,
+    listed(itemsReport.missingNames)
+  );
+  console.log(
+    '  receptacle items without an icon   :',
+    itemsReport.missingIcons.length,
+    listed(itemsReport.missingIcons)
+  );
+  console.log(
+    '  seeds without a catalogued plant   :',
+    itemsReport.seedsWithoutPlant.length,
+    listed(itemsReport.seedsWithoutPlant)
+  );
+  console.log(
+    '  skins and artworks                 :',
+    skins.length,
+    `(${skins.filter((skin) => skin.kind === 'facade').length} skins, ` +
+      `${skins.filter((skin) => skin.kind === 'artwork').length} artworks; ` +
+      `${renderedSkinIds.length} with a render)`
+  );
+  console.log(
+    '  skins the export did not render    :',
+    skinsReport.withoutRender.length,
+    listed(skinsReport.withoutRender)
+  );
+  console.log(
+    '  skins for an unknown building      :',
+    skinsReport.unknownPrefabs.length,
+    listed(skinsReport.unknownPrefabs)
+  );
+  console.log(
+    '  skin ids repeated or invalid       :',
+    skinsReport.duplicateIds.length,
+    listed(skinsReport.duplicateIds)
+  );
+  console.log(
+    '  skin renders missing from the export:',
+    skinsReport.missingImages.length,
+    listed(skinsReport.missingImages)
+  );
+  console.log(
+    '  skin imageRect aspect mismatches   :',
+    skinsReport.aspectMismatches.length,
+    listed(skinsReport.aspectMismatches.map((m) => `${m.id} off by ${Math.round(m.off * 100)}%`))
+  );
+  const missingCatalogueSources = [...itemsReport.missingSources, ...skinsReport.missingSources];
+  console.log(
+    '  catalogue files missing            :',
+    missingCatalogueSources.length,
+    listed(missingCatalogueSources)
+  );
+  // Shape Projector (EXPORT_SCHEMA.md "shape_projector.json") is written only by
+  // an export taken with that mod loaded. TODO: when one is, import its catalogue
+  // and icons, and port the mod's shape calculation against
+  // shape_projector/cell_fixtures.json. Named here so the import says so itself.
+  const hasShapeProjector = fs.existsSync(path.join(dbDir, 'shape_projector.json'));
+  console.log(
+    '  shape_projector.json               :',
+    hasShapeProjector ? 'present, NOT imported yet (see the TODO in the converter)' : 'not in this export'
+  );
   console.log(
     '  rocket modules                     :',
     rocketModulePrefabs.size,
@@ -1636,6 +1818,15 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     missingTerrainRects.length +
     rectAspectMismatches.length +
     unknownCapacityUnits.size +
+    (hasBlueprintDataKeys ? 0 : 1) +
+    unknownThresholdUnits.size +
+    itemsReport.missingNames.length +
+    itemsReport.seedsWithoutPlant.length +
+    skinsReport.unknownPrefabs.length +
+    skinsReport.duplicateIds.length +
+    skinsReport.missingImages.length +
+    skinsReport.aspectMismatches.length +
+    missingCatalogueSources.length +
     rocketMenuNotModules.length +
     rocketModulesNotInMenu.length +
     rocketTopMismatches.length +
@@ -1750,9 +1941,18 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     path.join(frontendAssets, 'ui_image'),
     path.join(frontendAssets, 'icon_parts')
   );
-  // ui_image_facade/ is intentionally NOT synced: 988 facade/permit PNGs that no
-  // current code path references. To enable, add a syncAssetDir call for
-  // path.join(opts.exportDir, 'ui_image_facade') -> frontend/src/assets/ui_image_facade.
+  // The skin and artwork renders the catalogue places (facade_image/), as WebP,
+  // with their menu-sized renditions (skin-images.ts).
+  await syncSiteSkinImages(
+    facadeImageDir,
+    renderedSkinIds,
+    path.join(frontendAssets, 'skin_image'),
+    path.join(frontendAssets, 'skin_thumb'),
+    pixelsVisuallyEqual
+  );
+  // ui_image_facade/ is intentionally NOT synced: the game's inventory icons for
+  // the same skins and artworks, which the site does not need while every one
+  // has a render to make its thumbnail from (the report above names any without).
 }
 
 function normalizeDlcIds(raw: string[] | string | null | undefined): string[] {
@@ -1961,6 +2161,145 @@ function buildTerrainFeatures(
 
   features.sort((a, b) => a.id.localeCompare(b.id));
   return features;
+}
+
+// --- Receptacle items (seeds, eggs, pedestal items) ---
+//
+// A blueprint names what a farm tile grows or an incubator holds by prefab id
+// (`SingleEntityReceptacle.requestedEntityTag`). These are not buildings, elements
+// or terrain features, so they get a catalogue of their own: every id some
+// building's `receptacle.acceptedEntities` names, with a display name and, for a
+// seed, the plant it grows. The icon is ui_image/<id>.png, which the export
+// already ships for every prefab with an inventory icon and the ui_image sync
+// already carries (with its ui_thumb rendition).
+export interface GameItemsReport {
+  missingSources: string[];
+  // Accepted by some receptacle but with no name anywhere in the export.
+  missingNames: string[];
+  // Accepted by some receptacle but with no ui_image PNG: the picker shows the
+  // name alone.
+  missingIcons: string[];
+  // A seed whose plant is not in the terrain catalogue.
+  seedsWithoutPlant: string[];
+}
+
+export function buildGameItems(
+  acceptedIds: Iterable<string>,
+  itemsFile: BItemsFile2024 | null,
+  uiSpriteNames: Record<string, string | undefined>,
+  uiImageFiles: Set<string>,
+  plantIds: Set<string>,
+  report: GameItemsReport
+): BGameItem[] {
+  const seeds = new Map((itemsFile?.seeds ?? []).filter(Boolean).map((i) => [i!.name, i!]));
+  const eggs = new Map((itemsFile?.eggs ?? []).filter(Boolean).map((i) => [i!.name, i!]));
+
+  const items: BGameItem[] = [];
+  for (const id of [...new Set(acceptedIds)].sort((a, b) => a.localeCompare(b))) {
+    const source = seeds.get(id) ?? eggs.get(id);
+    const name = stripRichText(source?.nameString ?? '') || stripRichText(uiSpriteNames[id] ?? '');
+    if (!name) report.missingNames.push(id);
+    if (!uiImageFiles.has(id)) report.missingIcons.push(id);
+    const item: BGameItem = {
+      id,
+      name: name || id,
+      kind: seeds.has(id) ? 'seed' : eggs.has(id) ? 'egg' : 'item',
+    };
+    const plantId = seeds.get(id)?.plantableSeed?.plantId;
+    if (item.kind === 'seed') {
+      if (plantId && plantIds.has(plantId)) item.plantId = plantId;
+      else report.seedsWithoutPlant.push(id);
+    }
+    items.push(item);
+  }
+  return items;
+}
+
+// --- Building skins and artworks ---
+//
+// building_facades.json and artable_stages.json list the ids a blueprint stores
+// under `BuildingFacade.CurrentFacade` and `Artable.CurrentStage`. One catalogue
+// for both (permit ids are unique across the two files). A skin's `imageRect`
+// is kept only when its render is on disk: the rect is a claim about that image
+// (same invariant as uiImageRect), and the site draws a skin without one as the
+// building's own icon.
+export interface SkinsReport {
+  missingSources: string[];
+  // A skin for a building the database does not have. Left out of the catalogue.
+  unknownPrefabs: string[];
+  duplicateIds: string[];
+  // `image` named, but the PNG is not in facade_image/.
+  missingImages: string[];
+  aspectMismatches: { id: string; off: number }[];
+  // No render in the export (neither `image` nor `imageRect`). Not a failure:
+  // the exporter could not pose it, and the building keeps its own icon.
+  withoutRender: string[];
+}
+
+export function buildSkins(
+  facadesFile: BBuildingFacadesFile2024 | null,
+  stagesFile: BArtableStagesFile2024 | null,
+  buildingPrefabs: Set<string>,
+  // Pixel size of facade_image/<id>.png, or null when the file is not there.
+  renderSize: (id: string) => { x: number; y: number } | null,
+  report: SkinsReport
+): BBuildingSkin[] {
+  const skins: BBuildingSkin[] = [];
+  const seen = new Set<string>();
+
+  const add = (
+    permit: { id: string; prefabId: string; name: string; image?: string; imageRect?: UiImageRect },
+    kind: 'facade' | 'artwork',
+    quality: string | null | undefined
+  ) => {
+    // The id becomes a file name (skin_image/<id>.webp), so one that is not a
+    // bare name never reaches a file operation.
+    if (typeof permit?.id !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(permit.id) || permit.id.startsWith('.')) {
+      report.duplicateIds.push(`invalid id ${JSON.stringify(permit?.id)}`);
+      return;
+    }
+    if (seen.has(permit.id)) {
+      report.duplicateIds.push(permit.id);
+      return;
+    }
+    seen.add(permit.id);
+    if (!buildingPrefabs.has(permit.prefabId)) {
+      report.unknownPrefabs.push(`${permit.id} (${permit.prefabId})`);
+      return;
+    }
+    const skin: BBuildingSkin = {
+      id: permit.id,
+      prefabId: permit.prefabId,
+      name: stripRichText(permit.name ?? '') || permit.id,
+      kind,
+    };
+    if (quality) skin.quality = quality;
+    const rect = permit.imageRect;
+    if (permit.image && rect && rect.w > 0 && rect.h > 0) {
+      const size = renderSize(permit.id);
+      if (size == null) report.missingImages.push(permit.id);
+      else {
+        const off = rectAspectMismatch(rect, size);
+        if (off != null && off >= UI_IMAGE_RECT_ASPECT_TOLERANCE)
+          report.aspectMismatches.push({ id: permit.id, off });
+        skin.imageRect = { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
+      }
+    } else report.withoutRender.push(permit.id);
+    skins.push(skin);
+  };
+
+  if (facadesFile == null) report.missingSources.push('building_facades.json');
+  else for (const facade of facadesFile.facades ?? []) add(facade, 'facade', undefined);
+  if (stagesFile == null) report.missingSources.push('artable_stages.json');
+  else for (const stage of stagesFile.stages ?? []) add(stage, 'artwork', stage.quality);
+
+  // By building, then as the export lists them (sorted by id), so one building's
+  // skins sit together in the diff and in the picker.
+  const order = new Map(skins.map((skin, index) => [skin.id, index]));
+  skins.sort(
+    (a, b) => a.prefabId.localeCompare(b.prefabId) || order.get(a.id)! - order.get(b.id)!
+  );
+  return skins;
 }
 
 // Element.State as emitted by the export -> ElementState int (lib/src/enums/element-state.ts).
@@ -2247,10 +2586,31 @@ function attachmentRecord(b: BBuildingDef2024): any {
 // render as a bare number.
 export const KNOWN_CAPACITY_UNITS = ['kg', 'Critters', 'Radbolts'];
 
+// What an import learns about the settings while converting the buildings.
+export interface SettingsImportContext {
+  englishStrings: Record<string, string>;
+  unknownCapacityUnits: Set<string>;
+  // "<prefab>: <unit>" for a threshold stored in a unit the site cannot show.
+  unknownThresholdUnits: Set<string>;
+}
+
+// A label from the game's strings for a `STRINGS.*` key the export emitted, without
+// markup or the colon the side screens end their captions with. Empty when the key is
+// absent or not in po_string (another mod's string): the site then keeps its own label.
+function settingLabel(englishStrings: Record<string, string>, key: string | undefined): string {
+  return stripRichText(lookupGameString(englishStrings, key)).replace(/\s*:\s*$/, '');
+}
+
 // Which user settings the completed building accepts, and their ranges. Passed
 // through as exported, under one `settings` key so the building record does not grow
-// six top-level optionals; omitted entirely when the building has none.
-function settingsRecord(b: BBuildingDef2024, unknownCapacityUnits: Set<string>): any {
+// a top-level optional per setting; omitted entirely when the building has none.
+//
+// The Blueprints Expanded facts (OniExtract2024 #30) are trimmed to what the site
+// reads -- lib/src/b-export/b-building.ts BuildingSettingsInfo is the contract -- and
+// their label keys are resolved to English here, since the settings panel shows
+// catalogue labels as they are and has no per-key string lookup.
+export function settingsRecord(b: BBuildingDef2024, ctx: SettingsImportContext): any {
+  const { englishStrings, unknownCapacityUnits } = ctx;
   const settings: any = {};
   if (b.prioritizable) settings.prioritizable = true;
   if (b.userNameable) settings.userNameable = true;
@@ -2279,6 +2639,75 @@ function settingsRecord(b: BBuildingDef2024, unknownCapacityUnits: Set<string>):
       source: capacity.source,
     };
   }
+
+  const dataKeys = (b.blueprintDataKeys ?? []).filter((key) => typeof key === 'string' && key);
+  if (dataKeys.length) settings.dataKeys = [...dataKeys].sort();
+  if (b.thresholdSwitch) {
+    const threshold = b.thresholdSwitch;
+    // An omitted unit is the exporter saying it does not know this sensor (a mod's):
+    // the site shows that one as a bare number. A unit it names but the site has no
+    // display for must fail the import, like an unknown capacity unit.
+    if (threshold.storedUnit && !(threshold.storedUnit in STORED_UNIT_DISPLAY))
+      ctx.unknownThresholdUnits.add(`${b.name}: ${threshold.storedUnit}`);
+    const valueName = settingLabel(englishStrings, threshold.valueNameKey);
+    settings.thresholdSwitch = {
+      ...(threshold.storedUnit ? { storedUnit: threshold.storedUnit } : {}),
+      rangeMin: threshold.rangeMin,
+      rangeMax: threshold.rangeMax,
+      defaultThreshold: threshold.defaultThreshold,
+      defaultActivateAbove: threshold.defaultActivateAboveThreshold === true,
+      ...(valueName ? { valueName } : {}),
+    };
+  }
+  if (b.filterable?.elementState)
+    settings.filterable = { elementState: b.filterable.elementState };
+  if (b.spaceHeater)
+    settings.spaceHeater = {
+      minPowerWatts: b.spaceHeater.minPowerWatts,
+      maxPowerWatts: b.spaceHeater.maxPowerWatts,
+      defaultPowerWatts: b.spaceHeater.defaultPowerWatts,
+      sliderShown: b.spaceHeater.sliderShown === true,
+    };
+  if (b.activationRange) {
+    const range = b.activationRange;
+    const activateLabel = settingLabel(englishStrings, range.activateLabelKey);
+    const deactivateLabel = settingLabel(englishStrings, range.deactivateLabelKey);
+    settings.activationRange = {
+      minValue: range.minValue,
+      maxValue: range.maxValue,
+      wholeNumbers: range.wholeNumbers === true,
+      defaultActivateValue: range.defaultActivateValue,
+      defaultDeactivateValue: range.defaultDeactivateValue,
+      ...(activateLabel ? { activateLabel } : {}),
+      ...(deactivateLabel ? { deactivateLabel } : {}),
+    };
+  }
+  if (b.turboMode)
+    settings.turboMode = {
+      defaultOn: b.turboMode.defaultOn === true,
+      powerWatts: b.turboMode.powerWatts,
+      turboPowerWatts: b.turboMode.turboPowerWatts,
+    };
+  if (b.suitLocker)
+    settings.suitLocker = {
+      defaultIsConfigured: b.suitLocker.defaultIsConfigured === true,
+      defaultIsWaitingForSuit: b.suitLocker.defaultIsWaitingForSuit === true,
+    };
+  // Only where a copy carries the Key: the export describes the component on
+  // buildings the mod's handler skips as well.
+  if (b.treeFilterable && dataKeys.includes('TreeFilterable'))
+    settings.treeFilterable = {
+      storageFilters: [...(b.treeFilterable.storageFilters ?? [])],
+      onlyFetchMarkedItems: b.treeFilterable.onlyFetchMarkedItems === true,
+    };
+  if (b.receptacle)
+    settings.receptacle = {
+      type: b.receptacle.type,
+      direction: b.receptacle.direction,
+      rotatable: b.receptacle.rotatable === true,
+      ...(b.receptacle.plantedWild ? { plantedWild: true } : {}),
+      acceptedEntities: [...(b.receptacle.acceptedEntities ?? [])].sort(),
+    };
   return Object.keys(settings).length ? { settings } : {};
 }
 
@@ -2291,7 +2720,7 @@ function buildingRecord(
   roomTagVocabulary: Set<string>,
   // The export's own rect, or the pinned one when the icon is pinned (PINNED_ICONS).
   uiImageRect: UiImageRect | undefined,
-  unknownCapacityUnits: Set<string>
+  settingsContext: SettingsImportContext
 ): any {
   const iconParts = iconPartsRecord(b.name, uiImageRect) ?? [];
   return {
@@ -2341,7 +2770,7 @@ function buildingRecord(
     utilities: utilitiesRecord(b, unknownConnectionTypes),
     ...(b.areasOfEffect?.length ? { areasOfEffect: b.areasOfEffect } : {}),
     ...attachmentRecord(b),
-    ...settingsRecord(b, unknownCapacityUnits),
+    ...settingsRecord(b, settingsContext),
     uiScreens: [],
     sprites: { groupName: 'all sprites', spriteNames: [] }, // flat icon: no atlas sprites
     materialCategory: b.materialCategory ?? [],

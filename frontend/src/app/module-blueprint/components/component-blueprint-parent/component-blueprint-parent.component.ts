@@ -19,7 +19,9 @@ import {
   BuildableElement,
   BuildMenuCategory,
   BuildMenuItem,
+  BuildingSkin,
   CameraService,
+  GameItem,
   ImageSource,
   OniItem,
   Overlay,
@@ -521,6 +523,16 @@ export class ComponentBlueprintParentComponent
                 // elements there is no per-entry string lookup to do here.
                 TerrainFeature.init();
                 TerrainFeature.load(json.terrainFeatures);
+
+                // What receptacles hold (seeds, eggs, pedestal items) and the
+                // skins and artworks buildings wear. Plain-text names, like the
+                // terrain catalogue. Loading the skins registers one image URL
+                // each and fetches nothing: a skin's art is requested the first
+                // time a building on the canvas wears it.
+                GameItem.init();
+                GameItem.load(json.items);
+                BuildingSkin.init();
+                BuildingSkin.load(json.skins);
 
                 resolve(0);
               });

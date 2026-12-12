@@ -142,6 +142,26 @@
         <span>{{ elementLabel(row) }}</span>
       </button>
 
+      <ng-container *ngIf="row.type === 'entity'">
+        <button
+          *ngIf="row.entityChoices; else entityReadOnly"
+          type="button"
+          class="building-setting-element"
+          (click)="openEntityPicker(row, $event)"
+        >
+          <img
+            *ngIf="row.entityThumbUrl"
+            class="building-setting-thumb"
+            [src]="row.entityThumbUrl"
+            alt=""
+          />
+          <span>{{ row.entityLabel }}</span>
+        </button>
+        <ng-template #entityReadOnly>
+          <span class="building-setting-readonly">{{ row.entityLabel }}</span>
+        </ng-template>
+      </ng-container>
+
       <span class="building-setting-tagset" *ngIf="row.type === 'tagSet'">
         <span
           class="building-setting-tag"
@@ -177,6 +197,37 @@
       </span>
     </span>
   </div>
+
+  <div
+    class="building-setting-row"
+    *ngFor="let row of skinRows; trackBy: trackBySkinRow"
+  >
+    <span class="building-setting-label">{{ row.label }}</span>
+    <span class="building-setting-control">
+      <button
+        type="button"
+        class="building-setting-element building-setting-skin"
+        (click)="openSkinPicker(row, $event)"
+      >
+        <img
+          *ngIf="row.thumbUrl"
+          class="building-setting-thumb"
+          [src]="row.thumbUrl"
+          alt=""
+        />
+        <span>{{ row.text }}</span>
+      </button>
+    </span>
+  </div>
+
+  <p-popover #choicePanel [appendTo]="'body'" appOverlayMotion>
+    <app-icon-choice-picker
+      *ngIf="choicePicker"
+      [choices]="choicePicker.choices"
+      [selectedId]="choicePicker.selectedId"
+      (choose)="onChoicePicked($event)"
+    ></app-icon-choice-picker>
+  </p-popover>
 
   <p-popover #elementPanel [appendTo]="'body'" appOverlayMotion>
     <app-cell-element-picker

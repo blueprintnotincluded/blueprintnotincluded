@@ -87,6 +87,7 @@ import { TemperaturePickerComponent } from "./components/side-bar/temperature-pi
 import { TemperatureScaleComponent } from "./components/side-bar/temperature-scale/temperature-scale.component";
 import { ElementIconComponent } from "./components/side-bar/element-icon/element-icon.component";
 import { CellElementPickerComponent } from "./components/side-bar/cell-element-picker/cell-element-picker.component";
+import { IconChoicePickerComponent } from "./components/side-bar/icon-choice-picker/icon-choice-picker.component";
 import { FilterElementSolidPipe } from "./pipes/filter-element-solid.pipe";
 import { FilterElementLiquidPipe } from "./pipes/filter-element-liquid.pipe";
 import { FilterElementGasPipe } from "./pipes/filter-element-gas.pipe";
@@ -160,6 +161,7 @@ import { BuildMenuComponent } from "./components/build-menu/build-menu.component
     TemperatureScaleComponent,
     ElementIconComponent,
     CellElementPickerComponent,
+    IconChoicePickerComponent,
     FilterElementSolidPipe,
     FilterElementLiquidPipe,
     FilterElementGasPipe,

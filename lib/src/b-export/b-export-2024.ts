@@ -169,6 +169,63 @@ export interface BBuildingDef2024 {
     source: string;
   };
 
+  // --- Blueprints Expanded settings (OniExtract2024 #30; EXPORT_SCHEMA.md
+  // "Blueprint settings"). All omit-when-absent, and absent altogether on an
+  // older export. Only the fields the converter reads are typed. String keys are
+  // the game's full `STRINGS.*` keys. ---
+  // The BlueprintsV2 buildingData Keys a copy of this building can carry, sorted;
+  // never `Prioritizable` or `UserNameable` (the two flags above).
+  blueprintDataKeys?: string[];
+  thresholdSwitch?: {
+    // What `Threshold` is stored in: kelvin, kg, germs, lux, rads, radbolts,
+    // watts or count. Omitted for another mod's sensor the exporter does not know.
+    storedUnit?: string;
+    rangeMin: number;
+    rangeMax: number;
+    defaultThreshold: number;
+    defaultActivateAboveThreshold: boolean;
+    titleKey?: string;
+    valueNameKey?: string;
+  };
+  filterable?: { elementState: string; defaultSelectedTag?: string };
+  spaceHeater?: {
+    minPowerWatts: number;
+    maxPowerWatts: number;
+    defaultPowerWatts: number;
+    // False on the Liquid Tepidizer, which is set through turbo mode.
+    sliderShown: boolean;
+  };
+  // Smart Battery and Smart Reservoir return their two values swapped and swap
+  // their labels to match: each value goes with the label key emitted beside it.
+  activationRange?: {
+    minValue: number;
+    maxValue: number;
+    wholeNumbers: boolean;
+    defaultActivateValue: number;
+    defaultDeactivateValue: number;
+    activateLabelKey?: string;
+    deactivateLabelKey?: string;
+  };
+  turboMode?: { defaultOn: boolean; powerWatts: number; turboPowerWatts: number };
+  suitLocker?: { defaultIsConfigured: boolean; defaultIsWaitingForSuit: boolean };
+  // Emitted before #30 too; the fields below are new with it.
+  treeFilterable?: {
+    storageFilters?: string[] | null;
+    onlyFetchMarkedItems?: boolean;
+    addedAtSpawn?: boolean;
+  } | null;
+  // The building's SingleEntityReceptacle (EXPORT_SCHEMA.md "Receptacles").
+  receptacle?: {
+    type: string;
+    depositTags?: string[];
+    direction: string;
+    rotatable: boolean;
+    requiredTag?: string;
+    plantedWild?: boolean;
+    // Every prefab id the receptacle's side screen offers, sorted.
+    acceptedEntities?: string[];
+  };
+
   // Steam workshop id of the mod that registered this building; absent ⇒ vanilla
   // (never emitted as null). Stable key for grouping/filtering/tagging.
   mod?: string;
@@ -370,4 +427,60 @@ export interface BEntity2024 {
 
 export interface BEntitiesFile2024 extends BExport2024Meta {
   entities: BEntity2024[];
+}
+
+// ---------------------------------------------------------------------------
+// items.json
+// ---------------------------------------------------------------------------
+
+// One pickupable prefab: an egg or a seed. Only what the receptacle catalogue
+// reads is typed.
+export interface BItem2024 {
+  name: string; // prefab id
+  nameString: string; // rich-text display name
+  // Seeds only (OniExtract2024 #30).
+  plantableSeed?: {
+    // The plant it grows into: an entities.json prefab id.
+    plantId: string;
+    direction?: string;
+  } | null;
+}
+
+export interface BItemsFile2024 extends BExport2024Meta {
+  eggs: (BItem2024 | null)[] | null;
+  seeds: (BItem2024 | null)[] | null;
+}
+
+// ---------------------------------------------------------------------------
+// building_facades.json / artable_stages.json (OniExtract2024 #35)
+// ---------------------------------------------------------------------------
+
+interface BPermit2024 {
+  // The id a blueprint stores (BuildingFacade.CurrentFacade / Artable.CurrentStage).
+  // Unique across both files.
+  id: string;
+  prefabId: string;
+  name: string;
+  // The game's inventory icon, relative to the export folder; null when none.
+  sprite: string | null;
+  // The hi-res render ("facade_image/<id>.png") and where it sits over the
+  // building's footprint, in cells (the uiImageRect convention). Both omitted
+  // for a skin the image tool could not render.
+  image?: string;
+  imageRect?: { x: number; y: number; w: number; h: number };
+}
+
+export type BBuildingFacade2024 = BPermit2024;
+
+export interface BArtableStage2024 extends BPermit2024 {
+  // "Bad", "Okay" or "Great"; null while the artwork awaits art.
+  quality: string | null;
+}
+
+export interface BBuildingFacadesFile2024 extends BExport2024Meta {
+  facades: BBuildingFacade2024[];
+}
+
+export interface BArtableStagesFile2024 extends BExport2024Meta {
+  stages: BArtableStage2024[];
 }

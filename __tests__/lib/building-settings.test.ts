@@ -12,6 +12,7 @@ import {
   encodeTagSet,
   FILTERABLE_BUILDINGS,
   formatBuildingDataEntry,
+  GameItem,
   getCreatableSettingDefaults,
   isKnownSettingsKey,
   OniItem,
@@ -75,8 +76,6 @@ describe('building-settings catalogue', function () {
       'AccessControl',
       'FlatTagFilterable',
       'LogicClusterLocationSensor',
-      'BuildingFacade',
-      'Artable',
       'ISingleSliderControl',
     ])
       expect(isKnownSettingsKey(key)).to.equal(false);
@@ -176,10 +175,16 @@ describe('building-settings catalogue', function () {
       }
     });
 
-    it('shows a planter\'s seed tag read-only, with the toggle editable', () => {
+    it('shows a planter\'s seed by its stored id when no catalogue names it', () => {
+      // The tag is picked from what the export says the building accepts
+      // (type 'entity'), never typed; the mutation stays read-only.
       const descriptors = SETTINGS_CATALOG.SingleEntityReceptacle;
-      expect(descriptors.find(d => d.field == 'requestedEntityTag')!.readOnly).to.equal(true);
+      expect(descriptors.find(d => d.field == 'requestedEntityTag')!.type).to.equal('entity');
+      expect(
+        descriptors.find(d => d.field == 'requestedEntityAdditionalFilterTag')!.readOnly
+      ).to.equal(true);
       expect(descriptors.find(d => d.field == 'autoReplaceEntity')!.readOnly).to.equal(undefined);
+      GameItem.init();
       expect(
         formatBuildingDataEntry({
           Key: 'SingleEntityReceptacle',

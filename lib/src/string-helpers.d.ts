@@ -4,5 +4,7 @@ export declare class StringHelpers {
     static flatIconUrl(name: string): string;
     static iconPartUrl(prefabId: string, name: string): string;
     static iconThumbUrl(name: string): string;
+    static skinImageUrl(skinId: string): string;
+    static skinThumbUrl(skinId: string): string;
 }
 //# sourceMappingURL=string-helpers.d.ts.map

@@ -261,3 +261,78 @@ export function thresholdSensorSpec(prefabId: string): ThresholdSensorSpec | und
     ? THRESHOLD_SENSORS[prefabId]
     : undefined;
 }
+
+// What the game export says about one building's IThresholdSwitch
+// (BuildingSettingsInfo.thresholdSwitch).
+export interface ExportedThresholdSwitch {
+  storedUnit?: string;
+  rangeMin: number;
+  rangeMax: number;
+  defaultThreshold: number;
+  defaultActivateAbove: boolean;
+  valueName?: string;
+}
+
+// How a threshold is shown for each unit the export says it is stored in
+// (OniExtract2024 `thresholdSwitch.storedUnit`), for a sensor the table above
+// does not list: a mod's, or one a game update added. The stored unit is shown
+// as it is except kelvin, which the site shows in Celsius everywhere. A sensor
+// whose side screen converts further (the Atmo Sensor shows grams for its kg)
+// needs its own entry above; without one the number is still right, in kg.
+type UnitDisplay = Pick<
+  ThresholdSensorSpec,
+  'label' | 'unitSuffix' | 'displayScale' | 'displayOffset' | 'step' | 'decimals'
+>;
+const plainUnit = (label: string, unitSuffix: string, decimals = 0): UnitDisplay => ({
+  label,
+  unitSuffix,
+  displayScale: 1,
+  displayOffset: 0,
+  step: 1,
+  decimals,
+});
+export const STORED_UNIT_DISPLAY: Record<string, UnitDisplay> = {
+  kelvin: { ...plainUnit('Temperature', '°C', 2), displayOffset: KELVIN_OFFSET },
+  kg: plainUnit('Mass', 'kg', 1),
+  germs: plainUnit('Germs', 'germs'),
+  lux: plainUnit('Light', 'lux'),
+  rads: plainUnit('Radiation', 'rads'),
+  radbolts: plainUnit('Radbolt', 'radbolts'),
+  watts: plainUnit('Wattage', 'W'),
+  count: plainUnit('Count', ''),
+};
+
+// The spec for one building once the export is taken into account. The range and
+// a new sensor's own values are the game's whenever the export has them; how the
+// number is shown comes from the table above, else from the stored unit, else it
+// is a bare number under the game's own name for it.
+export function thresholdSpecWithExport(
+  prefabId: string,
+  exported: ExportedThresholdSwitch | undefined
+): ThresholdSensorSpec | undefined {
+  const listed = thresholdSensorSpec(prefabId);
+  if (exported == null) return listed;
+
+  const byUnit =
+    exported.storedUnit != null &&
+    Object.prototype.hasOwnProperty.call(STORED_UNIT_DISPLAY, exported.storedUnit)
+      ? STORED_UNIT_DISPLAY[exported.storedUnit]
+      : undefined;
+  const display: UnitDisplay =
+    listed ??
+    (byUnit != null
+      ? { ...byUnit, label: exported.valueName || byUnit.label }
+      : plainUnit(exported.valueName || 'Threshold', '', 2));
+  return {
+    label: display.label,
+    unitSuffix: display.unitSuffix,
+    displayScale: display.displayScale,
+    displayOffset: display.displayOffset,
+    step: display.step,
+    decimals: display.decimals,
+    storedMin: exported.rangeMin,
+    storedMax: exported.rangeMax,
+    defaultThreshold: exported.defaultThreshold,
+    defaultActivateAbove: exported.defaultActivateAbove,
+  };
+}

@@ -9,6 +9,8 @@ import {
   SettingFieldDescriptor,
   toDisplayValue,
 } from './settings-catalog';
+import { GameItem } from '../../b-export/b-game-item';
+import { BuildingSkin } from '../../b-export/b-building-skin';
 
 const CYCLE_SECONDS = 600;
 
@@ -47,6 +49,14 @@ function formatFieldValue(
       return (descriptor.invert ? !raw : raw) ? 'On' : 'Off';
     case 'string':
       return raw == null || raw === '' ? '—' : String(raw);
+    case 'entity':
+      // The seed, egg or item by its game name when the catalogue has it (a
+      // mod's, or a newer game's, shows as the id the blueprint stores). The
+      // empty string is the mod's "nothing requested".
+      if (raw == null || raw === '') return 'Nothing';
+      return GameItem.get(String(raw))?.name ?? String(raw);
+    case 'skin':
+      return BuildingSkin.get(String(raw))?.name ?? String(raw);
     case 'tagSet': {
       // Raw tag names, like 'element' above: resolving an id to a display name
       // is the frontend's job, and most of these are not elements at all (a

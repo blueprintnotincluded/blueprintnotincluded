@@ -18,6 +18,8 @@ import {
   SpriteModifier,
   ImageSource,
   TerrainFeature,
+  GameItem,
+  BuildingSkin,
 } from '../lib/index';
 
 class App {
@@ -59,6 +61,13 @@ class App {
 
     TerrainFeature.init();
     TerrainFeature.load(json.terrainFeatures);
+
+    // What receptacles hold and what buildings wear: named by the settings a
+    // blueprint stores, never placed on their own.
+    GameItem.init();
+    GameItem.load(json.items);
+    BuildingSkin.init();
+    BuildingSkin.load(json.skins);
 
     // initialize database
     this.db = new Database();

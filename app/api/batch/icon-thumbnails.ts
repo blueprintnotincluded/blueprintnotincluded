@@ -25,8 +25,8 @@ export interface ThumbnailStats {
   removed: number;
 }
 
-export async function renderIconThumbnail(pngFile: string): Promise<Buffer> {
-  return sharp(pngFile)
+export async function renderIconThumbnail(imageFile: string): Promise<Buffer> {
+  return sharp(imageFile)
     .resize({
       width: THUMB_MAX_PX,
       height: THUMB_MAX_PX,
@@ -38,21 +38,24 @@ export async function renderIconThumbnail(pngFile: string): Promise<Buffer> {
 }
 
 /**
- * Bring `destDir` to exactly one `<name>.webp` per `<name>.png` in `srcDir`.
+ * Bring `destDir` to exactly one `<name>.webp` per `<name>.png` in `srcDir`
+ * (or per `<name><sourceExt>`: the skin renders are WebP already).
  * `concurrency` bounds the number of sharp pipelines in flight.
  */
 export async function syncIconThumbnails(
   srcDir: string,
   destDir: string,
-  concurrency = 8
+  concurrency = 8,
+  sourceExt = '.png'
 ): Promise<ThumbnailStats> {
   fs.mkdirSync(destDir, { recursive: true });
   const stats: ThumbnailStats = { written: 0, unchanged: 0, removed: 0 };
+  const thumbName = (file: string) => file.slice(0, -sourceExt.length) + THUMB_EXT;
   const sources = fs
     .readdirSync(srcDir)
-    .filter((f) => f.toLowerCase().endsWith('.png'))
+    .filter((f) => f.toLowerCase().endsWith(sourceExt))
     .sort();
-  const wanted = new Set(sources.map((f) => f.replace(/\.png$/i, THUMB_EXT)));
+  const wanted = new Set(sources.map(thumbName));
 
   for (const entry of fs.readdirSync(destDir)) {
     if (wanted.has(entry)) continue;
@@ -64,7 +67,7 @@ export async function syncIconThumbnails(
   const worker = async () => {
     while (next < sources.length) {
       const file = sources[next++];
-      const dest = path.join(destDir, file.replace(/\.png$/i, THUMB_EXT));
+      const dest = path.join(destDir, thumbName(file));
       const bytes = await renderIconThumbnail(path.join(srcDir, file));
       let same = false;
       try {

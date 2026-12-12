@@ -103,6 +103,58 @@ export interface BBuildingDef2024 {
         units: string;
         source: string;
     };
+    blueprintDataKeys?: string[];
+    thresholdSwitch?: {
+        storedUnit?: string;
+        rangeMin: number;
+        rangeMax: number;
+        defaultThreshold: number;
+        defaultActivateAboveThreshold: boolean;
+        titleKey?: string;
+        valueNameKey?: string;
+    };
+    filterable?: {
+        elementState: string;
+        defaultSelectedTag?: string;
+    };
+    spaceHeater?: {
+        minPowerWatts: number;
+        maxPowerWatts: number;
+        defaultPowerWatts: number;
+        sliderShown: boolean;
+    };
+    activationRange?: {
+        minValue: number;
+        maxValue: number;
+        wholeNumbers: boolean;
+        defaultActivateValue: number;
+        defaultDeactivateValue: number;
+        activateLabelKey?: string;
+        deactivateLabelKey?: string;
+    };
+    turboMode?: {
+        defaultOn: boolean;
+        powerWatts: number;
+        turboPowerWatts: number;
+    };
+    suitLocker?: {
+        defaultIsConfigured: boolean;
+        defaultIsWaitingForSuit: boolean;
+    };
+    treeFilterable?: {
+        storageFilters?: string[] | null;
+        onlyFetchMarkedItems?: boolean;
+        addedAtSpawn?: boolean;
+    } | null;
+    receptacle?: {
+        type: string;
+        depositTags?: string[];
+        direction: string;
+        rotatable: boolean;
+        requiredTag?: string;
+        plantedWild?: boolean;
+        acceptedEntities?: string[];
+    };
     mod?: string;
     modTitle?: string;
     offlineMerged?: true;
@@ -237,4 +289,40 @@ export interface BEntity2024 {
 export interface BEntitiesFile2024 extends BExport2024Meta {
     entities: BEntity2024[];
 }
+export interface BItem2024 {
+    name: string;
+    nameString: string;
+    plantableSeed?: {
+        plantId: string;
+        direction?: string;
+    } | null;
+}
+export interface BItemsFile2024 extends BExport2024Meta {
+    eggs: (BItem2024 | null)[] | null;
+    seeds: (BItem2024 | null)[] | null;
+}
+interface BPermit2024 {
+    id: string;
+    prefabId: string;
+    name: string;
+    sprite: string | null;
+    image?: string;
+    imageRect?: {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+    };
+}
+export type BBuildingFacade2024 = BPermit2024;
+export interface BArtableStage2024 extends BPermit2024 {
+    quality: string | null;
+}
+export interface BBuildingFacadesFile2024 extends BExport2024Meta {
+    facades: BBuildingFacade2024[];
+}
+export interface BArtableStagesFile2024 extends BExport2024Meta {
+    stages: BArtableStage2024[];
+}
+export {};
 //# sourceMappingURL=b-export-2024.d.ts.map
