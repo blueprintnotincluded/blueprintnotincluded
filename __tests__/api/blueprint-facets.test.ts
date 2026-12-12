@@ -204,6 +204,18 @@ describe('Blueprint facet counts', function () {
       expect(secure.status).to.equal(200);
       expect(secure.body.total).to.equal(anon.body.total);
     });
+
+    it('caches anonymous counts at the edge only, and never a logged-in viewer\'s', async function () {
+      const anon = await facets();
+      expect(anon.headers['cache-control']).to.equal('public, no-cache');
+      expect(anon.headers['cdn-cache-control']).to.equal(
+        'public, s-maxage=300, stale-while-revalidate=1800'
+      );
+
+      const secure = await facetsSecure({}, authToken);
+      expect(secure.headers['cache-control']).to.equal('no-store');
+      expect(secure.headers['cdn-cache-control']).to.equal(undefined);
+    });
   });
 
   describe('BLUEPRINT_FACETS_ENABLED kill switch', function () {
