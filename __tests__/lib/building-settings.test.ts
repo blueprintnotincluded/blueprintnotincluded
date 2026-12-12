@@ -903,8 +903,10 @@ describe('threshold sensors against the game database', function () {
     const blueprint = new Blueprint();
     blueprint.blueprintItems = [item];
     const exported = blueprint.toBniBlueprint('threshold');
+    // "Below" is what a new Atmo Sensor holds in game: the export's default,
+    // not the hand table's neutral `true`.
     expect(exported.buildings![0].buildingData).to.deep.equal([
-      { Key: 'IThresholdSwitch', Value: { Threshold: 1.5, ActivateAboveThreshold: true } },
+      { Key: 'IThresholdSwitch', Value: { Threshold: 1.5, ActivateAboveThreshold: false } },
     ]);
   });
 
@@ -1278,8 +1280,8 @@ describe('range-carrying settings (Prioritizable, Door, Valve, LimitValve, capac
     expect(OniItem.getOniItem('BunkerDoor').settings!.door!.allowAutoControl).to.equal(false);
     expect(OniItem.getOniItem('StorageLocker').settings!.prioritizable).to.equal(true);
     expect(OniItem.getOniItem('StorageLocker').settings!.userNameable).to.equal(true);
-    // A wire accepts none of them.
-    expect(OniItem.getOniItem('Wire').settings).to.equal(undefined);
+    // A wire accepts none of them: all it carries is the list of its Keys.
+    expect(Object.keys(OniItem.getOniItem('Wire').settings ?? {})).to.deep.equal(['dataKeys']);
   });
 
   describe('Prioritizable', () => {
