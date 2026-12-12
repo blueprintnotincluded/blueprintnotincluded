@@ -5,6 +5,7 @@ import {
   DrawHelpers,
   ElementState,
   stripNoteMarkup,
+  versionedAssetUrl,
 } from "../../../../../../../lib/index";
 
 // The High Pressure Gas Vent overpressures at 20 kg, the most any building
@@ -99,7 +100,9 @@ export class ElementNoteEditorComponent {
   }
 
   get markerUrl(): string {
-    return "assets/images/notes/" + (this.markerName ?? "note") + ".png";
+    return versionedAssetUrl(
+      "assets/images/notes/" + (this.markerName ?? "note") + ".png",
+    );
   }
 
   get markerTint(): string {

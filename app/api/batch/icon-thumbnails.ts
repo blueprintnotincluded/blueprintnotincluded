@@ -15,6 +15,7 @@
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
+import { regenerateAssetVersions } from './asset-versions';
 
 export const THUMB_MAX_PX = 128;
 export const THUMB_EXT = '.webp';
@@ -105,8 +106,10 @@ export async function syncSiteIconThumbnails(
 }
 
 if (require.main === module) {
-  syncSiteIconThumbnails().catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
+  syncSiteIconThumbnails()
+    .then(() => regenerateAssetVersions())
+    .catch((error) => {
+      console.error(error);
+      process.exitCode = 1;
+    });
 }

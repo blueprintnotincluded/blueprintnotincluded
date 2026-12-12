@@ -190,7 +190,7 @@ export class Routes {
     app.use(
       express.static(path.join(__dirname, 'public'), {
         setHeaders: (res, filePath) => {
-          const cacheControl = staticCacheControl(filePath);
+          const cacheControl = staticCacheControl(filePath, res.req.query.v);
           if (cacheControl != null) res.setHeader('Cache-Control', cacheControl);
         },
       })
