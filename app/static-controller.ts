@@ -56,6 +56,8 @@ const HASHED_DATABASE_ZIP = /\/assets\/database\/database-2024-[0-9a-f]{16}\.zip
 const LONG_LIVED_ASSET_DIRS = [
   'assets/ui_image/',
   'assets/ui_thumb/',
+  'assets/skin_image/',
+  'assets/skin_thumb/',
   'assets/connection_sprites/',
   'assets/images/',
   'assets/fonts/',

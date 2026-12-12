@@ -15,7 +15,10 @@
 // and a column of fire poles is now one pole.
 // 5: the Open Graph image sits on the board ground and cell grid instead of
 // plain white.
-export const PREVIEW_RENDER_VERSION = 5;
+// 6: skins and artworks. A building whose blueprint stores a skin
+// (`BuildingFacade`) or an artwork (`Artable`) is drawn wearing it; images
+// rendered before drew the building's own icon.
+export const PREVIEW_RENDER_VERSION = 6;
 
 export type PreviewImageVariant = 'card.webp' | 'hero.webp' | 'og.png';
 
