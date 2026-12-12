@@ -6,6 +6,12 @@ import { BlueprintService } from "src/app/module-blueprint/services/blueprint-se
 import {
   BlueprintItem,
   BuildableElement,
+  BuildingSettingsInfo,
+  BuildingSkin,
+  GameItem,
+  ImageSource,
+  OniItem,
+  SKIN_STORAGE,
   getCreatableSettingDefaults,
   redundantEchoField,
 } from "../../../../../../../lib/index";
@@ -35,7 +41,30 @@ describe("BuildingSettingsComponent", () => {
     component = fixture.componentInstance;
   });
 
+  // What the game export says about the buildings a case is about. The panel
+  // reads it through OniItem, which no spec here loads, so a case that needs it
+  // puts just those buildings in place.
+  let savedOniItems: typeof OniItem.oniItemsMap;
+  function withExportSettings(settings: Record<string, BuildingSettingsInfo>) {
+    OniItem.oniItemsMap = new Map(
+      Object.entries(settings).map(([id, info]) => [
+        id,
+        { id, settings: info } as unknown as OniItem,
+      ]),
+    );
+  }
+
+  beforeEach(() => {
+    savedOniItems = OniItem.oniItemsMap;
+    ImageSource.init();
+    GameItem.init();
+    BuildingSkin.init();
+  });
+
   afterEach(() => {
+    OniItem.oniItemsMap = savedOniItems;
+    GameItem.init();
+    BuildingSkin.init();
     vi.restoreAllMocks();
   });
 
@@ -43,6 +72,31 @@ describe("BuildingSettingsComponent", () => {
     return {
       id,
       buildingData,
+      oniItem: { thumbUrl: `assets/ui_thumb/${id}.webp` },
+      // The real BlueprintItem's skin accessors, on this stand-in's data.
+      storedSkinId: function (this: any, kind: "facade" | "artwork") {
+        const { key, field } = SKIN_STORAGE[kind];
+        const stored = this.buildingData?.find((e: any) => e.Key == key)
+          ?.Value?.[field];
+        return typeof stored == "string" && stored !== "" ? stored : undefined;
+      },
+      setSkin: vi.fn(function (
+        this: any,
+        kind: "facade" | "artwork",
+        skinId: string | null,
+      ) {
+        const { key, field } = SKIN_STORAGE[kind];
+        const others = (this.buildingData ?? []).filter(
+          (e: any) => e.Key != key,
+        );
+        const before = this.storedSkinId(kind) ?? null;
+        if (before === skinId) return false;
+        this.buildingData =
+          skinId == null
+            ? others
+            : [...others, { Key: key, Value: { [field]: skinId } }];
+        return true;
+      }),
       setBuildingSetting: vi.fn(function (
         this: any,
         key: string,
@@ -1533,6 +1587,310 @@ describe("BuildingSettingsComponent", () => {
       expect(component.rows).toEqual([]);
       expect(component.otherKeys).toEqual([]);
       expect(fixture.nativeElement.querySelector("fieldset")).toBeNull();
+    });
+  });
+
+  // What a receptacle holds, picked from what the export says it accepts.
+  describe("receptacle rows with the export's accepted entities", () => {
+    const farmTile: BuildingSettingsInfo = {
+      dataKeys: ["SingleEntityReceptacle"],
+      receptacle: {
+        type: "PlantablePlot",
+        direction: "Top",
+        rotatable: true,
+        acceptedEntities: ["PrickleFlowerSeed", "BasicSingleHarvestPlantSeed"],
+      },
+    };
+    const planted = (requestedEntityTag: string) => [
+      {
+        Key: "SingleEntityReceptacle",
+        Value: {
+          requestedEntityTag,
+          requestedEntityAdditionalFilterTag: "",
+          autoReplaceEntity: false,
+        },
+      },
+    ];
+
+    beforeEach(() => {
+      withExportSettings({ FarmTile: farmTile });
+      GameItem.load([
+        { id: "PrickleFlowerSeed", name: "Blossom Seed", kind: "seed" },
+        {
+          id: "BasicSingleHarvestPlantSeed",
+          name: "Mealwood Seed",
+          kind: "seed",
+        },
+      ]);
+    });
+
+    it("offers an unset plot its own row, and sets it to an empty one", () => {
+      setItem("FarmTile", undefined);
+      expect(component.primaryUnsetLabel).toBe("Planted");
+
+      component.setPrimary();
+      expect(component.blueprintItem.buildingData).toEqual(planted(""));
+      expect(emitBlueprintChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows the seed by name with its picture, as a button that opens the picker", () => {
+      setItem("FarmTile", planted("PrickleFlowerSeed"));
+
+      const row = component.rows[0];
+      expect([row.type, row.label, row.entityLabel]).toEqual([
+        "entity",
+        "Planted",
+        "Blossom Seed",
+      ]);
+      expect(row.entityThumbUrl).toBe("assets/ui_thumb/PrickleFlowerSeed.webp");
+      // Nothing first, then what the tile accepts by name.
+      expect(row.entityChoices!.map((choice) => choice.label)).toEqual([
+        "Nothing",
+        "Blossom Seed",
+        "Mealwood Seed",
+      ]);
+
+      const button = fixture.nativeElement.querySelector(
+        "button.building-setting-element",
+      ) as HTMLButtonElement;
+      expect(button.textContent).toContain("Blossom Seed");
+      expect(button.querySelector("img")!.getAttribute("src")).toBe(
+        "assets/ui_thumb/PrickleFlowerSeed.webp",
+      );
+    });
+
+    it("writes the picked seed, and an empty string for Nothing", () => {
+      setItem("FarmTile", planted("PrickleFlowerSeed"));
+      component.openEntityPicker(component.rows[0], new Event("click"));
+      expect(component.choicePicker!.selectedId).toBe("PrickleFlowerSeed");
+
+      component.onChoicePicked(component.choicePicker!.choices[2]);
+      expect(component.blueprintItem.setBuildingSetting).toHaveBeenCalledWith(
+        "SingleEntityReceptacle",
+        "requestedEntityTag",
+        "BasicSingleHarvestPlantSeed",
+      );
+
+      component.openEntityPicker(component.rows[0], new Event("click"));
+      component.onChoicePicked(component.choicePicker!.choices[0]);
+      expect(
+        component.blueprintItem.setBuildingSetting,
+      ).toHaveBeenLastCalledWith(
+        "SingleEntityReceptacle",
+        "requestedEntityTag",
+        "",
+      );
+      expect(emitBlueprintChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not write when the choice in force is picked again", () => {
+      setItem("FarmTile", planted("PrickleFlowerSeed"));
+      component.openEntityPicker(component.rows[0], new Event("click"));
+      component.onChoicePicked(component.choicePicker!.choices[1]);
+      expect(component.blueprintItem.setBuildingSetting).not.toHaveBeenCalled();
+      expect(emitBlueprintChanged).not.toHaveBeenCalled();
+    });
+
+    it("keeps a stored seed the tile is not offered, by its id, in the list", () => {
+      setItem("FarmTile", planted("Mod_StrangeSeed"));
+      const row = component.rows[0];
+      expect(row.entityLabel).toBe("Mod_StrangeSeed");
+      expect(row.entityChoices!.map((choice) => choice.id)).toEqual([
+        null,
+        "PrickleFlowerSeed",
+        "BasicSingleHarvestPlantSeed",
+        "Mod_StrangeSeed",
+      ]);
+    });
+
+    it("shows an empty plot as Nothing, with no picture", () => {
+      setItem("FarmTile", planted(""));
+      const row = component.rows[0];
+      expect(row.entityLabel).toBe("Nothing");
+      expect(row.entityThumbUrl).toBeUndefined();
+      expect(
+        fixture.nativeElement.querySelector(
+          "button.building-setting-element img",
+        ),
+      ).toBeNull();
+    });
+  });
+
+  // Skins and artworks: rows that exist without their Key, because the
+  // building's own look is the Key being absent.
+  describe("skin and artwork rows", () => {
+    beforeEach(() => {
+      BuildingSkin.load([
+        {
+          id: "Bed_canopy",
+          prefabId: "Bed",
+          name: "Canopy Cot",
+          kind: "facade",
+          imageRect: { x: 0, y: 0, w: 2, h: 2 },
+        },
+        { id: "Bed_plain", prefabId: "Bed", name: "Plain Cot", kind: "facade" },
+        {
+          id: "Canvas_Bad",
+          prefabId: "Canvas",
+          name: "Doodle",
+          kind: "artwork",
+          quality: "Bad",
+          imageRect: { x: 0, y: 0, w: 2, h: 2 },
+        },
+      ]);
+    });
+
+    it("offers a building with skins its Skin row while nothing is stored", () => {
+      setItem("Bed", undefined);
+
+      expect(component.hasSettings).toBe(true);
+      expect(component.skinRows.map((row) => [row.label, row.text])).toEqual([
+        ["Skin", "Default"],
+      ]);
+      const [own, canopy, plain] = component.skinRows[0].choices;
+      expect([own.id, own.thumbUrl]).toEqual([
+        null,
+        "assets/ui_thumb/Bed.webp",
+      ]);
+      expect([canopy.label, canopy.thumbUrl]).toEqual([
+        "Canopy Cot",
+        "assets/skin_thumb/Bed_canopy.webp",
+      ]);
+      // No render in the export: listed by name, with no picture to ask for.
+      expect([plain.label, plain.thumbUrl]).toEqual(["Plain Cot", undefined]);
+
+      const button = fixture.nativeElement.querySelector(
+        "button.building-setting-skin",
+      ) as HTMLButtonElement;
+      expect(button.textContent).toContain("Default");
+    });
+
+    it("shows nothing for a building with no skins and none stored", () => {
+      setItem("Wire", undefined);
+      expect(component.skinRows).toEqual([]);
+      expect(fixture.nativeElement.querySelector("fieldset")).toBeNull();
+    });
+
+    it("names the stored skin, and does not repeat it as a settings row or a preserved key", () => {
+      setItem("Bed", [
+        { Key: "BuildingFacade", Value: { CurrentFacade: "Bed_canopy" } },
+      ]);
+      expect(component.skinRows[0].text).toBe("Canopy Cot");
+      expect(component.skinRows[0].thumbUrl).toBe(
+        "assets/skin_thumb/Bed_canopy.webp",
+      );
+      expect(component.rows).toEqual([]);
+      expect(component.otherKeys).toEqual([]);
+    });
+
+    it("sets the picked skin and goes back to the building's own look on Default", () => {
+      setItem("Bed", undefined);
+      component.openSkinPicker(component.skinRows[0], new Event("click"));
+      expect(component.choicePicker!.selectedId).toBeNull();
+
+      component.onChoicePicked(component.choicePicker!.choices[1]);
+      expect(component.blueprintItem.setSkin).toHaveBeenCalledWith(
+        "facade",
+        "Bed_canopy",
+      );
+      expect(component.blueprintItem.buildingData).toEqual([
+        { Key: "BuildingFacade", Value: { CurrentFacade: "Bed_canopy" } },
+      ]);
+      expect(emitBlueprintChanged).toHaveBeenCalledTimes(1);
+
+      fixture.detectChanges();
+      component.openSkinPicker(component.skinRows[0], new Event("click"));
+      component.onChoicePicked(component.choicePicker!.choices[0]);
+      expect(component.blueprintItem.buildingData).toEqual([]);
+      expect(emitBlueprintChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not commit when the look in force is picked again", () => {
+      setItem("Bed", undefined);
+      component.openSkinPicker(component.skinRows[0], new Event("click"));
+      component.onChoicePicked(component.choicePicker!.choices[0]);
+      expect(emitBlueprintChanged).not.toHaveBeenCalled();
+    });
+
+    it("keeps a stored skin the catalogue does not have, by id, and lets it be cleared", () => {
+      setItem("Bed", [
+        { Key: "BuildingFacade", Value: { CurrentFacade: "Mod_Bed_fancy" } },
+      ]);
+      const row = component.skinRows[0];
+      expect(row.text).toBe("Mod_Bed_fancy");
+      expect(row.choices.map((choice) => choice.id)).toEqual([
+        null,
+        "Bed_canopy",
+        "Bed_plain",
+        "Mod_Bed_fancy",
+      ]);
+    });
+
+    it("shows a stored skin on a building the catalogue has none for", () => {
+      setItem("Mod_Couch", [
+        { Key: "BuildingFacade", Value: { CurrentFacade: "Mod_Couch_red" } },
+      ]);
+      expect(component.skinRows.map((row) => row.text)).toEqual([
+        "Mod_Couch_red",
+      ]);
+    });
+
+    it("offers a canvas its artworks under their own label", () => {
+      setItem("Canvas", [
+        { Key: "Artable", Value: { CurrentStage: "Canvas_Bad" } },
+      ]);
+      expect(
+        component.skinRows.map((row) => [row.kind, row.label, row.text]),
+      ).toEqual([["artwork", "Artwork", "Doodle"]]);
+    });
+  });
+
+  describe("settings the export makes creatable", () => {
+    it("names a second creatable Key on its button instead of calling it automation", () => {
+      withExportSettings({
+        Thing: {
+          dataKeys: ["ITurboModeControl", "IActivationRangeTarget"],
+          turboMode: { defaultOn: false, powerWatts: 1, turboPowerWatts: 2 },
+          activationRange: {
+            minValue: 0,
+            maxValue: 100,
+            wholeNumbers: true,
+            defaultActivateValue: 100,
+            defaultDeactivateValue: 0,
+          },
+        },
+      });
+      setItem("Thing", undefined);
+
+      // Turbo mode is the primary Key, with its own (Not set) row.
+      expect(component.primaryUnsetLabel).toBe("Turbo mode");
+      expect(component.creatableSettings).toEqual([
+        { key: "IActivationRangeTarget", label: "Set Activation range" },
+      ]);
+    });
+
+    it("renders a suit dock's request as a two-way choice", () => {
+      setItem("SuitLocker", [
+        {
+          Key: "SuitLocker",
+          Value: { isConfigured: true, isWaitingForSuit: false },
+        },
+      ]);
+      const options = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          ".building-setting-toggle-option",
+        ),
+      ) as HTMLElement[];
+      expect(options.map((o) => o.textContent?.trim())).toEqual([
+        "Deliver Suit",
+        "Leave Empty",
+      ]);
+      component.onFieldInput(component.rows[1], true);
+      expect(component.blueprintItem.setBuildingSetting).toHaveBeenCalledWith(
+        "SuitLocker",
+        "isWaitingForSuit",
+        true,
+      );
     });
   });
 });

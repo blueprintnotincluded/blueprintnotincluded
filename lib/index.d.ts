@@ -28,6 +28,8 @@ export * from './src/b-export/b-export';
 export * from './src/b-export/b-export-2024';
 export * from './src/b-export/b-sprite-modifier';
 export * from './src/b-export/b-terrain-feature';
+export * from './src/b-export/b-game-item';
+export * from './src/b-export/b-building-skin';
 export * from './src/b-export/b-sprite-info';
 export * from './src/b-export/b-ui-screen';
 export * from './src/coms/blueprint-list-response';

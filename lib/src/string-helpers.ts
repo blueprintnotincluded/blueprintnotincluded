@@ -25,4 +25,14 @@ export class StringHelpers {
   public static iconThumbUrl(name: string): string {
     return 'assets/ui_thumb/' + name + '.webp';
   }
+
+  // A building skin's or artwork's art, at the scale of the building's own icon
+  // (app/api/batch/skin-images.ts), and its menu-sized rendition.
+  public static skinImageUrl(skinId: string): string {
+    return 'assets/skin_image/' + skinId + '.webp';
+  }
+
+  public static skinThumbUrl(skinId: string): string {
+    return 'assets/skin_thumb/' + skinId + '.webp';
+  }
 }

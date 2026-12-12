@@ -1,6 +1,11 @@
-import { THRESHOLD_SENSORS, thresholdSensorSpec } from './threshold-sensors';
+import {
+  THRESHOLD_SENSORS,
+  ThresholdSensorSpec,
+  thresholdSpecWithExport,
+} from './threshold-sensors';
 import { OniItem } from '../../oni-item';
 import { BuildingSettingsInfo } from '../../b-export/b-building';
+import { BuildingSkinKind, SKIN_STORAGE } from '../../b-export/b-building-skin';
 
 // Curated catalogue of the BlueprintsV2 `buildingData` component keys we
 // know how to display (and, from phase 3, edit) — spec/building-settings-plan.md
@@ -22,7 +27,14 @@ export type SettingFieldType =
   | 'string'
   | 'enum'
   | 'element'
-  | 'tagSet';
+  | 'tagSet'
+  // A prefab id chosen from what the building's receptacle accepts: the seed in
+  // a farm tile, the egg in an incubator (BuildingSettingsInfo.receptacle).
+  | 'entity'
+  // A building skin or artwork id (BuildingSkin). Never a row of the settings
+  // list: the panel gives skins a picker of their own, which also has to offer
+  // the building's own look, and that is the Key being absent.
+  | 'skin';
 
 export interface SettingFieldDescriptor {
   // Property name inside the component's `Value` object.
@@ -88,6 +100,12 @@ export interface SettingFieldDescriptor {
   // from FILTERABLE_BUILDINGS, since one `Filterable` catalogue entry serves
   // buildings of every phase.
   elementForceTag?: string;
+  // type: 'entity' only. The prefab ids the picker offers, filled in per prefab
+  // by resolveSettingDescriptors from the export's receptacle. Absent: nothing
+  // is known about what fits, and the stored id is shown without a picker.
+  entityOptions?: string[];
+  // type: 'skin' only.
+  skinKind?: BuildingSkinKind;
 }
 
 // The above/below choice every threshold sensor carries. It is a direction,
@@ -127,6 +145,11 @@ const USER_CAPACITY_KEY = 'IUserControlledCapacity';
 const STORAGE_TILE_KEY = 'StorageTile';
 const FILTERABLE_KEY = 'Filterable';
 const TREE_FILTERABLE_KEY = 'TreeFilterable';
+const TURBO_MODE_KEY = 'ITurboModeControl';
+const SUIT_LOCKER_KEY = 'SuitLocker';
+const SPACE_HEATER_KEY = 'SpaceHeater';
+const ACTIVATION_RANGE_KEY = 'IActivationRangeTarget';
+export const RECEPTACLE_KEY = 'SingleEntityReceptacle';
 
 // Buildings whose accepted-materials filter we can create from scratch. Kept
 // narrow on purpose: the *default* is verified (see below), but whether a given
@@ -191,10 +214,26 @@ export const FILTERABLE_BUILDINGS: Record<string, string> = {
   DevPumpSolid: 'Solid',
 };
 
+const ELEMENT_PHASES = ['Gas', 'Liquid', 'Solid'];
+
+// The export's `filterable.elementState` when the database has one for the
+// prefab -- which covers a mod's filter and whatever a game update adds -- and
+// the table above otherwise (no database loaded, or one from an older export).
 export function filterableBuildingForceTag(prefabId: string): string | undefined {
+  const exported = buildingSettingsInfo(prefabId)?.filterable?.elementState;
+  if (exported != null && ELEMENT_PHASES.includes(exported)) return exported;
   return Object.prototype.hasOwnProperty.call(FILTERABLE_BUILDINGS, prefabId)
     ? FILTERABLE_BUILDINGS[prefabId]
     : undefined;
+}
+
+// How a building's `IThresholdSwitch` is read: THRESHOLD_SENSORS for how the
+// number is shown, the export for its range and a new sensor's own values, and
+// the export alone for a sensor the table does not list. Never the Critter
+// Sensor, whose IThresholdSwitch only echoes its own Key (see below).
+export function thresholdSpecFor(prefabId: string): ThresholdSensorSpec | undefined {
+  if (prefabId == CRITTER_COUNT_SENSOR_ID) return undefined;
+  return thresholdSpecWithExport(prefabId, buildingSettingsInfo(prefabId)?.thresholdSwitch);
 }
 
 // Sensors extend `Switch`, so a copied one carries a stowaway `switchedOn`
@@ -203,7 +242,7 @@ export function filterableBuildingForceTag(prefabId: string): string | undefined
 // Switch, so this is a harmless no-op for them).
 function suppressesStowawaySwitch(prefabId: string): boolean {
   return (
-    thresholdSensorSpec(prefabId) != null ||
+    thresholdSpecFor(prefabId) != null ||
     prefabId == CRITTER_COUNT_SENSOR_ID ||
     filterableBuildingForceTag(prefabId) != null
   );
@@ -477,10 +516,13 @@ export const SETTINGS_CATALOG: Record<string, SettingFieldDescriptor[]> = {
   // was planted (or ordered) there, as the prefab tag the mod resolves with
   // TagManager.Create -- a plant's seed id (PrickleFlowerSeed), an egg, an item.
   // The handler reads all three fields and bails if any is missing, so the
-  // empty filter tag must survive an edit of the toggle. Read-only: the editor
-  // has no seed picker, and a mistyped tag silently orders nothing.
-  SingleEntityReceptacle: [
-    { field: 'requestedEntityTag', labelKey: 'Planted', type: 'string', readOnly: true },
+  // empty filter tag must survive an edit of the toggle. An empty string is
+  // "nothing requested": the handler writes one for an empty receptacle and
+  // places no order when it reads one. The tag is picked from what the export
+  // says the building accepts (entityOptions, filled in per prefab), never
+  // typed: a mistyped tag silently orders nothing. The mutation stays read-only.
+  [RECEPTACLE_KEY]: [
+    { field: 'requestedEntityTag', labelKey: 'Planted', type: 'entity' },
     {
       field: 'requestedEntityAdditionalFilterTag',
       labelKey: 'Mutation',
@@ -627,6 +669,40 @@ export const SETTINGS_CATALOG: Record<string, SettingFieldDescriptor[]> = {
   // player read every value backwards.
   Automatable: [
     { field: 'automationOnly', labelKey: 'Allow Manual Use', type: 'bool', invert: true },
+  ],
+
+  // --- Keys Blueprints Expanded has stored since 7.8 (read off the 7.9.2
+  // build: OniExtract2024 EXPORT_SCHEMA.md, "Blueprint settings"). ---
+
+  // Liquid Tepidizer and Space Cadet Centrifuge. Always stored. On the
+  // Tepidizer turbo IS the power level, and its `SpaceHeater` entry holds the
+  // same choice as a wattage: see TURBO_POWER_MIRROR.
+  [TURBO_MODE_KEY]: [{ field: 'IsTurboModeActive', labelKey: 'Turbo mode', type: 'bool' }],
+
+  // The suit docks. Both always stored. A new dock is unconfigured; the game's
+  // side screen then offers "Deliver Suit" (a Duplicant fetches one) and "Leave
+  // Empty" (the next suited Duplicant docks theirs), and either choice
+  // configures it. Two rows, as the two fields are stored, rather than one
+  // three-way control, so the row and the stored Value cannot disagree.
+  [SUIT_LOCKER_KEY]: [
+    { field: 'isConfigured', labelKey: 'Configured', type: 'bool' },
+    {
+      field: 'isWaitingForSuit',
+      labelKey: 'Suit',
+      type: 'bool',
+      booleanLabels: { whenTrue: 'Deliver Suit', whenFalse: 'Leave Empty' },
+    },
+  ],
+
+  // --- Skins and artworks. One id each; the Key is absent for the building's
+  // own look (the mod stores neither "DEFAULT_FACADE" nor "Default"). Catalogued
+  // so the hover card can name them and the panel does not count them as
+  // "other stored settings"; the panel edits them through its skin picker. ---
+  [SKIN_STORAGE.facade.key]: [
+    { field: SKIN_STORAGE.facade.field, labelKey: 'Skin', type: 'skin', skinKind: 'facade' },
+  ],
+  [SKIN_STORAGE.artwork.key]: [
+    { field: SKIN_STORAGE.artwork.field, labelKey: 'Artwork', type: 'skin', skinKind: 'artwork' },
   ],
 };
 
@@ -803,6 +879,49 @@ function withBuildingRange(
     );
   }
 
+  // The heater's slider range. A heater without a slider (the Liquid Tepidizer)
+  // has its power chosen by turbo mode, and its SpaceHeater entry only repeats
+  // that choice in watts: no row, like a sensor's stowaway Switch.
+  if (key == SPACE_HEATER_KEY && info.spaceHeater != null) {
+    const heater = info.spaceHeater;
+    if (!heater.sliderShown) return [];
+    return base.map(d =>
+      d.field == 'CurrentPowerConsumption'
+        ? { ...d, min: heater.minPowerWatts, max: heater.maxPowerWatts }
+        : d
+    );
+  }
+
+  // The range, its step and the game's own labels for the two values.
+  if (key == ACTIVATION_RANGE_KEY && info.activationRange != null) {
+    const range = info.activationRange;
+    const labels: Record<string, string | undefined> = {
+      ActivateValue: range.activateLabel,
+      DeactivateValue: range.deactivateLabel,
+    };
+    return base.map(d => ({
+      ...d,
+      labelKey: labels[d.field] || d.labelKey,
+      min: range.minValue,
+      max: range.maxValue,
+      ...(range.wholeNumbers ? { step: 1, decimals: 0 } : {}),
+    }));
+  }
+
+  // What the receptacle accepts, and what to call the thing in it.
+  if (key == RECEPTACLE_KEY && info.receptacle != null) {
+    const receptacle = info.receptacle;
+    return base.map(d =>
+      d.field == 'requestedEntityTag'
+        ? {
+            ...d,
+            labelKey: receptacleLabel(receptacle.type),
+            entityOptions: [...receptacle.acceptedEntities],
+          }
+        : d
+    );
+  }
+
   // A door that cannot be automated (the Bunker Door) is not offered Auto. A
   // stored Auto is still shown: the panel adds the current value to the choices.
   if (key == DOOR_KEY && info.door != null && !info.door.allowAutoControl)
@@ -816,7 +935,24 @@ function withBuildingRange(
   return base;
 }
 
-const RANGED_KEYS = [VALVE_KEY, LIMIT_VALVE_KEY, USER_CAPACITY_KEY, STORAGE_TILE_KEY, DOOR_KEY];
+const RANGED_KEYS = [
+  VALVE_KEY,
+  LIMIT_VALVE_KEY,
+  USER_CAPACITY_KEY,
+  STORAGE_TILE_KEY,
+  DOOR_KEY,
+  SPACE_HEATER_KEY,
+  ACTIVATION_RANGE_KEY,
+  RECEPTACLE_KEY,
+];
+
+// What a receptacle's occupant is called, by the game's receptacle class. A
+// plot is planted; an incubator holds an egg; a pedestal or shelf an item.
+export function receptacleLabel(receptacleType: string | undefined): string {
+  if (receptacleType == 'EggIncubator') return 'Egg';
+  if (receptacleType == null || receptacleType == 'PlantablePlot') return 'Planted';
+  return 'Item';
+}
 
 export function isKnownSettingsKey(key: string): boolean {
   return Object.prototype.hasOwnProperty.call(SETTINGS_CATALOG, key);
@@ -853,8 +989,10 @@ export function toStoredValue(descriptor: SettingFieldDescriptor, display: numbe
 //    not a sensor, so it keeps its editable row. (suppressesStowawaySwitch)
 //  - `Filterable` on an element sensor or Gas/Liquid Filter: the picker's phase
 //    filter (Gas/Liquid/Solid) is filled in from the prefab.
-//  - `Valve`, `LimitValve`, `IUserControlledCapacity`, `StorageTile`, `Door`: the
-//    bounds, unit and choices the export records for the prefab (withBuildingRange).
+//  - `Valve`, `LimitValve`, `IUserControlledCapacity`, `StorageTile`, `Door`,
+//    `SpaceHeater`, `IActivationRangeTarget`, `SingleEntityReceptacle`: the
+//    bounds, unit, labels and choices the export records for the prefab
+//    (withBuildingRange).
 export function resolveSettingDescriptors(
   prefabId: string,
   key: string
@@ -888,7 +1026,7 @@ export function resolveSettingDescriptors(
     );
   }
 
-  const spec = thresholdSensorSpec(prefabId);
+  const spec = thresholdSpecFor(prefabId);
   if (spec == null) return base;
 
   if (key != THRESHOLD_KEY) return base;
@@ -994,17 +1132,102 @@ for (const prefabId of Object.keys(FILTERABLE_BUILDINGS)) {
   forPrefab[FILTERABLE_KEY] = { SelectedTag: NONE_TAG };
 }
 
+// What a fresh building stores under each Key the export describes well enough
+// to write one from scratch: the Key is among those the building carries
+// (`dataKeys`), and every field of the Value is a default the export read off
+// the game. Creating such a Key therefore changes nothing until it is edited,
+// which is the bar CREATABLE_SETTINGS sets -- the export meets it for every
+// building at once, mods included, where the table above could only list the
+// ones checked by hand. Empty without a database, or with one from an export
+// older than OniExtract2024 #30.
+function exportedCreatableSettings(prefabId: string): Record<string, Record<string, any>> {
+  const info = buildingSettingsInfo(prefabId);
+  const carried = new Set(info?.dataKeys ?? []);
+  const creatable: Record<string, Record<string, any>> = {};
+  if (info == null || carried.size == 0) return creatable;
+
+  const threshold = thresholdSpecFor(prefabId);
+  if (carried.has(THRESHOLD_KEY) && info.thresholdSwitch != null && threshold != null)
+    creatable[THRESHOLD_KEY] = {
+      Threshold: threshold.defaultThreshold,
+      ActivateAboveThreshold: threshold.defaultActivateAbove,
+    };
+  if (carried.has(FILTERABLE_KEY) && filterableBuildingForceTag(prefabId) != null)
+    creatable[FILTERABLE_KEY] = { SelectedTag: NONE_TAG };
+  if (carried.has(TURBO_MODE_KEY) && info.turboMode != null)
+    creatable[TURBO_MODE_KEY] = { IsTurboModeActive: info.turboMode.defaultOn };
+  if (carried.has(SUIT_LOCKER_KEY) && info.suitLocker != null)
+    creatable[SUIT_LOCKER_KEY] = {
+      isConfigured: info.suitLocker.defaultIsConfigured,
+      isWaitingForSuit: info.suitLocker.defaultIsWaitingForSuit,
+    };
+  // Not the Liquid Tepidizer's: it has no power slider (see withBuildingRange).
+  if (carried.has(SPACE_HEATER_KEY) && info.spaceHeater?.sliderShown)
+    creatable[SPACE_HEATER_KEY] = { CurrentPowerConsumption: info.spaceHeater.defaultPowerWatts };
+  if (carried.has(ACTIVATION_RANGE_KEY) && info.activationRange != null)
+    creatable[ACTIVATION_RANGE_KEY] = {
+      ActivateValue: info.activationRange.defaultActivateValue,
+      DeactivateValue: info.activationRange.defaultDeactivateValue,
+    };
+  // An empty receptacle, exactly as the mod's own handler writes one: no
+  // request, no mutation filter (BlueprintsV2 DataTransfer_SingleEntityReceptacle
+  // turns an invalid tag into ""), and the component's default of not replacing
+  // its occupant.
+  if (carried.has(RECEPTACLE_KEY) && info.receptacle != null)
+    creatable[RECEPTACLE_KEY] = {
+      requestedEntityTag: '',
+      requestedEntityAdditionalFilterTag: '',
+      autoReplaceEntity: false,
+    };
+  return creatable;
+}
+
+// Every Key creatable from scratch on one prefab, with its defaults. The export
+// wins where both it and the hand-kept table have the Key: its values are the
+// game's own, where the table's threshold defaults were only neutral starting
+// points.
+function creatableSettingsFor(prefabId: string): Record<string, Record<string, any>> {
+  return { ...(CREATABLE_SETTINGS[prefabId] ?? {}), ...exportedCreatableSettings(prefabId) };
+}
+
 // The Keys creatable from scratch on a specific building prefab id.
 export function creatableSettingsKeysFor(prefabId: string): string[] {
-  const forPrefab = CREATABLE_SETTINGS[prefabId];
-  return forPrefab == null ? [] : Object.keys(forPrefab);
+  return Object.keys(creatableSettingsFor(prefabId));
 }
 
 export function getCreatableSettingDefaults(
   prefabId: string,
   key: string
 ): Record<string, any> | undefined {
-  return CREATABLE_SETTINGS[prefabId]?.[key];
+  return creatableSettingsFor(prefabId)[key];
+}
+
+// What one settings Key pins on one building, in a word or two: the label of
+// its "(Not set)" row and of the button that creates it. Null for a Key that
+// has no such name (the automation Keys, which the panel offers as a group).
+export function settingsKeyLabel(prefabId: string, key: string): string | null {
+  switch (key) {
+    case CRITTER_COUNT_SENSOR_ID:
+      return prefabId == CRITTER_COUNT_SENSOR_ID ? 'Critter count' : null;
+    case FILTERABLE_KEY:
+      return filterableBuildingForceTag(prefabId) != null ? 'Element' : null;
+    case TREE_FILTERABLE_KEY:
+      return 'Filter';
+    case THRESHOLD_KEY:
+      return thresholdSpecFor(prefabId)?.label ?? null;
+    case RECEPTACLE_KEY:
+      return receptacleLabel(buildingSettingsInfo(prefabId)?.receptacle?.type);
+    case TURBO_MODE_KEY:
+      return 'Turbo mode';
+    case SUIT_LOCKER_KEY:
+      return 'Suit delivery';
+    case SPACE_HEATER_KEY:
+      return 'Power';
+    case ACTIVATION_RANGE_KEY:
+      return 'Activation range';
+    default:
+      return null;
+  }
 }
 
 // Some prefabs keep their settings under one canonical Key that the panel
@@ -1012,18 +1235,37 @@ export function getCreatableSettingDefaults(
 // on the game's own defaults, which is a real state distinct from any stored
 // value. Threshold sensors -> `IThresholdSwitch` (labelled by the measured
 // quantity); the Critter Sensor -> its own Key; element sensors / filters ->
-// `Filterable`. Anything else -> null (every present Key is just an editable row).
+// `Filterable`; then, where the export gives the defaults, a receptacle's
+// occupant, turbo mode, the suit dock's request, a heater's power and an
+// activation range. Anything else -> null (every present Key is just an
+// editable row).
+//
+// Which Key is a building's primary one when it could create several: the first
+// of these it can create. The first four are the hand-kept cases in the order
+// they have always been tested; the rest are the Keys the export makes
+// creatable (exportedCreatableSettings).
+const PRIMARY_KEY_ORDER = [
+  CRITTER_COUNT_SENSOR_ID,
+  FILTERABLE_KEY,
+  TREE_FILTERABLE_KEY,
+  THRESHOLD_KEY,
+  RECEPTACLE_KEY,
+  TURBO_MODE_KEY,
+  SUIT_LOCKER_KEY,
+  SPACE_HEATER_KEY,
+  ACTIVATION_RANGE_KEY,
+];
+
 export function primarySettingsKey(
   prefabId: string
 ): { key: string; label: string } | null {
-  if (prefabId == CRITTER_COUNT_SENSOR_ID)
-    return { key: CRITTER_COUNT_SENSOR_ID, label: 'Critter count' };
-  if (filterableBuildingForceTag(prefabId) != null)
-    return { key: FILTERABLE_KEY, label: 'Element' };
-  if (TREE_FILTERABLE_BUILDINGS.includes(prefabId))
-    return { key: TREE_FILTERABLE_KEY, label: 'Filter' };
-  const spec = thresholdSensorSpec(prefabId);
-  return spec != null ? { key: THRESHOLD_KEY, label: spec.label } : null;
+  const creatable = creatableSettingsFor(prefabId);
+  for (const key of PRIMARY_KEY_ORDER) {
+    if (creatable[key] == null) continue;
+    const label = settingsKeyLabel(prefabId, key);
+    if (label != null) return { key, label };
+  }
+  return null;
 }
 
 // The Critter Sensor's `IThresholdSwitch` entry (present on every in-game copy)
@@ -1036,10 +1278,15 @@ export function primarySettingsKey(
 // rather than a branch per accessor, so "which field mirrors where" and "which
 // Keys are pure echoes of this one" cannot drift apart when a second carrier
 // turns up.
-const REDUNDANT_ECHOES: Record<
-  string,
-  Record<string, Record<string, { key: string; field: string }>>
-> = {
+interface SettingEcho {
+  key: string;
+  field: string;
+  // What the echo holds for a given value of the owning field, where it is not
+  // the same value.
+  map?: (value: any) => any;
+}
+
+const REDUNDANT_ECHOES: Record<string, Record<string, Record<string, SettingEcho>>> = {
   [CRITTER_COUNT_SENSOR_ID]: {
     [CRITTER_COUNT_SENSOR_ID]: {
       countThreshold: { key: THRESHOLD_KEY, field: 'Threshold' },
@@ -1048,6 +1295,28 @@ const REDUNDANT_ECHOES: Record<
   },
 };
 
+// The echoes of one Key on one prefab: the table above, plus the one the export
+// describes. On a heater whose power is chosen by turbo mode alone (the Liquid
+// Tepidizer: a `spaceHeater` with no slider), the `SpaceHeater` entry stores
+// that same choice as a wattage -- turbo on is the turbo wattage, off the
+// ordinary one -- and the mod applies both Keys. Left stale, the wattage would
+// undo an edit of the toggle.
+function echoesFor(prefabId: string, key: string): Record<string, SettingEcho> | undefined {
+  const listed = REDUNDANT_ECHOES[prefabId]?.[key];
+  if (listed != null) return listed;
+  if (key != TURBO_MODE_KEY) return undefined;
+  const info = buildingSettingsInfo(prefabId);
+  const turbo = info?.turboMode;
+  if (turbo == null || info?.spaceHeater == null || info.spaceHeater.sliderShown) return undefined;
+  return {
+    IsTurboModeActive: {
+      key: SPACE_HEATER_KEY,
+      field: 'CurrentPowerConsumption',
+      map: on => (on ? turbo.turboPowerWatts : turbo.powerWatts),
+    },
+  };
+}
+
 // The echo field for a given own-Key field, or null when there is nothing to
 // mirror.
 export function redundantEchoField(
@@ -1055,7 +1324,21 @@ export function redundantEchoField(
   key: string,
   field: string
 ): { key: string; field: string } | null {
-  return REDUNDANT_ECHOES[prefabId]?.[key]?.[field] ?? null;
+  const echo = echoesFor(prefabId, key)?.[field];
+  return echo != null ? { key: echo.key, field: echo.field } : null;
+}
+
+// What to write into an existing echo when `field` of `key` is set to `value`:
+// the same value, except where the echo stores it in another form.
+export function redundantEchoWrite(
+  prefabId: string,
+  key: string,
+  field: string,
+  value: any
+): { key: string; field: string; value: any } | null {
+  const echo = echoesFor(prefabId, key)?.[field];
+  if (echo == null) return null;
+  return { key: echo.key, field: echo.field, value: echo.map != null ? echo.map(value) : value };
 }
 
 // Every Key that exists only to echo `key` on this prefab — i.e. every Key that
@@ -1075,7 +1358,7 @@ export function redundantEchoField(
 // an uncatalogued target — whose field set we cannot see, so cannot vouch for —
 // is likewise left alone.
 export function redundantEchoKeysFor(prefabId: string, key: string): string[] {
-  const fields = REDUNDANT_ECHOES[prefabId]?.[key];
+  const fields = echoesFor(prefabId, key);
   if (fields == null) return [];
 
   const mirrored = new Map<string, Set<string>>();

@@ -64,6 +64,20 @@
   border-color: var(--p-primary-color);
 }
 
+/* The picture on a receptacle or skin row's button: the seed, the egg, the
+   building in the skin it wears. Sized to the row, like an element's icon. */
+.building-setting-thumb {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+/* A skin's name can be long ("Puft-Tastic Cuddle Pillow"); it wraps inside the
+   button rather than pushing the row past the panel. */
+.building-setting-skin {
+  max-width: 170px;
+  text-align: left;
+}
+
 /* An accepted-materials filter: a stack of chips with Add on its own line
    beneath them. It is the one control here that is a list rather than a single
    value, so it runs down the row instead of across it -- Add sitting after the

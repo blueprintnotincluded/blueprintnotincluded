@@ -95,6 +95,54 @@ export interface BuildingSettingsInfo {
         units: string;
         source: string;
     };
+    dataKeys?: string[];
+    thresholdSwitch?: {
+        storedUnit?: string;
+        rangeMin: number;
+        rangeMax: number;
+        defaultThreshold: number;
+        defaultActivateAbove: boolean;
+        valueName?: string;
+    };
+    filterable?: {
+        elementState: string;
+    };
+    spaceHeater?: {
+        minPowerWatts: number;
+        maxPowerWatts: number;
+        defaultPowerWatts: number;
+        sliderShown: boolean;
+    };
+    activationRange?: {
+        minValue: number;
+        maxValue: number;
+        wholeNumbers: boolean;
+        defaultActivateValue: number;
+        defaultDeactivateValue: number;
+        activateLabel?: string;
+        deactivateLabel?: string;
+    };
+    turboMode?: {
+        defaultOn: boolean;
+        powerWatts: number;
+        turboPowerWatts: number;
+    };
+    suitLocker?: {
+        defaultIsConfigured: boolean;
+        defaultIsWaitingForSuit: boolean;
+    };
+    treeFilterable?: {
+        storageFilters: string[];
+        onlyFetchMarkedItems: boolean;
+    };
+    receptacle?: BuildingReceptacleInfo;
+}
+export interface BuildingReceptacleInfo {
+    type: string;
+    direction: string;
+    rotatable: boolean;
+    plantedWild?: true;
+    acceptedEntities: string[];
 }
 export interface BuildingAttachPoint {
     offset: {

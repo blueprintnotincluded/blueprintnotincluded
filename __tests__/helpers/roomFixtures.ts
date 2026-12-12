@@ -15,6 +15,8 @@ import {
   SpriteModifier,
   Vector2,
   TerrainFeature,
+  GameItem,
+  BuildingSkin,
 } from '../../lib';
 
 // The registries as this helper last loaded them. Every init() swaps in a new
@@ -29,6 +31,8 @@ const currentRegistries = (): unknown[] => [
   BuildMenuCategory.buildMenuCategories,
   BuildMenuItem.buildMenuItems,
   TerrainFeature.features,
+  GameItem.items,
+  BuildingSkin.skins,
 ];
 
 // Same bootstrap as the backend (app/app.ts): OniItem.load needs the static
@@ -53,6 +57,10 @@ export function loadGameDatabase(): void {
   OniItem.load(database.buildings);
   TerrainFeature.init();
   TerrainFeature.load(database.terrainFeatures);
+  GameItem.init();
+  GameItem.load(database.items);
+  BuildingSkin.init();
+  BuildingSkin.load(database.skins);
   loadedRegistries = currentRegistries();
 }
 

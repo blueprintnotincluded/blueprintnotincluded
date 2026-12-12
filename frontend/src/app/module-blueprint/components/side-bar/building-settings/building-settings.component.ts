@@ -1,10 +1,15 @@
 import { Component, Input, ViewChild } from "@angular/core";
 import { Popover } from "primeng/popover";
 import { BlueprintService } from "src/app/module-blueprint/services/blueprint-service";
+import { IconChoice } from "../icon-choice-picker/icon-choice-picker.component";
 import {
   BlueprintItem,
   BuildableElement,
+  BuildingSkin,
+  BuildingSkinKind,
   ElementState,
+  GameItem,
+  StringHelpers,
   creatableSettingsKeysFor,
   decodeTagSet,
   encodeTagSet,
@@ -12,6 +17,7 @@ import {
   NONE_TAG,
   SettingTag,
   primarySettingsKey,
+  settingsKeyLabel,
   readSettingField,
   redundantEchoKeysFor,
   resolveSettingDescriptors,
@@ -60,6 +66,14 @@ interface EditableSettingRow {
   // (critter and seed tags), so `element` is routinely undefined and the raw
   // name is what gets rendered.
   tags?: ResolvedTag[];
+  // type: 'entity' only. What the receptacle accepts, as the picker lists it
+  // ("Nothing" first); absent when the export says nothing about this building,
+  // and the stored id is then shown without a control. `entityLabel` and
+  // `entityThumbUrl` describe the stored value, which a mod's seed or a newer
+  // game's can put outside the list.
+  entityChoices?: IconChoice[];
+  entityLabel?: string;
+  entityThumbUrl?: string;
   // type: 'enum' only. The choices offered, in the catalogue's enumOrder where
   // it has one, otherwise in stored-value order. Always includes the value
   // currently stored, even one the catalogue has no label for or that this
@@ -109,6 +123,36 @@ interface ResolvedTag {
 interface CreatableSetting {
   key: string;
   label: string;
+}
+
+// One look a building can change: its skin, or the artwork on it.
+interface SkinRow {
+  kind: BuildingSkinKind;
+  label: string;
+  // What is stored, or null for the building's own look.
+  storedId: string | null;
+  // The stored look by name: the catalogue's, the raw id for one it does not
+  // have (a mod's), or "Default".
+  text: string;
+  thumbUrl?: string;
+  choices: IconChoice[];
+}
+
+// What the shared choice popover is currently choosing for.
+interface ChoicePicker {
+  choices: IconChoice[];
+  selectedId: string | null;
+  choose: (choice: IconChoice) => void;
+}
+
+function entityChoice(id: string): IconChoice {
+  const item = GameItem.get(id);
+  return {
+    id,
+    label: item?.name ?? id,
+    // An accepted prefab the catalogue missed still has its icon under its id.
+    thumbUrl: item?.thumbUrl ?? StringHelpers.iconThumbUrl(id),
+  };
 }
 
 // The suffix implied by a descriptor that predates per-building units.
@@ -167,11 +211,17 @@ export class BuildingSettingsComponent {
   @ViewChild("elementPanel", { static: false }) elementPanel?: Popover;
   elementPickerRow?: EditableSettingRow;
 
+  // One shared popover for the pickers that choose among catalogue entries
+  // with pictures: what a receptacle holds, and the building's skin or artwork.
+  @ViewChild("choicePanel", { static: false }) choicePanel?: Popover;
+  choicePicker?: ChoicePicker;
+
   constructor(private blueprintService: BlueprintService) {}
 
   get hasSettings(): boolean {
     return (
       this.rows.length > 0 ||
+      this.skinRows.length > 0 ||
       this.otherKeys.length > 0 ||
       this.creatableSettings.length > 0 ||
       this.primaryUnsetLabel != null
@@ -251,6 +301,9 @@ export class BuildingSettingsComponent {
 
       for (const descriptor of descriptors) {
         if (descriptor.hidden) continue;
+        // Skins and artworks have rows of their own (skinRows): theirs must
+        // exist while the Key is absent too, which is the building's own look.
+        if (descriptor.type == "skin") continue;
         // Mirrors formatBuildingDataEntry: a missing field means this entry
         // is incomplete/malformed (or from a newer mod version) — skip it
         // rather than rendering an editable row backed by nothing, which
@@ -296,6 +349,9 @@ export class BuildingSettingsComponent {
                   element: BuildableElement.getElementById(tag.Name),
                 }))
               : undefined,
+          ...(descriptor.type == "entity"
+            ? this.entityRowFields(descriptor, raw)
+            : {}),
           options:
             descriptor.type == "enum"
               ? enumOptions(descriptor, raw)
@@ -323,6 +379,130 @@ export class BuildingSettingsComponent {
       }
     }
     return rows;
+  }
+
+  // The picker list and the current value's name and picture for a receptacle
+  // row. "Nothing" is the mod's empty string: no request, and an empty plot.
+  private entityRowFields(
+    descriptor: SettingFieldDescriptor,
+    raw: unknown,
+  ): Pick<
+    EditableSettingRow,
+    "entityChoices" | "entityLabel" | "entityThumbUrl"
+  > {
+    const stored = typeof raw == "string" && raw !== "" ? raw : null;
+    const current = stored != null ? entityChoice(stored) : undefined;
+    const options = descriptor.entityOptions;
+    return {
+      entityLabel: current?.label ?? $localize`Nothing`,
+      entityThumbUrl: current?.thumbUrl,
+      entityChoices:
+        options == null || descriptor.readOnly
+          ? undefined
+          : [
+              { id: null, label: $localize`Nothing` },
+              ...options
+                .map(entityChoice)
+                .sort((a, b) => a.label.localeCompare(b.label)),
+              // A stored id the building is not normally offered stays in the
+              // list, so the picker never shows a state the model does not hold.
+              ...(current != null && !options.includes(stored!)
+                ? [current]
+                : []),
+            ],
+    };
+  }
+
+  openEntityPicker(row: EditableSettingRow, event: Event) {
+    if (row.entityChoices == null) return;
+    const stored =
+      typeof row.displayValue == "string" && row.displayValue !== ""
+        ? row.displayValue
+        : null;
+    this.openChoicePicker(event, {
+      choices: row.entityChoices,
+      selectedId: stored,
+      choose: (choice) => {
+        if (choice.id === stored) return;
+        this.blueprintItem.setBuildingSetting(
+          row.key,
+          row.field,
+          choice.id ?? "",
+        );
+        this.commit();
+      },
+    });
+  }
+
+  // The building's skin and its artwork, each offered when the catalogue has
+  // any for this building or the blueprint stores one. Unlike every other row
+  // these exist without their Key: the building's own look is the Key being
+  // absent, so "Default" removes it and any other choice writes it.
+  get skinRows(): SkinRow[] {
+    const rows: SkinRow[] = [];
+    const kinds: { kind: BuildingSkinKind; label: string }[] = [
+      { kind: "facade", label: $localize`Skin` },
+      { kind: "artwork", label: $localize`Artwork` },
+    ];
+    for (const { kind, label } of kinds) {
+      const available = BuildingSkin.forPrefab(this.blueprintItem.id, kind);
+      const storedId = this.blueprintItem.storedSkinId(kind) ?? null;
+      if (available.length == 0 && storedId == null) continue;
+
+      const own: IconChoice = {
+        id: null,
+        label: $localize`Default`,
+        thumbUrl: this.blueprintItem.oniItem.thumbUrl || undefined,
+      };
+      const choices: IconChoice[] = [
+        own,
+        ...available.map((skin) => ({
+          id: skin.id,
+          label: skin.name,
+          thumbUrl: skin.thumbUrl || undefined,
+        })),
+      ];
+      // A stored skin the catalogue does not list for this building (a mod's,
+      // or a newer game's) is kept, shown by id, and stays choosable.
+      let current = choices.find((choice) => choice.id === storedId);
+      if (current == null) {
+        current = { id: storedId, label: storedId! };
+        choices.push(current);
+      }
+      rows.push({
+        kind,
+        label,
+        storedId,
+        text: current.label,
+        thumbUrl: current.thumbUrl,
+        choices,
+      });
+    }
+    return rows;
+  }
+
+  trackBySkinRow(_index: number, row: SkinRow): string {
+    return row.kind;
+  }
+
+  openSkinPicker(row: SkinRow, event: Event) {
+    this.openChoicePicker(event, {
+      choices: row.choices,
+      selectedId: row.storedId,
+      choose: (choice) => {
+        if (this.blueprintItem.setSkin(row.kind, choice.id)) this.commit();
+      },
+    });
+  }
+
+  private openChoicePicker(event: Event, picker: ChoicePicker) {
+    this.choicePicker = picker;
+    this.choicePanel?.toggle?.(event);
+  }
+
+  onChoicePicked(choice: IconChoice) {
+    this.choicePanel?.hide?.();
+    this.choicePicker?.choose(choice);
   }
 
   // Stored Keys the panel shows no row for: everything outside the catalogue,
@@ -370,7 +550,19 @@ export class BuildingSettingsComponent {
         // carries both the unset state and the control that sets it — a second
         // button here would offer the same thing twice.
         .filter((key) => key != this.primaryKey?.key)
-        .map((key) => ({ key, label: $localize`Add automation settings` }))
+        .map((key) => {
+          // A Key with a name of its own (a second setting on a building whose
+          // primary Key is another) says what it adds; the automation Keys
+          // keep the one button they have always shared.
+          const name = settingsKeyLabel(this.blueprintItem.id, key);
+          return {
+            key,
+            label:
+              name != null
+                ? $localize`Set ${name}:setting:`
+                : $localize`Add automation settings`,
+          };
+        })
     );
   }
 

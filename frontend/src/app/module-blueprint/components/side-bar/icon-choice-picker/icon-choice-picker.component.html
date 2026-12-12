@@ -1,0 +1,36 @@
+<div *ngIf="showSearch">
+  <input
+    class="icon-choice-search"
+    type="text"
+    i18n-placeholder
+    placeholder="Search"
+    [(ngModel)]="filterText"
+    pInputText
+  />
+</div>
+
+<div class="icon-choice-list" role="listbox">
+  <button
+    type="button"
+    role="option"
+    class="icon-choice"
+    *ngFor="let choice of visibleChoices; trackBy: trackByChoice"
+    [class.selected]="choice.id === selectedId"
+    [attr.aria-selected]="choice.id === selectedId"
+    (click)="choose.emit(choice)"
+  >
+    <span class="icon-choice-thumb">
+      <img
+        *ngIf="thumbOf(choice) as url"
+        [src]="url"
+        alt=""
+        loading="lazy"
+        (error)="onThumbError(choice)"
+      />
+    </span>
+    <span class="icon-choice-label">{{ choice.label }}</span>
+  </button>
+  <p class="icon-choice-empty" *ngIf="visibleChoices.length === 0" i18n>
+    Nothing matches this search.
+  </p>
+</div>

@@ -8,7 +8,7 @@ import { OniItem } from '../oni-item';
 import { DrawPart } from '../drawing/draw-part';
 import { OniBuilding } from '../io/oni/oni-building';
 import { BniBuilding, BniBuildingData } from '../io/bni/bni-building';
-import { getCreatableSettingDefaults, redundantEchoField } from './building-settings/settings-catalog';
+import { getCreatableSettingDefaults, redundantEchoWrite } from './building-settings/settings-catalog';
 import { MdbBuilding } from '../io/mdb/mdb-building';
 import { SpriteTag } from '../enums/sprite-tag';
 import { CameraService } from '../drawing/camera-service';
@@ -18,6 +18,7 @@ import { Visualization } from '../enums/visualization';
 import { ConnectionHelper } from '../utility-connection';
 import { SpriteInfo } from '../drawing/sprite-info';
 import { PixiUtil, stableSortChildren } from '../drawing/pixi-util';
+import { BuildingSkin, BuildingSkinKind, SKIN_STORAGE } from '../b-export/b-building-skin';
 
 export class BlueprintItem {
   static defaultRotation = 0;
@@ -90,6 +91,7 @@ export class BlueprintItem {
 
     if (this.buildingData == null) this.buildingData = [];
     this.buildingData.push({ Key: key, Value: structuredClone(defaults) });
+    this.refreshSkin();
     return true;
   }
 
@@ -115,16 +117,18 @@ export class BlueprintItem {
     entry.Value[field] = value;
 
     // Keep a redundant echo of this field (the Critter Sensor's
-    // IThresholdSwitch mirror of countThreshold/activateOnGreaterThan) in sync
+    // IThresholdSwitch mirror of countThreshold/activateOnGreaterThan, the
+    // Liquid Tepidizer's wattage for its turbo toggle) in sync
     // if one is present, so the mod's key-apply pass can't overwrite the fresh
     // value from a stale echo. Never creates the echo entry — only updates one
     // the file already carries.
-    const echo = redundantEchoField(this.id, key, field);
+    const echo = redundantEchoWrite(this.id, key, field, value);
     if (echo != null) {
       const echoEntry = this.buildingData!.find(e => e.Key == echo.key);
       if (echoEntry != null && echoEntry.Value != null && typeof echoEntry.Value === 'object')
-        echoEntry.Value[echo.field] = value;
+        echoEntry.Value[echo.field] = echo.value;
     }
+    this.refreshSkin();
   }
 
   // The inverse of addBuildingSetting: drops a Key entirely, returning the
@@ -146,6 +150,7 @@ export class BlueprintItem {
     // already omit the field when empty, so the exported document is identical
     // either way.
     this.buildingData = remaining;
+    this.refreshSkin();
     return true;
   }
 
@@ -449,7 +454,75 @@ export class BlueprintItem {
 
     this.tileable = [false, false, false, false];
 
+    this.buildDrawParts();
+  }
+
+  // The skin or artwork this building wears, when the catalogue has a render
+  // of it for this very building. Anything else -- no skin stored, one from a
+  // mod or a newer game, one that belongs to another building, one the export
+  // could not render -- is undefined, and the building draws its own icon.
+  get skin(): BuildingSkin | undefined {
+    for (const kind of ['artwork', 'facade'] as const) {
+      const { key, field } = SKIN_STORAGE[kind];
+      const stored = this.buildingData?.find(entry => entry.Key == key)?.Value?.[field];
+      if (typeof stored != 'string') continue;
+      const skin = BuildingSkin.get(stored);
+      if (skin != null && skin.kind == kind && skin.prefabId == this.id && skin.hasImage)
+        return skin;
+    }
+    return undefined;
+  }
+
+  // The id stored for one kind of look, whether or not the catalogue knows it
+  // (a mod's skin is kept and shown by its id); undefined when none is stored.
+  public storedSkinId(kind: BuildingSkinKind): string | undefined {
+    const { key, field } = SKIN_STORAGE[kind];
+    const stored = this.buildingData?.find(entry => entry.Key == key)?.Value?.[field];
+    return typeof stored == 'string' && stored !== '' ? stored : undefined;
+  }
+
+  // Dresses the building in a skin or artwork, or (null) back in its own look.
+  // The own look is the Key being absent, which is how the mod writes it: it
+  // stores neither "DEFAULT_FACADE" nor "Default". Returns whether anything
+  // changed.
+  public setSkin(kind: BuildingSkinKind, skinId: string | null): boolean {
+    const { key, field, defaultValue } = SKIN_STORAGE[kind];
+    if (skinId == null || skinId === '' || skinId === defaultValue)
+      return this.removeBuildingSetting(key);
+    if (this.storedSkinId(kind) === skinId) return false;
+
+    const entry = this.buildingData?.find(candidate => candidate.Key == key);
+    if (entry == null) (this.buildingData ??= []).push({ Key: key, Value: { [field]: skinId } });
+    else if (entry.Value == null || typeof entry.Value !== 'object')
+      entry.Value = { [field]: skinId };
+    else entry.Value[field] = skinId;
+    this.refreshSkin();
+    return true;
+  }
+
+  // The skin the current draw parts were built for (undefined: the plain icon).
+  private drawnSkinId: string | undefined;
+  // False until cleanUp has built the draw parts: an import fills buildingData
+  // first, and there is nothing to rebuild yet.
+  private drawPartsBuilt: boolean = false;
+
+  // Rebuilds the draw parts when a settings edit changed the skin. The sprites
+  // are made once, when the container is, so a new look needs a new container;
+  // the next drawPixi makes it.
+  private refreshSkin() {
+    if (!this.drawPartsBuilt || this.skin?.id === this.drawnSkinId) return;
+    this.buildDrawParts();
+    if (this.container != null)
+      this.container.destroy({ baseTexture: false, texture: false, children: true });
+    this.container = null;
+    this.containerCreated = false;
+    this.reloadCamera = true;
+  }
+
+  private buildDrawParts() {
     this.drawParts = [];
+    this.drawnSkinId = undefined;
+    this.drawPartsBuilt = true;
     let drawPartIndex = 0;
     for (let spriteModifier of this.oniItem.spriteGroup.spriteModifiers) {
       if (spriteModifier.tags.indexOf(SpriteTag.ui) == -1) {
@@ -494,8 +567,16 @@ export class BlueprintItem {
         this.drawParts.push(part);
       });
     } else if (this.drawParts.length === 0 && this.oniItem.flatIconId) {
+      // A skin is a render of the whole building, so it stands in for the flat
+      // icon and nothing else: a building drawn from connection sprites or icon
+      // pieces above keeps them, since one picture cannot join to its neighbours.
+      const skin = this.skin;
       const flatPart = new DrawPart();
-      flatPart.flatIconId = this.oniItem.flatIconId;
+      if (skin != null) {
+        flatPart.flatIconId = BuildingSkin.imageId(skin.id);
+        flatPart.rect = { ...skin.imageRect! };
+        this.drawnSkinId = skin.id;
+      } else flatPart.flatIconId = this.oniItem.flatIconId;
       flatPart.zIndex = 1.0;
       flatPart.visible = false;
       this.drawParts.push(flatPart);

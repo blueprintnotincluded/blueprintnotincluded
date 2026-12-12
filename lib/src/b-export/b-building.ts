@@ -140,6 +140,69 @@ export interface BuildingSettingsInfo {
     units: string;
     source: string;
   };
+
+  // --- Blueprints Expanded settings (OniExtract2024 #30). All absent on a
+  // database imported from an older export, and every reader falls back to the
+  // hand-kept tables in building-settings/ when they are. ---
+
+  // The buildingData Keys a copy of this building can carry, as the mod's own
+  // handlers decide it (`blueprintDataKeys`), sorted. `Prioritizable` and
+  // `UserNameable` are never listed: the two flags above say it.
+  dataKeys?: string[];
+  // IThresholdSwitch: what `Threshold` is stored in, its soft range, and a new
+  // sensor's own values. `storedUnit` is absent on a sensor from a mod the
+  // exporter does not know; `valueName` is the game's name for the quantity.
+  thresholdSwitch?: {
+    storedUnit?: string;
+    rangeMin: number;
+    rangeMax: number;
+    defaultThreshold: number;
+    defaultActivateAbove: boolean;
+    valueName?: string;
+  };
+  // Filterable: the phase the element picker offers ("Gas", "Liquid", "Solid").
+  filterable?: { elementState: string };
+  // SpaceHeater: the power slider's range, in watts. `sliderShown` is false on
+  // the Liquid Tepidizer, whose power is chosen through turbo mode instead.
+  spaceHeater?: {
+    minPowerWatts: number;
+    maxPowerWatts: number;
+    defaultPowerWatts: number;
+    sliderShown: boolean;
+  };
+  // IActivationRangeTarget. The labels are the game's, already paired with the
+  // field they sit beside (Smart Battery returns its two values swapped and
+  // swaps the labels to match).
+  activationRange?: {
+    minValue: number;
+    maxValue: number;
+    wholeNumbers: boolean;
+    defaultActivateValue: number;
+    defaultDeactivateValue: number;
+    activateLabel?: string;
+    deactivateLabel?: string;
+  };
+  // ITurboModeControl: a new building's state and the power drawn either way.
+  turboMode?: { defaultOn: boolean; powerWatts: number; turboPowerWatts: number };
+  // SuitLocker: a new dock's two flags.
+  suitLocker?: { defaultIsConfigured: boolean; defaultIsWaitingForSuit: boolean };
+  // TreeFilterable, on the buildings that carry the Key: the tag categories the
+  // game's picker offers and a new building's "Sweep Only".
+  treeFilterable?: { storageFilters: string[]; onlyFetchMarkedItems: boolean };
+  // SingleEntityReceptacle: what can be planted or placed here. `acceptedEntities`
+  // are GameItem ids (seeds, eggs, pedestal items), sorted.
+  receptacle?: BuildingReceptacleInfo;
+}
+
+export interface BuildingReceptacleInfo {
+  // The receptacle class: "PlantablePlot", "EggIncubator", "OrnamentReceptacle", ...
+  type: string;
+  // ReceptacleDirection on the unrotated building: "Top", "Bottom", "Side", "Any".
+  direction: string;
+  rotatable: boolean;
+  // Natural Construction's planters: the plant is set free as a wild one.
+  plantedWild?: true;
+  acceptedEntities: string[];
 }
 
 export interface BuildingAttachPoint {
