@@ -521,6 +521,15 @@ describe('Database Asset Validation', () => {
       'logicResetUpdate',
       'logic_ribbon_all_in',
       'logic_ribbon_all_out',
+      'legend_high_energy_particles_input',
+      'legend_high_energy_particles_up',
+      'legend_high_energy_particles_upleft',
+      'legend_high_energy_particles_left',
+      'legend_high_energy_particles_downleft',
+      'legend_high_energy_particles_down',
+      'legend_high_energy_particles_downright',
+      'legend_high_energy_particles_right',
+      'legend_high_energy_particles_upright',
     ];
     const imagesRoot = path.join(__dirname, '../../frontend/src/assets/images');
 
@@ -549,10 +558,8 @@ describe('Database Asset Validation', () => {
     });
   });
 
-  // Radbolt ports (OniExtract2024 #29). The committed database predates them, so these
-  // cover the converter and the renderer's sprite ids directly. Once an export that carries
-  // them is imported, add the nine legend_high_energy_particles_* ids to
-  // RENDERER_INDICATOR_IDS above.
+  // Radbolt ports (OniExtract2024 #29). These cover the converter and the renderer's sprite
+  // ids directly, on hand-built ports, then the ports the committed database carries.
   describe('Radbolt ports', () => {
     const building = (utilities: unknown[]) => ({ utilities }) as any;
 
@@ -625,6 +632,45 @@ describe('Database Asset Validation', () => {
       expect(port(ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT)).to.equal(
         'legend_high_energy_particles_up'
       );
+    });
+
+    it('imports the radbolt ports, with a direction on outputs only', () => {
+      const database = readDatabase();
+      const ports = (prefabId: string) =>
+        database.buildings.find((b: any) => b.prefabId === prefabId).utilities as any[];
+      const radbolt = (prefabId: string) =>
+        ports(prefabId).filter(
+          u =>
+            u.type === ConnectionType.HIGH_ENERGY_PARTICLE_INPUT ||
+            u.type === ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT
+        );
+
+      expect(radbolt('HEPBridgeTile')).to.deep.equal([
+        {
+          offset: { x: 1, y: 0 },
+          type: ConnectionType.HIGH_ENERGY_PARTICLE_INPUT,
+          isSecondary: false,
+        },
+        {
+          offset: { x: 0, y: 0 },
+          type: ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT,
+          isSecondary: false,
+          direction: 'Left',
+        },
+      ]);
+      // The battery's output has no direction of its own in game; the key is omitted.
+      const batteryOutput = radbolt('HEPBattery').find(
+        u => u.type === ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT
+      );
+      expect(batteryOutput.offset).to.deep.equal({ x: 0, y: 2 });
+      expect(batteryOutput).to.not.have.property('direction');
+
+      const strayDirections = database.buildings.flatMap((b: any) =>
+        ((b.utilities ?? []) as any[])
+          .filter(u => 'direction' in u && u.type !== ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT)
+          .map(() => b.prefabId)
+      );
+      expect(strayDirections).to.deep.equal([]);
     });
   });
 
