@@ -242,11 +242,12 @@ export function elementOwnOverlay(element: BuildableElement): Overlay | null {
   return null;
 }
 
-// The Room overlay tints cavities on top of the normal Base render (like
-// every other item — BlueprintItem.cameraChanged), so it maps to Base here
-// too rather than needing a case of its own.
+// The Room overlay tints cavities, and the Radiation overlay draws radbolt
+// ports, on top of the normal Base render (like every other item —
+// BlueprintItem.cameraChanged), so both map to Base here too rather than
+// needing a case of their own.
 export function elementItemOverlay(overlay: Overlay): Overlay {
-  return overlay === Overlay.Room ? Overlay.Base : overlay;
+  return overlay === Overlay.Room || overlay === Overlay.Radiation ? Overlay.Base : overlay;
 }
 
 // Whether `overlay` is one this element renders fully opaque in (Base, or its

@@ -11,6 +11,7 @@ export declare enum Overlay {
     Light = 8,
     Temperature = 9,
     Room = 10,
-    Unknown = 11
+    Unknown = 11,
+    Radiation = 12
 }
 //# sourceMappingURL=overlay.d.ts.map

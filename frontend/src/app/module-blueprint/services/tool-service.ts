@@ -171,11 +171,16 @@ export class ToolService implements ITool, IChangeTool {
     this.currentTool.dragStop();
   }
   // Scissors only makes sense while looking at a connectable overlay
-  // (Power/Plumbing/Ventilation/etc) - there's nothing to cut on Buildings/None.
+  // (Power/Plumbing/Ventilation/etc) - there's nothing to cut on Buildings/None,
+  // nor on Radbolts, whose ports are markers with no connections between them.
   get scissorsDisabled(): boolean {
     if (CameraService.cameraService == null) return true;
     const overlay = CameraService.cameraService.overlay;
-    return overlay == Overlay.Base || overlay == Overlay.None;
+    return (
+      overlay == Overlay.Base ||
+      overlay == Overlay.None ||
+      overlay == Overlay.Radiation
+    );
   }
 
   // Mirrors the game's "Copy Building": switch to the build tool, and if

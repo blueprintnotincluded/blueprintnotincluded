@@ -19,7 +19,8 @@ import { CameraService } from '../drawing/camera-service';
 import { Overlay } from '../enums/overlay';
 import { Display } from '../enums/display';
 import { Visualization } from '../enums/visualization';
-import { ConnectionHelper } from '../utility-connection';
+import { ConnectionHelper, EIGHT_DIRECTIONS, UtilityConnection } from '../utility-connection';
+import { ConnectionType } from '../enums/connection-type';
 import { SpriteInfo } from '../drawing/sprite-info';
 import { PixiUtil, stableSortChildren } from '../drawing/pixi-util';
 import { BuildingSkin, BuildingSkinKind, SKIN_STORAGE } from '../b-export/b-building-skin';
@@ -796,8 +797,13 @@ export class BlueprintItem {
     if (camera.overlay == Overlay.Unknown) Overlay.Base;
 
     // The Room overlay tints cavities on top of the normal Base render (like the
-    // game's F11 view); items themselves keep their Base opacity and depth.
-    const itemOverlay = camera.overlay == Overlay.Room ? Overlay.Base : camera.overlay;
+    // game's F11 view); items themselves keep their Base opacity and depth. So does
+    // the Radiation overlay: what it adds is the radbolt port markers, which belong
+    // to no building layer, and the per-cell radiation a blueprint cannot compute.
+    const itemOverlay =
+      camera.overlay == Overlay.Room || camera.overlay == Overlay.Radiation
+        ? Overlay.Base
+        : camera.overlay;
 
     this.isOpaque =
       this.oniItem.isOverlayPrimary(itemOverlay) ||
@@ -945,6 +951,8 @@ export class BlueprintItem {
 
   // Pixi stuff
   utilitySprites: any[] = [];
+  // The sprite id each utility marker was built from, to rebuild one whose sprite changes.
+  utilitySpriteIds: string[] = [];
   container: any;
   containerCreated: boolean = false;
   reloadCamera: boolean = true;
@@ -1034,6 +1042,56 @@ export class BlueprintItem {
   // Cells of slack around an item's footprint before it is culled.
   static offscreenMarginCells = 4;
 
+  // The way a radbolt output fires, as an EightDirection name. The Radbolt Generator,
+  // Manual Radbolt Generator and Radbolt Reflector fire the way the player set them, saved
+  // in the blueprint as a `Direction` (an EightDirection index, absolute: the building's
+  // rotation does not turn it); the export's `direction` is only the prefab default. The
+  // Radbolt Joint Plate has no setting: the game derives its direction from the building's
+  // rotation, so the exported one turns with the building. With neither, undefined, and the
+  // game draws the Up arrow.
+  radboltOutputDirection(connection: UtilityConnection): string | undefined {
+    for (const entry of this.buildingData ?? []) {
+      const saved = entry.Value?.Direction;
+      if (Number.isInteger(saved) && saved >= 0 && saved < EIGHT_DIRECTIONS.length)
+        return EIGHT_DIRECTIONS[saved];
+    }
+    if (connection.direction == null) return undefined;
+    if (!BlueprintItem.radboltDirectionTurnsWithBuilding.has(this.id)) return connection.direction;
+    return ConnectionHelper.transformEightDirection(connection.direction, v =>
+      DrawHelpers.scaleVector2(
+        DrawHelpers.rotateVector2(v, Vector2.Zero, this.rotation),
+        Vector2.Zero,
+        this.scale
+      )
+    );
+  }
+
+  static radboltDirectionTurnsWithBuilding = new Set(['HEPBridgeTile']);
+
+  // A radbolt port marker: the glyph on the black rounded square the gas, liquid and power
+  // port icons have baked into their art (the radbolt sprites are the bare glyph). Built in
+  // a 100-unit box, so setting the marker's width and height scales it like a port sprite.
+  static radboltMarker(pixiUtil: PixiUtil, texture: any, spriteInfo: SpriteInfo, tint: number) {
+    const box = 100;
+    const marker = pixiUtil.getNewContainer();
+    const background = pixiUtil.getNewGraphics();
+    background.beginFill(0x000000);
+    background.drawRoundedRect(3, 3, box - 6, box - 6, 8);
+    background.endFill();
+    marker.addChild(background);
+
+    const glyph = pixiUtil.getSpriteFrom(texture);
+    const glyphSize = spriteInfo.uvSize;
+    const fit = (box * 0.78) / Math.max(glyphSize.x, glyphSize.y, 1);
+    glyph.width = glyphSize.x * fit;
+    glyph.height = glyphSize.y * fit;
+    glyph.x = (box - glyph.width) / 2;
+    glyph.y = (box - glyph.height) / 2;
+    glyph.tint = tint;
+    marker.addChild(glyph);
+    return marker;
+  }
+
   private drawPixiUtility(camera: CameraService, pixiUtil: PixiUtil) {
     if (this.utilitySprites == null) this.utilitySprites = [];
 
@@ -1056,26 +1114,49 @@ export class BlueprintItem {
 
       let connectionPosition = this.utilityConnectionOffsets[connexionIndex];
 
+      // A port icon is half a cell, centred on its cell; a radbolt port's is twice that.
+      const iconCells = 0.5 * ConnectionHelper.getConnectionIconScale(connection.type);
+      const iconMargin = (1 - iconCells) / 2;
       let drawPos = new Vector2(
-        (this.position.x + connectionPosition.x + camera.cameraOffset.x + 0.25) *
+        (this.position.x + connectionPosition.x + camera.cameraOffset.x + iconMargin) *
           camera.currentZoom,
-        (-this.position.y - connectionPosition.y + camera.cameraOffset.y + 0.25) *
+        (-this.position.y - connectionPosition.y + camera.cameraOffset.y + iconMargin) *
           camera.currentZoom
       );
-      let drawSize = new Vector2(0.5 * camera.currentZoom, 0.5 * camera.currentZoom);
+      let drawSize = new Vector2(iconCells * camera.currentZoom, iconCells * camera.currentZoom);
 
-      let connectionSprite = ConnectionHelper.getConnectionSprite(connection);
+      let connectionSprite = ConnectionHelper.getConnectionSprite(
+        connection.type == ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT
+          ? { ...connection, direction: this.radboltOutputDirection(connection) }
+          : connection
+      );
       let tint = connectionSprite.color;
+
+      // A radbolt output's arrow is a different sprite per direction, and the direction
+      // follows a setting or the building's rotation: rebuild the marker when it changes.
+      const builtFrom = this.utilitySpriteIds[connexionIndex];
+      if (
+        this.utilitySprites[connexionIndex] != null &&
+        builtFrom != null &&
+        builtFrom != connectionSprite.spriteInfoId
+      ) {
+        this.utilitySprites[connexionIndex].destroy({ children: true });
+        this.utilitySprites[connexionIndex] = null;
+      }
+
       if (this.utilitySprites[connexionIndex] == null) {
         let connectionSpriteInfo = SpriteInfo.getSpriteInfo(connectionSprite.spriteInfoId);
         if (connectionSpriteInfo != null) {
           let connectionTexture = connectionSpriteInfo.getTexture(pixiUtil);
           if (connectionTexture != null) {
-            this.utilitySprites[connexionIndex] = pixiUtil.getSpriteFrom(connectionTexture);
-
-            this.utilitySprites[connexionIndex].tint = tint;
-            this.utilitySprites[connexionIndex].zIndex = 200;
-            camera.addToContainer(this.utilitySprites[connexionIndex]);
+            const marker = ConnectionHelper.isRadbolt(connection.type)
+              ? BlueprintItem.radboltMarker(pixiUtil, connectionTexture, connectionSpriteInfo, tint)
+              : pixiUtil.getSpriteFrom(connectionTexture);
+            if (!ConnectionHelper.isRadbolt(connection.type)) marker.tint = tint;
+            marker.zIndex = 200;
+            this.utilitySprites[connexionIndex] = marker;
+            this.utilitySpriteIds[connexionIndex] = connectionSprite.spriteInfoId;
+            camera.addToContainer(marker);
           }
         }
       }
@@ -1094,7 +1175,7 @@ export class BlueprintItem {
           ? BlueprintItem.tempDisabledAlpha
           : 1;
 
-        if (!this.utilitySprites[connexionIndex].texture.baseTexture.valid) {
+        if (this.utilitySprites[connexionIndex].texture?.baseTexture?.valid === false) {
           /* TODO Add colored squares event if the images have not yet loaded
           let delta = 0.25;
           let rectanglePosition = new Vector2(
@@ -1167,6 +1248,7 @@ export class BlueprintItem {
     this.container = null;
     this.containerCreated = false;
     this.utilitySprites = [];
+    this.utilitySpriteIds = [];
 
     this.destroyed = true;
   }

@@ -67,6 +67,7 @@ export const ShortcutAction = {
   overlayAutomation: "overlay.automation",
   overlayShipment: "overlay.shipment",
   overlayRooms: "overlay.rooms",
+  overlayRadiation: "overlay.radiation",
 
   // Blueprint
   blueprintNew: "blueprint.new",
@@ -394,6 +395,13 @@ export const SHORTCUT_ACTIONS: ShortcutActionDefinition[] = [
     category: "overlay",
     label: $localize`:keyboard shortcut:Shipment overlay`,
     defaults: ["F8"],
+  },
+  {
+    // The game's own key for its Radiation overlay (Overlay15).
+    id: ShortcutAction.overlayRadiation,
+    category: "overlay",
+    label: $localize`:keyboard shortcut:Radbolt overlay`,
+    defaults: ["Shift+F4"],
   },
 
   {

@@ -407,9 +407,14 @@ shipping). One entry per port:
   radbolt output may also carry `direction`, the game's `EightDirection` name it fires in as
   built (`Left`, `UpRight`, …), which the converter passes through and
   `ConnectionHelper.getConnectionSprite` turns into
-  `legend_high_energy_particles_<direction>`. Radbolt ports are stored but **not drawn yet**:
-  `getConnectionOverlay` gives them `Overlay.Unknown`, since the website has no radiation
-  overlay, and an arrow would also have to turn with the building. `NONE` and
+  `legend_high_energy_particles_<direction>`. Radbolt ports are drawn in the editor's
+  Radbolts overlay (`Overlay.Radiation`, the game's Radiation overlay without its per-cell
+  radiation) for every building that has them, whatever its viewMode: twice the size of
+  other port icons, on a drawn black square (the exported glyphs have none), tinted with
+  `RADBOLT_INPUT_TINT` / `RADBOLT_OUTPUT_TINT` (placeholders until the export carries the
+  game's two colours). The arrow is picked, not rotated (`BlueprintItem.radboltOutputDirection`):
+  a saved `Direction` setting wins, the Radbolt Joint Plate's exported direction turns with
+  the building, any other uses the exported prefab default. `NONE` and
   `LogicControlInput` never appear; MUX/DEMUX selector ports come through as plain
   `LogicInput`. An unrecognised name is dropped and counted in the import report
   (`unknown connection types: N`), which also fails the import.

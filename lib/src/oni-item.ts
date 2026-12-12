@@ -344,6 +344,7 @@ export class OniItem {
       case Overlay.Room:
       case Overlay.Temperature:
       case Overlay.Unknown:
+      case Overlay.Radiation:
         returnValue = Overlay.Base;
     }
 

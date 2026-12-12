@@ -24,7 +24,55 @@ export class ConnectionSprite {
   color: number = 0;
 }
 
+// The game tints the radbolt port icons with one colour for inputs and one for outputs
+// (the exported sprites are white). The two values are not exported yet; these are
+// placeholders in the site's own input/output colours until OniExtract2024 carries them.
+export const RADBOLT_INPUT_TINT = 0xffffff;
+export const RADBOLT_OUTPUT_TINT = 0x6bd384;
+
+// The game's EightDirection, in its own enum order: counter-clockwise from Up, 45° apart.
+// A radbolt output's `direction` and a building's saved `Direction` setting both use it,
+// the first by name, the second by index.
+export const EIGHT_DIRECTIONS = [
+  'Up',
+  'UpLeft',
+  'Left',
+  'DownLeft',
+  'Down',
+  'DownRight',
+  'Right',
+  'UpRight',
+] as const;
+
 export class ConnectionHelper {
+  public static isRadbolt(connectionType: ConnectionType): boolean {
+    return (
+      connectionType == ConnectionType.HIGH_ENERGY_PARTICLE_INPUT ||
+      connectionType == ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT
+    );
+  }
+
+  // How large a port icon is drawn, relative to the half-cell gas, liquid or power icon.
+  // The game scales radbolt port icons by 3 where every other port gets 1.5.
+  public static getConnectionIconScale(connectionType: ConnectionType): number {
+    return ConnectionHelper.isRadbolt(connectionType) ? 2 : 1;
+  }
+
+  // An EightDirection name turned the way a building is turned: the same rotation and flip
+  // that move its port offsets. Unknown names come back unchanged.
+  public static transformEightDirection(
+    direction: string,
+    transform: (v: Vector2) => Vector2
+  ): string {
+    const index = EIGHT_DIRECTIONS.indexOf(direction as any);
+    if (index < 0) return direction;
+    const angle = Math.PI / 2 + (index * Math.PI) / 4;
+    const turned = transform(new Vector2(Math.cos(angle), Math.sin(angle)));
+    const turnedAngle = Math.atan2(turned.y, turned.x) - Math.PI / 2;
+    const steps = Math.round(turnedAngle / (Math.PI / 4));
+    return EIGHT_DIRECTIONS[((steps % 8) + 8) % 8];
+  }
+
   public static getConnectionOverlay(connectionType: ConnectionType): Overlay {
     switch (connectionType) {
       case ConnectionType.POWER_OUTPUT:
@@ -46,6 +94,11 @@ export class ConnectionHelper {
       case ConnectionType.SOLID_INPUT:
       case ConnectionType.SOLID_OUTPUT:
         return Overlay.Conveyor;
+      // The game draws radbolt ports in its Radiation overlay and nowhere else, for every
+      // building that has them, whatever that building's own viewMode.
+      case ConnectionType.HIGH_ENERGY_PARTICLE_INPUT:
+      case ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT:
+        return Overlay.Radiation;
       default:
         return Overlay.Unknown;
     }
@@ -126,18 +179,23 @@ export class ConnectionHelper {
       connectionSprite = { color: 0xffffff, spriteInfoId: 'logic_ribbon_all_in' };
     if (connectionType.type == ConnectionType.LOGIC_RIBBON_OUTPUT)
       connectionSprite = { color: 0xffffff, spriteInfoId: 'logic_ribbon_all_out' };
+    if (connectionType.isSecondary) connectionSprite.color = 0xfbb03b;
+
     // The export writes one radbolt input icon and one output arrow per direction, named by
     // the direction in lower case. The game draws the Up arrow where a building has none.
+    // Radbolts are not a network, so the game tints a radbolt port with its "connected"
+    // colour always: no disconnected or secondary state.
     if (connectionType.type == ConnectionType.HIGH_ENERGY_PARTICLE_INPUT)
-      connectionSprite = { color: 0xffffff, spriteInfoId: 'legend_high_energy_particles_input' };
+      connectionSprite = {
+        color: RADBOLT_INPUT_TINT,
+        spriteInfoId: 'legend_high_energy_particles_input',
+      };
     if (connectionType.type == ConnectionType.HIGH_ENERGY_PARTICLE_OUTPUT)
       connectionSprite = {
-        color: 0xffffff,
+        color: RADBOLT_OUTPUT_TINT,
         spriteInfoId:
           'legend_high_energy_particles_' + (connectionType.direction ?? 'Up').toLowerCase(),
       };
-
-    if (connectionType.isSecondary) connectionSprite.color = 0xfbb03b;
 
     return connectionSprite;
   }

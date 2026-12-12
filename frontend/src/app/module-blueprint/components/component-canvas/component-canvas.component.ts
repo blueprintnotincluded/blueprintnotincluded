@@ -86,6 +86,7 @@ const OVERLAY_BY_ACTION: [ShortcutActionId, Overlay][] = [
   [ShortcutAction.overlayAutomation, Overlay.Automation],
   [ShortcutAction.overlayShipment, Overlay.Conveyor],
   [ShortcutAction.overlayRooms, Overlay.Room],
+  [ShortcutAction.overlayRadiation, Overlay.Radiation],
 ];
 
 // Tool-scoped actions the active tool gets a chance to handle. The tool
