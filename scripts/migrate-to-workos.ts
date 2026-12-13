@@ -46,6 +46,7 @@ export async function migrateUsersToWorkOS(
     // Find users that need migration
     const usersToMigrate = await UserModel.model.find({
       $or: [{ authProvider: { $exists: false } }, { authProvider: null }],
+      deletedAt: null,
     });
 
     if (usersToMigrate.length === 0) {

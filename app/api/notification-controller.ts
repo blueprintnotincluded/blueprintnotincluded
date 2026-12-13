@@ -52,7 +52,7 @@ export class NotificationController {
           .find({ recipientId: user._id, createdAt: { $lt: dateFilter } })
           .sort({ createdAt: -1 })
           .limit(browseIncrement * 2)
-          .populate('actorId', 'username')
+          .populate({ path: 'actorId', select: 'username', match: { deletedAt: null } })
           .lean(),
         NotificationModel.model.countDocuments({ recipientId: user._id, read: false }),
       ]);

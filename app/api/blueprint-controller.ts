@@ -605,10 +605,11 @@ export class BlueprintController {
     }
 
     try {
-      const blueprint = await BlueprintModel.model.findOne({ _id: id });
+      // A deleted blueprint does not open, whoever holds the link. (This
+      // route and getBlueprintMod used to serve soft-deleted blueprints; an
+      // account deletion empties them, so there is nothing left to serve.)
+      const blueprint = await BlueprintModel.model.findOne({ _id: id, deletedAt: null });
       const viewer = optionalViewer(req);
-      // TODO: this endpoint (like getBlueprintMod/getBlueprintThumbnail) still
-      // serves soft-deleted blueprints — pre-existing behavior, left as is.
       if (blueprint == null || !canViewBlueprint(blueprint, viewer)) {
         res.status(404).json(apiError(404, 'Blueprint not found'));
         return;
@@ -679,7 +680,7 @@ export class BlueprintController {
     //       let _userId = req.query.userId;
 
     try {
-      const blueprint = await BlueprintModel.model.findOne({ _id: id });
+      const blueprint = await BlueprintModel.model.findOne({ _id: id, deletedAt: null });
       // Drafts 404 for anyone but owner/admin — the anonymous ONI mod cannot
       // import a draft by id (by design).
       if (blueprint == null || !canViewBlueprint(blueprint, optionalViewer(req))) {

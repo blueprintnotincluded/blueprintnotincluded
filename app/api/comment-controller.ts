@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { CommentModel, Comment } from './models/comment';
 import { BlueprintModel } from './models/blueprint';
-import { UserModel, UserJwt } from './models/user';
+import { UserModel, UserJwt, ACTIVE_USER } from './models/user';
 import { NotificationController } from './notification-controller';
 import { apiError } from './utils/apiError';
 import { optionalViewer } from './utils/optionalViewer';
@@ -40,7 +40,7 @@ function cooldownSeconds(): number {
 
 async function resolveMentions(usernames: string[]): Promise<Map<string, string>> {
   const users = await UserModel.model
-    .find({ username: { $in: usernames.map(u => new RegExp(`^${u}$`, 'i')) } })
+    .find({ username: { $in: usernames.map(u => new RegExp(`^${u}$`, 'i')) }, ...ACTIVE_USER })
     .select('username')
     .lean();
   const map = new Map<string, string>();
@@ -71,7 +71,9 @@ export async function resolveReferenceNames(
       ? BlueprintModel.model.find({ _id: { $in: blueprintIds }, deletedAt: null }).select('name').lean()
       : Promise.resolve([]),
     userIds.length > 0
-      ? UserModel.model.find({ _id: { $in: userIds } }).select('username').lean()
+      ? // A mention of an account deleted since resolves to nothing, which
+        // the comment renders the way it renders any vanished target.
+        UserModel.model.find({ _id: { $in: userIds }, ...ACTIVE_USER }).select('username').lean()
       : Promise.resolve([]),
   ]);
   return {
@@ -89,7 +91,10 @@ async function buildRenderContext(
   const { blueprints, users } = await resolveReferenceNames(visibleBodies);
   const authorIds = [...new Set(comments.map(c => c.authorId.toString()))];
 
-  const authorDocs = await UserModel.model.find({ _id: { $in: authorIds } }).select('username').lean();
+  const authorDocs = await UserModel.model
+    .find({ _id: { $in: authorIds }, ...ACTIVE_USER })
+    .select('username')
+    .lean();
 
   return {
     authors: new Map(authorDocs.map(u => [u._id.toString(), u.username as string])),

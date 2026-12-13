@@ -96,3 +96,17 @@ export interface NotificationListResponse {
   oldest: string;
   remaining: number;
 }
+
+// POST /api/users/me/delete — irreversible. `confirmEmail` is the account's
+// own address, typed out; then exactly one proof that the request comes from
+// the owner right now: the password, or a one-time code mailed to that address
+// (for accounts that never set a password).
+export interface DeleteAccountRequest {
+  confirmEmail: string;
+  password?: string;
+  code?: string;
+}
+
+export interface DeleteAccountResponse {
+  deleted: true;
+}

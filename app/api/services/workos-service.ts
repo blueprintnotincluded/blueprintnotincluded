@@ -181,6 +181,21 @@ export class WorkOSService {
   }
 
   /**
+   * Delete a WorkOS user for good (account deletion). A user that is already
+   * gone counts as deleted, so a retried deletion converges.
+   */
+  static async deleteUser(userId: string): Promise<'deleted' | 'absent'> {
+    const workos = getWorkOSClient();
+    try {
+      await workos.userManagement.deleteUser(userId);
+      return 'deleted';
+    } catch (err: any) {
+      if (err?.status === 404) return 'absent';
+      throw err;
+    }
+  }
+
+  /**
    * Check if a user is an active member of the platform org and return their role slug.
    * Returns null if WORKOS_PLATFORM_ORG_ID is unset, the user has no membership, or any error occurs.
    */
