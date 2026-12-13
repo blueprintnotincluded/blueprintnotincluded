@@ -58,6 +58,9 @@ set_kv staging/.env      PUBLIC_HOSTNAME "$staging_host"
 set_kv staging/app.env   HOST     "https://$staging_host"
 set_kv staging/app.env   SITE_URL "https://$staging_host"
 set_kv staging/app.env   JWT_SECRET "$(openssl rand -hex 32)"
+# Staging shares production's WorkOS environment: deleting an account there
+# must leave the real person's WorkOS identity alone (app.env.example).
+set_kv staging/app.env   ACCOUNT_DELETION_WORKOS keep
 
 echo "== created (mode 600):"
 for f in "${files[@]}"; do ls -l "$root/$f"; done

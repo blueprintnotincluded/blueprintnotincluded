@@ -115,7 +115,9 @@ Repository → Settings:
   directly — password and magic-code login, emailed verification codes — and builds the
   password-reset link itself from `SITE_URL`, so no WorkOS redirect, sign-in or logout URL
   setting is involved. Only the three env values (`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`,
-  `WORKOS_PLATFORM_ORG_ID`) are copied into `app.env`.
+  `WORKOS_PLATFORM_ORG_ID`) are copied into `app.env`. `ACCOUNT_DELETION_WORKOS` is the
+  one line that must differ between the two: `delete` in production, `keep` in staging
+  (the example file says why; `env-bootstrap.sh` sets both).
 
 ### 5. Env files on the box
 
@@ -176,6 +178,7 @@ in each project.
 | Logs | Better Stack Live tail on the "bni vector" source, both projects, the last 3 days ("Log shipping"); on the box `bin/compose.sh production logs -f --tail 200 app` (json-file, 10 MB × 3 per container). The `access:`, `memory-heartbeat:`, `preview render` and `facets-slow` lines the code emits are grepped here (Monitoring). Ctrl-C ends the follow; the containers keep running. |
 | Shell in the app | `bin/compose.sh production exec app bash` (cwd `/bpni/build`) |
 | Mongo shell | `bin/compose.sh production exec mongo mongosh -u root -p "$(grep MONGO_ROOT_PASSWORD= /srv/bpni/production/.env \| cut -d= -f2)" --authenticationDatabase admin blueprintnotincluded` |
+| Delete an account on request | The person can do it themselves: *Delete account* on their own profile. For someone who cannot sign in: `bin/compose.sh production exec app npm run delete-account -- --email <address>` reports what the account holds and changes nothing; add `--confirm` to delete it, for good (`--username` and `--id` work too). Making sure the request comes from the account's owner is yours to do first. `-- --resume` finishes deletions an outage interrupted; the app also retries those hourly and logs `account-erasure:` lines. |
 | Change `app.env` (HOST, keys…) | Edit, then `bin/compose.sh <project> up -d app`. `start`/`restart` keep the container's old environment. |
 | Change a memory limit | Edit `APP_MEM_LIMIT` / `MONGO_MEM_LIMIT` / `MONGO_CACHE_GB` in `.env`, `deploy.sh`. mongod holds more than its cache, so in production keep about 1 GB of `MONGO_MEM_LIMIT` outside `MONGO_CACHE_GB` (1792 MB and 0.75 GB): at a 1 GB cache under that limit the kernel killed it (2026-12-04, `bin/health-report.sh` lists such kills). Staging's far smaller data runs in 768 MB with a 0.25 GB cache, about 0.5 GB outside it; keep at least that if you change it. |
 | Rotate the tunnel token | New token in `.env`, `bin/compose.sh <project> up -d cloudflared`. |
@@ -426,6 +429,10 @@ pick a partial archive. A night whose dump failed prunes nothing. The run logs e
 archive's size and the bucket total; `bin/compose.sh production logs backup` shows the
 last runs. Retention: `BACKUP_KEEP_{DAILY,WEEKLY,MONTHLY,SEED}_DAYS` in `.env`.
 
+The *Delete account* dialog tells people that backups still holding their data expire
+within about two months. That sentence is the monthly retention (62 days): raise any
+`BACKUP_KEEP_*` past it and the dialog is promising something the bucket no longer does.
+
 `previewimages` is the rendered-preview cache: about 3 GB of WebP (three variants, roughly
 600 KB per blueprint) that the app rebuilds on request, and that would multiply the bucket
 by ten if every nightly carried it. A daily restore therefore comes up with cold previews;
@@ -532,6 +539,14 @@ Previews come up cold from a daily or weekly archive (`previewimages` is exclude
 re-render as pages are viewed, or all at once with `npm run backfill-previews` (Batch
 tasks); a `monthly/` archive restores them warm.
 
+**A restore brings deleted accounts back.** An account deleted after the archive was
+taken is in the archive whole, with its blueprints public again, and nothing in the
+restored database says it was ever deleted. Delete those accounts again before the app
+comes back up: each deletion logged `account-erasure: user=<id> erased`, so search the
+logs from the archive's date on (Better Stack keeps 3 days, the box about 30 MB per
+container) and run `npm run delete-account -- --id <id> --confirm` for each id. A
+deletion older than the logs has no other record; that gap is known and not yet closed.
+
 ### Restore drill
 
 ```bash
@@ -588,6 +603,7 @@ runs the same way, prefixed with the compose exec:
 bin/compose.sh production exec app npm run derive-metadata:dry-run -- --limit 100
 bin/compose.sh production exec app npm run derive-search
 bin/compose.sh production exec app npm run avatars:seed-batch -- --count 10
+bin/compose.sh production exec app npm run delete-account -- --username <name>   # report only; --confirm deletes
 ```
 
 `exec` runs inside the web process's container and shares its 1 GB limit. For the heavy
