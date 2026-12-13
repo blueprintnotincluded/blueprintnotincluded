@@ -88,6 +88,30 @@ describe('provisionWorkOSUsers', function () {
       expect(tombstone).to.not.have.property('workosUserId');
     });
 
+    it('does not delete an identity it did not create: by now it may be someone else\'s', async function () {
+      process.env.ACCOUNT_DELETION_WORKOS = 'delete';
+      provisionStub.callsFake(async (email: string) => {
+        await AccountErasureService.deleteAccount(user._id);
+        // Found by the address alone, already there before this run.
+        return { user: { id: `wos_${email}`, email }, created: false };
+      });
+      const result = await provisionWorkOSUsers();
+
+      expect(result.skipped).to.equal(1);
+      expect(deleteStub.called).to.equal(false);
+      const tombstone = await UserModel.model.collection.findOne({ _id: user._id });
+      expect(tombstone).to.not.have.property('workosUserId');
+    });
+
+    it('names the identity when removing it fails, since nothing will retry', async function () {
+      process.env.ACCOUNT_DELETION_WORKOS = 'delete';
+      deleteStub.rejects(new Error('WorkOS is down'));
+      const result = await provisionWorkOSUsers();
+
+      expect(result.errorCount).to.equal(1);
+      expect(result.errors[0].error).to.include('wos_carol@example.com').and.include('by hand');
+    });
+
     it('leaves the identity alone where this deployment never deletes one, and still does not attach it', async function () {
       delete process.env.ACCOUNT_DELETION_WORKOS;
       const result = await provisionWorkOSUsers();

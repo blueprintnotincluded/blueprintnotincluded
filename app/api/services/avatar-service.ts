@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import crypto from 'crypto';
 import fs from 'fs';
 import sharp from 'sharp';
@@ -284,24 +285,40 @@ export class AvatarService {
     faceLikely: boolean | null;
     seedUploadId: string | null;
   }> {
+    // The photo's id, known here even if the generation throws: a failed
+    // attempt leaves a record that only this id leads to.
+    const stored: { seedUploadId: mongoose.Types.ObjectId | null } = { seedUploadId: null };
     try {
-      return await this.generateForLiveUser(userId, upload);
+      return await this.generateForLiveUser(userId, upload, stored);
     } finally {
-      await this.discardIfAccountDeleted(userId);
+      await this.discardIfAccountDeleted(userId, stored.seedUploadId);
     }
   }
 
-  private async discardIfAccountDeleted(userId: string): Promise<void> {
-    const deleted = await UserModel.model.exists({ _id: userId, deletedAt: { $ne: null } });
+  private async discardIfAccountDeleted(
+    userId: string,
+    seedUploadId: mongoose.Types.ObjectId | null
+  ): Promise<void> {
+    let deleted;
+    try {
+      deleted = await UserModel.model.exists({ _id: userId, deletedAt: { $ne: null } });
+    } catch (err) {
+      // Not knowing is not a reason to throw away a generation that was paid
+      // for and stored. If the account was deleted after all, the deletion's
+      // second pass removes this.
+      console.log('[avatar] could not check the account after generating', err);
+      return;
+    }
     if (!deleted) return;
-    await AccountErasureService.discardLateAvatarWork(userId);
+    await AccountErasureService.discardLateAvatarWork(userId, seedUploadId);
     console.log(`[avatar] generation finished for a deleted account, results discarded user=${userId}`);
     throw new Error('ACCOUNT_DELETED');
   }
 
   private async generateForLiveUser(
     userId: string,
-    upload?: { bytes: Buffer; contentType: string } | null
+    upload: { bytes: Buffer; contentType: string } | null | undefined,
+    stored: { seedUploadId: mongoose.Types.ObjectId | null }
   ): Promise<{
     assigned: Avatar | null;
     candidates: Avatar[];
@@ -313,6 +330,7 @@ export class AvatarService {
 
     if (upload) {
       seedUpload = await this.storeSeedUpload(userId, upload.bytes, upload.contentType);
+      stored.seedUploadId = seedUpload._id as mongoose.Types.ObjectId;
       faceLikely = seedUpload.faceLikely ?? null;
     }
 

@@ -1,10 +1,13 @@
 import { Component, Input } from "@angular/core";
+import { Subscription } from "rxjs";
 import { AuthenticationService } from "../../../services/authentification-service";
 import { UserService } from "../../../services/user-service";
 
 type State = "idle" | "deleting" | "done";
 type Proof = "password" | "code";
 type CodeState = "unsent" | "sending" | "sent" | "failed";
+// What the done state can say about the blueprints and comments.
+type Content = "removed" | "pending" | "unknown";
 
 const ERRORS: Record<string, string> = {
   confirmation_mismatch: $localize`:deleteAccount.errorEmail:That is not the email address of this account.`,
@@ -46,9 +49,13 @@ export class DialogDeleteAccountComponent {
   password = "";
   code = "";
   error = "";
-  // The account is gone but taking its blueprints and comments down failed and
-  // is being retried: the done state says so instead of implying it is over.
-  contentPending = false;
+  // "pending": the account is gone but taking its blueprints and comments
+  // down failed and is being retried. "unknown": the server only said the
+  // account is already deleted (the answer to the first attempt was lost), so
+  // whether that step worked is not known here. The done state says which
+  // instead of implying it is all over.
+  content: Content = "removed";
+  private codeRequest: Subscription | null = null;
 
   constructor(
     private authService: AuthenticationService,
@@ -63,7 +70,8 @@ export class DialogDeleteAccountComponent {
     this.password = "";
     this.code = "";
     this.error = "";
-    this.contentPending = false;
+    this.content = "removed";
+    this.forgetCodeRequest();
     this.visible = true;
     this.authService.getAuthMode().subscribe({
       next: (mode) => (this.codeAvailable = mode.mode !== "local"),
@@ -104,10 +112,20 @@ export class DialogDeleteAccountComponent {
     // mailbox. The endpoint answers the same whether or not an address has an
     // account, so any answer means "sent"; an error means the request itself
     // failed and no code is on its way.
-    this.authService.sendMagicLink(this.accountEmail).subscribe({
-      next: () => (this.codeState = "sent"),
-      error: () => (this.codeState = "failed"),
-    });
+    this.forgetCodeRequest();
+    this.codeRequest = this.authService
+      .sendMagicLink(this.accountEmail)
+      .subscribe({
+        next: () => (this.codeState = "sent"),
+        error: () => (this.codeState = "failed"),
+      });
+  }
+
+  // An answer to a request made before the dialog was closed and reopened, or
+  // before "send another", must not change what this opening shows.
+  private forgetCodeRequest(): void {
+    this.codeRequest?.unsubscribe();
+    this.codeRequest = null;
   }
 
   confirm(): void {
@@ -122,12 +140,15 @@ export class DialogDeleteAccountComponent {
           : { code: this.code.trim() }),
       })
       .subscribe({
-        next: (response) => this.finished(response?.contentRemoved === false),
+        next: (response) =>
+          this.finished(
+            response?.contentRemoved === false ? "pending" : "removed",
+          ),
         error: (err) => {
           // A retry after a response that got lost on the way back: the
           // account is already gone, which is what was asked for.
           if (err?.error?.error === "account_deleted") {
-            this.finished();
+            this.finished("unknown");
             return;
           }
           this.state = "idle";
@@ -136,8 +157,8 @@ export class DialogDeleteAccountComponent {
       });
   }
 
-  private finished(contentPending = false): void {
-    this.contentPending = contentPending;
+  private finished(content: Content): void {
+    this.content = content;
     // The token is worthless now; drop it before anything else can use it.
     this.authService.logout();
     this.password = "";
@@ -152,6 +173,7 @@ export class DialogDeleteAccountComponent {
 
   close(): void {
     this.visible = false;
+    this.forgetCodeRequest();
     this.onHide();
   }
 

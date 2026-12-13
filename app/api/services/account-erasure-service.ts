@@ -43,6 +43,14 @@
 // `resumePending` (server boot, then hourly, and `npm run delete-account --
 // --resume`) finishes it.
 //
+// The WorkOS identity. Where this deployment deletes identities, the tombstone
+// lets go of the WorkOS id once WorkOS confirms the identity is gone. Where it
+// does not (`workosDisposition`), the tombstone keeps the id for as long as
+// the identity exists: that is what refuses a sign-in through it
+// (auth-controller, resolveLocalUser) instead of handing it a fresh, empty
+// account, and what lets the sweep remove the identity later, if the
+// deployment is ever told to.
+//
 // Requests already under way. A request the account made just before the claim
 // has passed its checks and may write after the steps here have run: a
 // blueprint save, a comment, an avatar that was still being drawn, a preview
@@ -173,11 +181,12 @@ export class AccountErasureService {
       const workos = await AccountErasureService.cascade(id, deletedAt, progress);
       await UserModel.model.updateOne(
         { _id: id },
-        { $unset: { workosUserId: '' }, $set: { erasedAt: new Date() } }
+        { ...AccountErasureService.letGoOfWorkos(workos), $set: { erasedAt: new Date() } }
       );
       // The id only: this line is the record that a deletion happened, and it
       // must not be a place the person's name lives on.
       console.log(`account-erasure: user=${id.toString()} erased workos=${workos}`);
+      AccountErasureService.scheduleSecondPass();
       return { status: 'erased', workos };
     } catch (error) {
       // console.error on purpose: it is the level the log alerts read, and a
@@ -190,6 +199,43 @@ export class AccountErasureService {
       );
       return { status: 'pending', hidden: progress.hidden, error };
     }
+  }
+
+  // The tombstone drops its WorkOS id only when there is no identity left for
+  // it to name (see the header).
+  private static letGoOfWorkos(workos: WorkosOutcome): { $unset?: { workosUserId: '' } } {
+    return workos === 'kept' ? {} : { $unset: { workosUserId: '' } };
+  }
+
+  // In the server, the second pass comes when it is due rather than at the
+  // next hourly sweep: until it runs, something a request wrote after the
+  // deletion can still be public. A no-op in a process that exits first (the
+  // batch task), where the server's own sweep does it.
+  private static scheduleSecondPass(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    setTimeout(() => {
+      AccountErasureService.resumePending().catch(err =>
+        console.error('account-erasure: second pass failed:', err)
+      );
+    }, SETTLE_AFTER_MS + 60 * 1000).unref();
+  }
+
+  /**
+   * If this account has been deleted, take down whatever it has just
+   * published. For the handlers that create something public (a comment, a
+   * blueprint, a fork): a request that passed its checks a moment before the
+   * deletion writes a moment after it, and would otherwise stay up until the
+   * second pass. Returns whether the account was deleted.
+   */
+  public static async hideIfDeleted(userId: string | mongoose.Types.ObjectId): Promise<boolean> {
+    const id = toObjectId(userId);
+    const tombstone = await UserModel.model
+      .findOne({ _id: id, deletedAt: { $ne: null } })
+      .select('deletedAt')
+      .lean();
+    if (!tombstone?.deletedAt) return false;
+    await AccountErasureService.hide(id, tombstone.deletedAt);
+    return true;
   }
 
   /**
@@ -230,10 +276,14 @@ export class AccountErasureService {
     for (const user of unsettled) {
       const id = user._id as mongoose.Types.ObjectId;
       try {
-        await AccountErasureService.cascade(id, user.deletedAt as Date, { hidden: false });
+        const workos = await AccountErasureService.cascade(id, user.deletedAt as Date, { hidden: false });
         await UserModel.model.updateOne(
           { _id: id },
-          { $unset: { workosUserId: '' }, $set: { settledAt: new Date() } }
+          {
+            // The translation hashes were kept for this pass and no longer.
+            $unset: { ...AccountErasureService.letGoOfWorkos(workos).$unset, translationHashes: '' },
+            $set: { settledAt: new Date() },
+          }
         );
         // Written by whichever process runs the sweep, which is the server:
         // this is what puts a deletion made from the operator's shell (whose
@@ -244,6 +294,26 @@ export class AccountErasureService {
         // Left unsettled, so the next sweep runs it again.
         console.error(`account-erasure: user=${id.toString()} second pass failed, will be retried:`, error);
         failed++;
+      }
+    }
+
+    // Identities left in place by deletions made while this deployment kept
+    // them: removed once it is told to delete (the flag was set afterwards).
+    if (workosDisposition() === 'delete') {
+      const retained = await UserModel.model
+        .find({ deletedAt: { $type: 'date' }, settledAt: { $type: 'date' }, workosUserId: { $type: 'string' } })
+        .select('_id')
+        .lean();
+      for (const user of retained) {
+        const id = user._id as mongoose.Types.ObjectId;
+        try {
+          const workos = await AccountErasureService.eraseWorkosIdentity(id);
+          await UserModel.model.updateOne({ _id: id }, { $unset: { workosUserId: '' } });
+          console.log(`account-erasure: user=${id.toString()} retained identity removed workos=${workos}`);
+        } catch (error) {
+          console.error(`account-erasure: user=${id.toString()} retained identity not removed:`, error);
+          failed++;
+        }
       }
     }
     return { resumed, failed, settled };
@@ -401,10 +471,19 @@ export class AccountErasureService {
     }
     texts.delete(ERASED_TEXT);
     texts.delete('');
+    // A translation that was being made when the text was erased stores its
+    // row afterwards, and by the second pass the text is no longer here to
+    // hash. So the hashes are kept on the tombstone until that pass has run.
     if (texts.size > 0) {
-      await TranslationUnitModel.model.deleteMany({
-        textHash: { $in: [...texts].map(hashSourceText) },
-      });
+      await UserModel.model.updateOne(
+        { _id: id },
+        { $addToSet: { translationHashes: { $each: [...texts].map(hashSourceText) } } }
+      );
+    }
+    const tombstone = await UserModel.model.findById(id).select('translationHashes').lean();
+    const hashes = tombstone?.translationHashes ?? [];
+    if (hashes.length > 0) {
+      await TranslationUnitModel.model.deleteMany({ textHash: { $in: hashes } });
     }
 
     if (blueprintIds.length > 0) {
@@ -474,6 +553,23 @@ export class AccountErasureService {
     // The tombstone's own placeholders, as stored: the claim may have had to
     // pick others than the ones the id alone gives.
     const tombstone = await UserModel.model.findById(id).select('email username').lean();
+    // A report sent from the person's own profile page carries the page's
+    // address, and with it their username.
+    const reports = await FeedbackModel.model
+      .find({ userId: id, url: /\/profile\// })
+      .select('url')
+      .lean();
+    if (reports.length > 0) {
+      await FeedbackModel.model.bulkWrite(
+        reports.map(report => ({
+          updateOne: {
+            filter: { _id: report._id },
+            update: { $set: { url: String(report.url).replace(/\/profile\/[^/?#]+/g, '/profile/[deleted]') } },
+          },
+        }))
+      );
+    }
+
     await Promise.all([
       BlueprintBookmarkModel.model.deleteMany({ userId: idString }),
       FollowModel.model.deleteMany({ $or: [{ followerId: id }, { followeeId: id }] }),
@@ -506,6 +602,8 @@ export class AccountErasureService {
           deletedAt: '$deletedAt',
           erasedAt: { $ifNull: ['$erasedAt', null] },
           settledAt: { $ifNull: ['$settledAt', null] },
+          // Omitted when absent, like workosUserId.
+          translationHashes: '$translationHashes',
         },
       },
     ]);
@@ -515,15 +613,22 @@ export class AccountErasureService {
    * For the avatar generation, when it finds on finishing that the account
    * was deleted while the picture was being drawn: remove what it stored.
    */
-  public static async discardLateAvatarWork(userId: string | mongoose.Types.ObjectId): Promise<void> {
+  public static async discardLateAvatarWork(
+    userId: string | mongoose.Types.ObjectId,
+    seedUploadId: mongoose.Types.ObjectId | null = null
+  ): Promise<void> {
     const id = toObjectId(userId);
-    await AccountErasureService.eraseAvatars(id);
+    await AccountErasureService.eraseAvatars(id, seedUploadId ? [seedUploadId] : []);
     await AccountErasureService.seal(id);
   }
 
   // Remove the account's photo and everything drawn from it, and hand back
-  // what it wore.
-  private static async eraseAvatars(id: mongoose.Types.ObjectId): Promise<void> {
+  // what it wore. `knownUploadIds` names photos whose rows may already be
+  // gone: a failed generation leaves a record that points at nothing else.
+  private static async eraseAvatars(
+    id: mongoose.Types.ObjectId,
+    knownUploadIds: mongoose.Types.ObjectId[] = []
+  ): Promise<void> {
     const [uploads, photoBatches] = await Promise.all([
       AvatarSeedUploadModel.model.find({ userId: id }).select('_id').lean(),
       // Found by who asked for them as well as by the photo: a generation that
@@ -531,7 +636,7 @@ export class AccountErasureService {
       // link to a photo that is no longer there.
       AvatarBatchModel.model.find({ requestedBy: id, sourceType: 'user-upload' }).select('_id').lean(),
     ]);
-    const uploadIds = uploads.map(upload => upload._id);
+    const uploadIds = [...uploads.map(upload => upload._id), ...knownUploadIds];
     const batchIds = photoBatches.map(batch => batch._id);
 
     if (uploadIds.length > 0 || batchIds.length > 0) {
@@ -544,6 +649,9 @@ export class AccountErasureService {
       await AvatarModel.model.deleteMany({
         $and: [drawnFromPhoto, { $or: [{ assignedTo: null }, { assignedTo: id }] }],
       });
+      // The record of an attempt that failed: no picture, but it is the
+      // account's, and nothing else would ever remove it.
+      await AvatarModel.model.deleteMany({ seedUploadId: { $in: uploadIds }, status: 'failed' });
       // What is left of them is worn by someone else, who picked it from the
       // pool. It stays theirs, but it is still a likeness of the person who
       // left: it must never go back to the pool for a third person to be

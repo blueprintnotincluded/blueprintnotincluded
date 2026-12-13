@@ -22,6 +22,7 @@ import {
   EditCommentRequest,
   COMMENT_MAX_LENGTH,
 } from '../../lib/index';
+import { refuseIfDeletedMeanwhile } from './middleware/active-account';
 
 // Guards regex work on pathological input; well over the stored cap
 const MAX_RAW_BODY_LENGTH = 20000;
@@ -279,6 +280,7 @@ export class CommentController {
         createdAt: now,
         lastActivityAt: now,
       });
+      if (await refuseIfDeletedMeanwhile(user._id, res)) return;
 
       if (parent != null) {
         // Active threads surface first in the feed

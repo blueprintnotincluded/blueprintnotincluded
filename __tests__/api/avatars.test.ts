@@ -332,6 +332,41 @@ describe('Avatar generation & pool API', function () {
       expect(tombstone).to.not.have.property('avatarId');
     });
 
+    it('keeps no record of a failed attempt for an account deleted meanwhile', async function () {
+      fake.faceLikely = true;
+      const userId = String(testData.users.user1._id);
+      sinon.stub(fake, 'generateImage').callsFake(async () => {
+        await AccountErasureService.deleteAccount(userId);
+        throw new Error('provider said no');
+      });
+
+      const log = sinon.stub(console, 'log');
+      let failure: Error | null = null;
+      await AvatarService.instance
+        .generateForUser(userId, { bytes: await jpegUpload(), contentType: 'image/jpeg' })
+        .catch(err => (failure = err));
+      log.restore();
+
+      expect(failure!.message).to.equal('ACCOUNT_DELETED');
+      // The failure row points only at a photo that is already gone.
+      expect(await AvatarModel.model.countDocuments({ status: 'failed' })).to.equal(0);
+      expect(await AvatarSeedUploadModel.model.countDocuments({})).to.equal(0);
+    });
+
+    it('keeps a stored generation when the account cannot be checked afterwards', async function () {
+      const userId = String(testData.users.user1._id);
+      const exists = sinon.stub(UserModel.model, 'exists');
+      exists.rejects(new Error('connection lost'));
+      const log = sinon.stub(console, 'log');
+      const result = await AvatarService.instance.generateForUser(userId);
+      log.restore();
+      exists.restore();
+
+      // Paid for and stored: not thrown away over a lookup.
+      expect(result.assigned).to.not.equal(null);
+      expect(await AvatarModel.model.countDocuments({ assignedTo: userId })).to.equal(1);
+    });
+
     it('uses the face template when the classifier says face', async function () {
       fake.faceLikely = true;
       const userId = String(testData.users.user1._id);

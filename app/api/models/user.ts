@@ -92,6 +92,9 @@ export interface User extends Document {
   deletedAt?: Date | null;
   erasedAt?: Date | null;
   settledAt?: Date | null;
+  // Between the two passes only: hashes of the account's erased text, by which
+  // its cached translations are found once the text itself is gone.
+  translationHashes?: string[];
 
   setPassword(password: string): void;
   validPassword(password: string): boolean;
@@ -152,6 +155,7 @@ export class UserModel {
       deletedAt: { type: Date, default: null },
       erasedAt: { type: Date, default: null },
       settledAt: { type: Date, default: null },
+      translationHashes: { type: [String], default: undefined },
     });
 
     // Password reset lookup: findOne({ resetToken, resetTokenExpiration: { $gt: ... } })

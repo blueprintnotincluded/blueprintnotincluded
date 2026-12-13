@@ -152,10 +152,14 @@
       <b>Your account has been deleted.</b> You are signed out, here and on
       every other device.
     </p>
-    <p class="delete-pending" role="alert" *ngIf="contentPending" i18n>
+    <p class="delete-pending" role="alert" *ngIf="content === 'pending'" i18n>
       Taking your blueprints and comments down has not finished: something
       failed on our side. It is retried automatically and will be done within
       about an hour. You do not need to do anything.
+    </p>
+    <p class="delete-note" *ngIf="content === 'unknown'" i18n>
+      If one of your blueprints or comments is still visible, it will be gone
+      within about an hour.
     </p>
     <p class="delete-note" i18n>Thank you for building with us.</p>
   </div>

@@ -2,6 +2,8 @@ import { describe, it, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import mongoose, { Types } from 'mongoose';
 
 import { TestSetup, TestDbHelper } from '../setup/testSetup';
@@ -237,10 +239,21 @@ describe('Account deletion', function () {
         { $set: { legacyRealName: 'Jane Doe', themePreference: 'custom', resetToken: 'abc' } }
       );
 
+      process.env.ACCOUNT_DELETION_WORKOS = 'delete';
       await deleteLeaver();
 
-      const raw = await UserModel.model.collection.findOne({ _id: leaver._id });
+      let raw = await UserModel.model.collection.findOne({ _id: leaver._id });
       expect(raw).to.not.equal(null);
+      // Until the second pass: hashes of the erased text, which is how a
+      // translation that was cached late is still found (nothing readable).
+      expect(Object.keys(raw!).sort()).to.deep.equal(
+        ['_id', 'authProvider', 'deletedAt', 'email', 'erasedAt', 'settledAt', 'translationHashes', 'username'].sort()
+      );
+      for (const hash of raw!.translationHashes) expect(hash).to.match(/^[0-9a-f]{16,}$/);
+      const log = sinon.stub(console, 'log');
+      await AccountErasureService.resumePending(0, 0);
+      log.restore();
+      raw = await UserModel.model.collection.findOne({ _id: leaver._id });
       expect(Object.keys(raw!).sort()).to.deep.equal(
         ['_id', 'authProvider', 'deletedAt', 'email', 'erasedAt', 'settledAt', 'username'].sort()
       );
@@ -729,6 +742,38 @@ describe('Account deletion', function () {
       expect(feedback!.username).to.equal(tombstoneUsername(leaver._id));
     });
 
+    it('takes the username out of the page address a report was sent from', async function () {
+      const ownProfile = await FeedbackModel.model.create({
+        userId: leaver._id,
+        userEmail: leaver.email,
+        username: leaver.username,
+        message: 'my profile looks odd',
+        url: `https://blueprintnotincluded.org/profile/${leaver.username}?tab=rated#top`,
+      });
+      const elsewhere = await FeedbackModel.model.create({
+        userId: leaver._id,
+        userEmail: leaver.email,
+        username: leaver.username,
+        message: 'and so does this',
+        url: 'https://blueprintnotincluded.org/discover?sort=hot',
+      });
+      const someoneElses = await FeedbackModel.model.create({
+        userId: stayer._id,
+        userEmail: stayer.email,
+        username: stayer.username,
+        message: 'looking at a profile',
+        url: `https://blueprintnotincluded.org/profile/${stayer.username}`,
+      });
+
+      await deleteLeaver();
+
+      const scrubbed = await FeedbackModel.model.findById(ownProfile._id).lean();
+      expect(scrubbed!.url).to.equal('https://blueprintnotincluded.org/profile/[deleted]?tab=rated#top');
+      expect(scrubbed!.message).to.equal('my profile looks odd');
+      expect((await FeedbackModel.model.findById(elsewhere._id).lean())!.url).to.include('/discover?sort=hot');
+      expect((await FeedbackModel.model.findById(someoneElses._id).lean())!.url).to.include(stayer.username);
+    });
+
     it('deletes the photo and what was drawn from it, but not an avatar someone else now wears', async function () {
       const upload = await AvatarSeedUploadModel.model.create({
         userId: leaver._id,
@@ -822,13 +867,37 @@ describe('Account deletion', function () {
   // ─── WorkOS, and deletions that get interrupted ────────────────────────────
 
   describe('the WorkOS identity', function () {
-    it('is left alone unless this deployment is told to delete it', async function () {
+    it('is left alone unless this deployment is told to delete it, and still gets no session', async function () {
       await deleteLeaver();
       expect(deleteUserStub.called).to.equal(false);
-      // Detached all the same: the tombstone does not keep the id.
-      const raw = await UserModel.model.collection.findOne({ _id: leaver._id });
-      expect(raw).to.not.have.property('workosUserId');
+      // The tombstone keeps the id for as long as the identity exists.
+      let raw = await UserModel.model.collection.findOne({ _id: leaver._id });
+      expect(raw!.workosUserId).to.equal(WORKOS_ID);
       expect(raw!.erasedAt).to.be.instanceOf(Date);
+
+      // Which is what refuses a sign-in through it, rather than making the
+      // identity a new, empty account.
+      const usersBefore = await UserModel.model.countDocuments({});
+      const log = sinon.stub(console, 'log');
+      const login = await TestSetup.request()
+        .post('/api/auth/login')
+        .send({ email: leaver.email, password: PASSWORD });
+      expect(login.status).to.equal(401);
+      expect(await UserModel.model.countDocuments({})).to.equal(usersBefore);
+
+      // The second pass keeps it too.
+      await AccountErasureService.resumePending(0, 0);
+      raw = await UserModel.model.collection.findOne({ _id: leaver._id });
+      expect(raw!.workosUserId).to.equal(WORKOS_ID);
+      expect(deleteUserStub.called).to.equal(false);
+
+      // Told to delete identities later on, the deployment removes this one.
+      process.env.ACCOUNT_DELETION_WORKOS = 'delete';
+      await AccountErasureService.resumePending();
+      log.restore();
+      expect(deleteUserStub.calledOnceWith(WORKOS_ID)).to.equal(true);
+      raw = await UserModel.model.collection.findOne({ _id: leaver._id });
+      expect(raw).to.not.have.property('workosUserId');
     });
 
     it('is deleted where ACCOUNT_DELETION_WORKOS=delete', async function () {
@@ -971,10 +1040,64 @@ describe('Account deletion', function () {
       rm.onFirstCall().rejects(new Error('EACCES'));
       rm.resolves();
       let failure: Error | null = null;
+      sinon.stub(fs.promises, 'readdir').resolves([] as any);
       await PreviewImageService.instance.evict([first, 'not-an-id', second]).catch(err => (failure = err));
       expect(rm.callCount).to.equal(2);
       expect(failure).to.be.instanceOf(Error);
       expect(failure!.message).to.include(first).and.not.include(second);
+    });
+
+    it('takes down at once a comment that was posted while the account was being deleted', async function () {
+      // The request passed its checks; the account is deleted, start to
+      // finish, before its comment is written.
+      const create = CommentModel.model.create.bind(CommentModel.model);
+      sinon.stub(CommentModel.model, 'create').callsFake((async (doc: any) => {
+        const outcome = await AccountErasureService.deleteAccount(leaver._id);
+        expect(outcome.status).to.equal('erased');
+        return create(doc);
+      }) as any);
+      const log = sinon.stub(console, 'log');
+      const response = await TestSetup.request()
+        .post(`/api/blueprints/${testData.blueprints.recentBlueprint._id}/comments`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ body: 'posted a moment too late' });
+      log.restore();
+
+      expect(response.status).to.equal(401);
+      expect(response.body.error).to.equal('account_deleted');
+      const written = await CommentModel.model.collection.findOne({ authorId: leaver._id, body: 'posted a moment too late' });
+      // Written, and already down: not waiting for the second pass.
+      expect(written).to.not.equal(null);
+      expect(written!.deletedAt).to.be.instanceOf(Date);
+      expect(await NotificationModel.model.countDocuments({ actorId: leaver._id })).to.equal(0);
+    });
+
+    it('removes a blueprint\'s preview files from every render version on disk', async function () {
+      const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'bpni-evict-'));
+      try {
+        const service = new PreviewImageService({ cacheDir: root, disabled: true });
+        const mine = new Types.ObjectId().toString();
+        const theirs = new Types.ObjectId().toString();
+        // This build's directory, and one a newer build left before a rollback.
+        const versions = [path.basename(PreviewImageService.l1VersionDir(root)), 'v99999'];
+        for (const version of versions) {
+          for (const id of [mine, theirs]) {
+            await fs.promises.mkdir(path.join(root, version, id), { recursive: true });
+            await fs.promises.writeFile(path.join(root, version, id, 'card.webp'), 'x');
+          }
+        }
+        await fs.promises.mkdir(path.join(root, 'not-a-version', mine), { recursive: true });
+
+        await service.evict([mine]);
+
+        for (const version of versions) {
+          expect(fs.existsSync(path.join(root, version, mine)), `${version} mine`).to.equal(false);
+          expect(fs.existsSync(path.join(root, version, theirs)), `${version} theirs`).to.equal(true);
+        }
+        expect(fs.existsSync(path.join(root, 'not-a-version', mine))).to.equal(true);
+      } finally {
+        await fs.promises.rm(root, { recursive: true, force: true });
+      }
     });
 
     it('a second pass removes what a request already under way wrote after the deletion', async function () {
@@ -1008,6 +1131,16 @@ describe('Account deletion', function () {
         { _id: leaver._id },
         { $set: { bio: 'saved a moment too late', avatarId: new Types.ObjectId() } }
       );
+      // A translation of one of its titles that was being made at the time:
+      // stored after the first pass removed the others, and by now there is
+      // no title left to find it by.
+      const lateHash = hashSourceText(testData.blueprints.popularBlueprint.name);
+      await TranslationUnitModel.model.collection.insertOne({
+        textHash: lateHash,
+        sourceLang: 'en',
+        targetLang: 'fr',
+        translatedText: 'arrivé trop tard',
+      });
       expect((await TestSetup.request().get(`/api/blueprints/${late._id}`)).status).to.equal(200);
 
       const log = sinon.stub(console, 'log');
@@ -1038,7 +1171,11 @@ describe('Account deletion', function () {
       const settled = await UserModel.model.collection.findOne({ _id: leaver._id });
       expect(settled!.settledAt).to.be.instanceOf(Date);
       expect(settled!.erasedAt.getTime()).to.equal(tombstone!.erasedAt.getTime());
-      expect(Object.keys(settled!).sort()).to.deep.equal(Object.keys(tombstone!).sort());
+      expect(settled).to.not.have.property('bio');
+      expect(settled).to.not.have.property('avatarId');
+      expect(settled).to.not.have.property('translationHashes');
+      // The translation that was cached after the text had been erased.
+      expect(await TranslationUnitModel.model.collection.countDocuments({ textHash: lateHash })).to.equal(0);
       // Once.
       expect(await AccountErasureService.resumePending(0, 0)).to.deep.equal({ resumed: 0, failed: 0, settled: 0 });
     });

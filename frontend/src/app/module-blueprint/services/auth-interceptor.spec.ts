@@ -114,6 +114,26 @@ describe("AuthInterceptor", () => {
       expect(authService.getToken()).toBe("token-of-another-account");
     });
 
+    it("leaves alone a token another tab has stored since", () => {
+      authService.saveToken("token-of-deleted-account");
+      http.get("/api/feed").subscribe({ error: () => {} });
+      const pending = httpMock.expectOne("/api/feed");
+      // Another tab signs in: storage changes, this tab's memory does not.
+      localStorage.setItem(
+        "blueprintnotincluded-token",
+        "token-from-another-tab",
+      );
+      pending.flush(
+        { error: "account_deleted" },
+        { status: 401, statusText: "Unauthorized" },
+      );
+      expect(localStorage.getItem("blueprintnotincluded-token")).toBe(
+        "token-from-another-tab",
+      );
+      // This tab drops the dead token and picks up the stored session.
+      expect(authService.getToken()).toBe("token-from-another-tab");
+    });
+
     it("is kept on any other 401", () => {
       authService.saveToken("token123");
       http.get("/api/feed").subscribe({ error: () => {} });

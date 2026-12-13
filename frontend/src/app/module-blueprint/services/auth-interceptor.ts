@@ -24,9 +24,9 @@ import { AuthenticationService } from "./authentification-service";
  * It also ends the session when the server says the account behind the token
  * has been deleted (401 `account_deleted`): the tab that did the deleting
  * signs itself out, but any other tab or device still holds a token that
- * looks valid for days. The first request it makes drops it. Only if it is
- * still the session that made the request: an answer that arrives after the
- * person has signed in as someone else must not sign that account out.
+ * looks valid for days. The first request it makes drops it. Only the session
+ * that made the request: an answer that arrives after the person has signed in
+ * as someone else, in this tab or another, must not sign that account out.
  */
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -47,15 +47,15 @@ export class AuthInterceptor implements HttpInterceptor {
         });
       }
     }
-    const sent = outgoing.headers.get("Authorization");
+    const sent = outgoing.headers.get("Authorization") ?? "";
     return next.handle(outgoing).pipe(
       catchError((err) => {
         if (
           err?.status === 401 &&
           err?.error?.error === "account_deleted" &&
-          sent === `Bearer ${this.authService.getToken()}`
+          sent.startsWith("Bearer ")
         ) {
-          this.authService.logout();
+          this.authService.endSessionOf(sent.slice("Bearer ".length));
         }
         return throwError(() => err);
       }),

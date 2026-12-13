@@ -24,6 +24,7 @@ import {
   ForkBlueprintResponse,
   DeleteBlueprintVersionResponse,
 } from '../../lib/index';
+import { refuseIfDeletedMeanwhile } from './middleware/active-account';
 
 const NAME_MAX_LENGTH = 60;
 const FORK_SUFFIX = ' fork';
@@ -115,6 +116,7 @@ export class BlueprintVersionController {
       await forkedVersion.save();
       forked.currentVersionId = forkedVersion._id as mongoose.Types.ObjectId;
       await forked.save();
+      if (await refuseIfDeletedMeanwhile(user._id, res)) return;
 
       await BlueprintModel.model.updateOne({ _id: source._id }, { $inc: { forkCount: 1 } });
 

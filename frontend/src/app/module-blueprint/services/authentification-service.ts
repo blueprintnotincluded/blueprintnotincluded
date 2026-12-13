@@ -96,6 +96,23 @@ export class AuthenticationService {
     window.localStorage.removeItem(AuthenticationService.localStorage);
   }
 
+  /**
+   * End the session that `token` belonged to, and no other. For a token the
+   * server has rejected for good (its account is deleted): this tab forgets
+   * it, but the stored one is only removed if it is still that token —
+   * another tab may have signed in as someone else since, and storage is
+   * shared between tabs.
+   */
+  public endSessionOf(token: string): void {
+    if (!token) return;
+    if (this.token === token) this.token = "";
+    if (
+      window.localStorage.getItem(AuthenticationService.localStorage) === token
+    ) {
+      window.localStorage.removeItem(AuthenticationService.localStorage);
+    }
+  }
+
   // ─── Where to go after logging in ──────────────────────────────────────
 
   // The login page is a separate route, so sending someone there from the
