@@ -26,6 +26,7 @@ dotenv.config();
 import mongoose from 'mongoose';
 import { UserModel } from '../app/api/models/user';
 import { WorkOSService } from '../app/api/services/workos-service';
+import { workosDisposition } from '../app/api/services/account-erasure-service';
 
 export interface ProvisionResult {
   totalFound: number;
@@ -97,10 +98,28 @@ export async function provisionWorkOSUsers(
       try {
         const { user: workosUser, created } = await WorkOSService.provisionUser(email, mongoId);
 
-        await UserModel.model.updateOne(
-          { _id: user._id },
+        // Only onto an account that is still there. One deleted since the
+        // list above was read has finished with WorkOS, or never knew of this
+        // identity: writing the link now would leave the identity behind with
+        // nothing to remove it, so it is removed here instead (where this
+        // environment deletes identities at all).
+        const linked = await UserModel.model.updateOne(
+          { _id: user._id, deletedAt: null },
           { $set: { workosUserId: workosUser.id } }
         );
+        if (linked.matchedCount === 0) {
+          result.skipped++;
+          if (workosDisposition() === 'delete') {
+            await WorkOSService.deleteUser(workosUser.id);
+            console.log(`Account ${mongoId} was deleted meanwhile: WorkOS user ${workosUser.id} deleted`);
+          } else {
+            console.log(
+              `Account ${mongoId} was deleted meanwhile: WorkOS user ${workosUser.id} left in place ` +
+                '(ACCOUNT_DELETION_WORKOS is not "delete")'
+            );
+          }
+          continue;
+        }
 
         if (created) {
           result.created++;

@@ -310,12 +310,30 @@ export class PreviewImageService {
    * deletion). Nothing would serve them — every preview route checks the
    * blueprint is live first — so this is about not keeping the pictures, not
    * about hiding them. The Mongo rows are the caller's to delete.
+   *
+   * Every directory is attempted; one that is already gone counts as done.
+   * Rejects, after trying them all, if any could not be removed, so the caller
+   * knows the pictures are still on disk.
    */
   public async evict(blueprintIds: string[]): Promise<void> {
+    const failed: string[] = [];
+    let firstError: unknown = null;
     for (const id of blueprintIds) {
       // The id becomes a path segment: only ever a 24-hex ObjectId.
       if (!/^[0-9a-f]{24}$/i.test(id)) continue;
-      await fs.promises.rm(path.join(this.cacheDir, id), { recursive: true, force: true });
+      try {
+        await fs.promises.rm(path.join(this.cacheDir, id), { recursive: true, force: true });
+      } catch (err) {
+        failed.push(id);
+        if (firstError == null) firstError = err;
+      }
+    }
+    if (failed.length > 0) {
+      const reason = firstError instanceof Error ? firstError.message : String(firstError);
+      throw new Error(
+        `preview cache: could not remove ${failed.length} director${failed.length === 1 ? 'y' : 'ies'} ` +
+          `(${failed.slice(0, 5).join(', ')}${failed.length > 5 ? ', ...' : ''}): ${reason}`
+      );
     }
   }
 

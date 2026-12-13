@@ -230,6 +230,10 @@ export class AvatarController {
           .status(400)
           .json(apiError(400, 'That file could not be read as an image — try another photo'));
       }
+      if (err instanceof Error && err.message === 'ACCOUNT_DELETED') {
+        // Deleted while the picture was being drawn; nothing of it was kept.
+        return res.status(401).json({ error: 'account_deleted' });
+      }
       console.log('avatar generate error');
       console.log(err);
       // A failed call writes no batch row, so the daily limit is not consumed

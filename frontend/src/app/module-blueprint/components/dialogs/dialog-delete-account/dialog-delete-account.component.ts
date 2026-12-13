@@ -4,12 +4,13 @@ import { UserService } from "../../../services/user-service";
 
 type State = "idle" | "deleting" | "done";
 type Proof = "password" | "code";
-type CodeState = "unsent" | "sending" | "sent";
+type CodeState = "unsent" | "sending" | "sent" | "failed";
 
 const ERRORS: Record<string, string> = {
   confirmation_mismatch: $localize`:deleteAccount.errorEmail:That is not the email address of this account.`,
   invalid_credentials: $localize`:deleteAccount.errorPassword:That password is not right. Nothing was deleted.`,
   invalid_or_expired_code: $localize`:deleteAccount.errorCode:That code is wrong or has expired. Send a new one and try again. Nothing was deleted.`,
+  verification_unavailable: $localize`:deleteAccount.errorUnavailable:We could not check that just now. Nothing was deleted; please try again in a minute.`,
   reauth_unavailable: $localize`:deleteAccount.errorNoSignIn:This account has no sign-in we can check here. Send us feedback from the menu and we will delete it for you.`,
 };
 const ERROR_FALLBACK = $localize`:deleteAccount.errorOther:Something went wrong. Please try again.`;
@@ -45,6 +46,9 @@ export class DialogDeleteAccountComponent {
   password = "";
   code = "";
   error = "";
+  // The account is gone but taking its blueprints and comments down failed and
+  // is being retried: the done state says so instead of implying it is over.
+  contentPending = false;
 
   constructor(
     private authService: AuthenticationService,
@@ -59,6 +63,7 @@ export class DialogDeleteAccountComponent {
     this.password = "";
     this.code = "";
     this.error = "";
+    this.contentPending = false;
     this.visible = true;
     this.authService.getAuthMode().subscribe({
       next: (mode) => (this.codeAvailable = mode.mode !== "local"),
@@ -96,11 +101,12 @@ export class DialogDeleteAccountComponent {
     this.error = "";
     this.codeState = "sending";
     // The ordinary sign-in code: it proves the same thing, control of the
-    // mailbox. It always "succeeds" (the endpoint never reveals whether an
-    // address has an account), and here the address is the account's own.
+    // mailbox. The endpoint answers the same whether or not an address has an
+    // account, so any answer means "sent"; an error means the request itself
+    // failed and no code is on its way.
     this.authService.sendMagicLink(this.accountEmail).subscribe({
       next: () => (this.codeState = "sent"),
-      error: () => (this.codeState = "sent"),
+      error: () => (this.codeState = "failed"),
     });
   }
 
@@ -116,7 +122,7 @@ export class DialogDeleteAccountComponent {
           : { code: this.code.trim() }),
       })
       .subscribe({
-        next: () => this.finished(),
+        next: (response) => this.finished(response?.contentRemoved === false),
         error: (err) => {
           // A retry after a response that got lost on the way back: the
           // account is already gone, which is what was asked for.
@@ -130,7 +136,8 @@ export class DialogDeleteAccountComponent {
       });
   }
 
-  private finished(): void {
+  private finished(contentPending = false): void {
+    this.contentPending = contentPending;
     // The token is worthless now; drop it before anything else can use it.
     this.authService.logout();
     this.password = "";

@@ -8,12 +8,14 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env.test') });
 process.env.NODE_ENV = 'test';
 
 import sharp from 'sharp';
+import sinon from 'sinon';
 import { TestSetup } from '../setup/testSetup';
 import { AvatarModel } from '../../app/api/models/avatar';
 import { AvatarBatchModel } from '../../app/api/models/avatar-batch';
 import { AvatarSeedUploadModel } from '../../app/api/models/avatar-seed-upload';
 import { UserModel } from '../../app/api/models/user';
 import { AvatarService } from '../../app/api/services/avatar-service';
+import { AccountErasureService } from '../../app/api/services/account-erasure-service';
 import {
   AvatarImageProvider,
   FaceClassification,
@@ -297,6 +299,38 @@ describe('Avatar generation & pool API', function () {
         .jpeg()
         .toBuffer();
     }
+
+    it('keeps nothing when the account is deleted while the picture is being drawn', async function () {
+      fake.faceLikely = true;
+      const userId = String(testData.users.user1._id);
+      // The provider is slow; the account is deleted, start to finish, while
+      // it works. The deletion's own avatar cleanup has run by the time the
+      // photo's avatars are stored.
+      const draw = fake.generateImage.bind(fake);
+      sinon.stub(fake, 'generateImage').callsFake(async (prompt, references) => {
+        expect(await AvatarSeedUploadModel.model.countDocuments({ userId })).to.equal(1);
+        const outcome = await AccountErasureService.deleteAccount(userId);
+        expect(outcome.status).to.equal('erased');
+        return draw(prompt, references);
+      });
+
+      const log = sinon.stub(console, 'log');
+      let failure: Error | null = null;
+      await AvatarService.instance
+        .generateForUser(userId, { bytes: await jpegUpload(), contentType: 'image/jpeg' })
+        .catch(err => (failure = err));
+      log.restore();
+
+      expect(failure).to.be.instanceOf(Error);
+      expect(failure!.message).to.equal('ACCOUNT_DELETED');
+      // Not the photo, not what was drawn from it, and nothing on the tombstone.
+      expect(await AvatarSeedUploadModel.model.countDocuments({})).to.equal(0);
+      expect(await AvatarModel.model.countDocuments({ sourceType: 'user-upload' })).to.equal(0);
+      expect(await AvatarBatchModel.model.countDocuments({ sourceType: 'user-upload' })).to.equal(0);
+      expect(await AvatarModel.model.countDocuments({ assignedTo: userId })).to.equal(0);
+      const tombstone = await UserModel.model.collection.findOne({ _id: testData.users.user1._id });
+      expect(tombstone).to.not.have.property('avatarId');
+    });
 
     it('uses the face template when the classifier says face', async function () {
       fake.faceLikely = true;

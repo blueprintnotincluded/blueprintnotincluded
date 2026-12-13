@@ -106,6 +106,14 @@
           Sent to your account's address. It arrives as a sign-in code; entering
           it here deletes the account instead.
         </p>
+        <p
+          class="delete-error"
+          role="alert"
+          *ngIf="codeState === 'failed'"
+          i18n
+        >
+          We could not send the code. Check your connection and send another.
+        </p>
         <div class="delete-switch-row">
           <button
             type="button"
@@ -143,6 +151,11 @@
     <p class="delete-lead" i18n>
       <b>Your account has been deleted.</b> You are signed out, here and on
       every other device.
+    </p>
+    <p class="delete-pending" role="alert" *ngIf="contentPending" i18n>
+      Taking your blueprints and comments down has not finished: something
+      failed on our side. It is retried automatically and will be done within
+      about an hour. You do not need to do anything.
     </p>
     <p class="delete-note" i18n>Thank you for building with us.</p>
   </div>

@@ -101,6 +101,19 @@ describe("AuthInterceptor", () => {
       expect(authService.isLoggedIn()).toBe(false);
     });
 
+    it("does not end a different session that began while the request was out", () => {
+      authService.saveToken("token-of-deleted-account");
+      http.get("/api/feed").subscribe({ error: () => {} });
+      const pending = httpMock.expectOne("/api/feed");
+      // Signed in as someone else before the answer arrived.
+      authService.saveToken("token-of-another-account");
+      pending.flush(
+        { error: "account_deleted" },
+        { status: 401, statusText: "Unauthorized" },
+      );
+      expect(authService.getToken()).toBe("token-of-another-account");
+    });
+
     it("is kept on any other 401", () => {
       authService.saveToken("token123");
       http.get("/api/feed").subscribe({ error: () => {} });

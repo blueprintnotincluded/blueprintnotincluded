@@ -21,7 +21,7 @@ import { ModController } from './api/mod-controller';
 import { TranslationController } from './api/translation-controller';
 import { BookmarkController } from './api/bookmark-controller';
 import { AccountController } from './api/account-controller';
-import { requireActiveAccount } from './api/middleware/active-account';
+import { checkViewerAccount, requireActiveAccount } from './api/middleware/active-account';
 import { OBJECT_ID_PARAMS, requireObjectIdParam } from './api/utils/object-id';
 export class Routes {
   public staticController = new StaticController();
@@ -46,6 +46,10 @@ export class Routes {
     // A malformed document id is the caller's mistake: 400 on every route
     // that takes one, before the query that would throw a CastError (a 500).
     for (const name of OBJECT_ID_PARAMS) app.param(name, requireObjectIdParam);
+
+    // Before any route: find out whether a request's token belongs to an
+    // account that has since been deleted (middleware/active-account.ts).
+    app.use(checkViewerAccount);
 
     // Admin-only middleware: requires role === 'admin' in the JWT (set from WorkOS platform org membership)
     const adminAuth = (req: Request, res: Response, next: NextFunction) => {

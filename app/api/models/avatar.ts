@@ -44,6 +44,10 @@ export interface Avatar extends Document {
   // receive the same avatar.
   assignedTo?: mongoose.Types.ObjectId | null;
   assignedAt?: Date | null;
+  // Set on an avatar drawn from the photo of an account that has since been
+  // deleted, while someone else wears it: deleted, not returned to the pool,
+  // when that wearer lets go of it (AvatarService.release).
+  discardOnRelease?: boolean;
 
   // Provider request/response metadata for debugging and cost tracking
   interactionId?: string | null;
@@ -84,6 +88,7 @@ export class AvatarModel {
 
         assignedTo: { type: Schema.Types.ObjectId, ref: 'User', default: null },
         assignedAt: { type: Date, default: null },
+        discardOnRelease: { type: Boolean },
 
         interactionId: { type: String, default: null },
         usage: { type: Schema.Types.Mixed },

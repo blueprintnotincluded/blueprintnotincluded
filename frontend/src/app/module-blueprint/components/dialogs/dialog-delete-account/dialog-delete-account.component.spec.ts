@@ -22,7 +22,9 @@ describe("DialogDeleteAccountComponent", () => {
       logout: vi.fn(),
     };
     userService = {
-      deleteAccount: vi.fn().mockReturnValue(of({ deleted: true })),
+      deleteAccount: vi
+        .fn()
+        .mockReturnValue(of({ deleted: true, contentRemoved: true })),
     };
     component = new TestableDialog(authService, userService);
     component.open();
@@ -133,6 +135,39 @@ describe("DialogDeleteAccountComponent", () => {
       expect(component.state).toBe("idle");
     });
 
+    it("says so when the account is gone but its content is not down yet", () => {
+      component.confirm();
+      expect(component.contentPending).toBe(false);
+
+      component.open();
+      component.emailInput = "dupe@example.com";
+      component.password = "hunter2";
+      userService.deleteAccount.mockReturnValue(
+        of({ deleted: true, contentRemoved: false }),
+      );
+      component.confirm();
+      // Still deleted and signed out; the done state carries the warning.
+      expect(component.state).toBe("done");
+      expect(component.contentPending).toBe(true);
+
+      component.open();
+      expect(component.contentPending).toBe(false);
+    });
+
+    it("does not call an unreachable sign-in check a wrong password", () => {
+      userService.deleteAccount.mockReturnValue(
+        throwError(() => ({
+          status: 503,
+          error: { error: "verification_unavailable" },
+        })),
+      );
+      component.confirm();
+      expect(component.state).toBe("idle");
+      expect(component.error).toContain("try again");
+      expect(component.error).not.toContain("password");
+      expect(authService.logout).not.toHaveBeenCalled();
+    });
+
     it("treats 'already deleted' as done: a retry after a lost response", () => {
       userService.deleteAccount.mockReturnValue(
         throwError(() => ({
@@ -167,6 +202,18 @@ describe("DialogDeleteAccountComponent", () => {
         confirmEmail: "dupe@example.com",
         code: "424242",
       });
+    });
+
+    it("does not claim a code was sent when the request failed", () => {
+      authService.sendMagicLink.mockReturnValue(
+        throwError(() => ({ status: 0 })),
+      );
+      component.sendCode();
+      expect(component.codeState).toBe("failed");
+      // "Send another code" tries again.
+      authService.sendMagicLink.mockReturnValue(of(undefined));
+      component.sendCode();
+      expect(component.codeState).toBe("sent");
     });
 
     it("can go back to the password", () => {

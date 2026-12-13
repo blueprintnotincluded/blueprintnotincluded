@@ -86,9 +86,12 @@ export interface User extends Document {
   // — in the one write that starts a deletion; from that instant no lookup by
   // name or address finds the account. erasedAt is set once everything the
   // account owned elsewhere (and its WorkOS identity) is gone too; a tombstone
-  // without it is a deletion that was interrupted and is retried.
+  // without it is a deletion that was interrupted and is retried. settledAt is
+  // set by a second pass a while later, which removes anything a request that
+  // was already under way wrote after the first.
   deletedAt?: Date | null;
   erasedAt?: Date | null;
+  settledAt?: Date | null;
 
   setPassword(password: string): void;
   validPassword(password: string): boolean;
@@ -148,6 +151,7 @@ export class UserModel {
       customThemeColors: { type: mongoose.Schema.Types.Mixed },
       deletedAt: { type: Date, default: null },
       erasedAt: { type: Date, default: null },
+      settledAt: { type: Date, default: null },
     });
 
     // Password reset lookup: findOne({ resetToken, resetTokenExpiration: { $gt: ... } })
@@ -203,18 +207,27 @@ export class UserModel {
 export const ACTIVE_USER = { deletedAt: null } as const;
 
 // What a tombstone holds in the two required, unique fields. Both derive from
-// the _id alone, so they say nothing about the person, cannot collide with
-// each other, and the deletion can be retried without remembering anything.
-// The username keeps to the schema's own rule (30 characters, [A-Za-z0-9_-]):
-// base64url of the 12 id bytes is 16 characters. `.invalid` is reserved
-// (RFC 2606) — mail to it can never be delivered anywhere.
-export function tombstoneUsername(userId: mongoose.Types.ObjectId | string): string {
-  const hex = userId.toString();
-  return `deleted-${Buffer.from(hex, 'hex').toString('base64url')}`;
+// the _id, so they say nothing about the person and cannot collide with each
+// other.
+//
+// The username is deliberately one no account can hold: every username the
+// site has ever accepted matches [A-Za-z0-9_-]+, and this one has a colon in
+// it. Were it an ordinary name, anyone who knew an account's id could register
+// its tombstone name first and that account could then never be deleted (the
+// unique index would refuse the write). An address cannot be made unregistrable
+// the same way — any `x@y.z` is a valid one — so the write that creates the
+// tombstone retries with a random `nonce` when either value is taken
+// (account-erasure-service.ts, claim), and readers take both from the
+// tombstone itself rather than computing them again.
+//
+// `.invalid` is reserved (RFC 2606): mail to it can never be delivered.
+export function tombstoneUsername(userId: mongoose.Types.ObjectId | string, nonce = ''): string {
+  const id = Buffer.from(userId.toString(), 'hex').toString('base64url');
+  return nonce ? `deleted:${id}:${nonce}` : `deleted:${id}`;
 }
 
-export function tombstoneEmail(userId: mongoose.Types.ObjectId | string): string {
-  return `deleted-${userId.toString()}@deleted.invalid`;
+export function tombstoneEmail(userId: mongoose.Types.ObjectId | string, nonce = ''): string {
+  return `deleted-${userId.toString()}${nonce ? `-${nonce}` : ''}@deleted.invalid`;
 }
 
 export interface UserJwt {
