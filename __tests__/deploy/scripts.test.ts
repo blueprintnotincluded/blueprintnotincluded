@@ -155,6 +155,10 @@ describe('deploy/bin scripts', () => {
       // production keeps the live JWT secret (filled by hand); staging gets its own
       expect(value(read(sb, 'production/app.env'), 'JWT_SECRET')).to.equal('');
       expect(value(read(sb, 'staging/app.env'), 'JWT_SECRET')).to.match(/^[0-9a-f]{64}$/);
+      // only production may delete a WorkOS identity: staging runs production's
+      // users against the same WorkOS environment
+      expect(value(read(sb, 'production/app.env'), 'ACCOUNT_DELETION_WORKOS')).to.equal('delete');
+      expect(value(read(sb, 'staging/app.env'), 'ACCOUNT_DELETION_WORKOS')).to.equal('keep');
       // the hand-filled keys are listed, the generated ones are not
       expect(r.stdout).to.include('TUNNEL_TOKEN=').and.include('MAILJET_API_KEY=');
       expect(r.stdout).not.to.include('MONGO_ROOT_PASSWORD=');
