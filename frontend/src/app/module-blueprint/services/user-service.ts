@@ -14,6 +14,8 @@ import {
   AvatarSelectRequest,
   DlcPreferencesResponse,
   UpdateDlcPreferencesRequest,
+  DeleteAccountRequest,
+  DeleteAccountResponse,
 } from "../../../../../lib/index";
 
 @Injectable({ providedIn: "root" })
@@ -53,6 +55,18 @@ export class UserService {
     return this.http.patch<{ bio: string }>("/api/users/me", body, {
       headers: { Authorization: `Bearer ${this.authService.getToken()}` },
     });
+  }
+
+  // Irreversible. The server checks the typed address and the credential
+  // itself; see dialog-delete-account for what the person is told first.
+  deleteAccount(
+    request: DeleteAccountRequest,
+  ): Observable<DeleteAccountResponse> {
+    return this.http.post<DeleteAccountResponse>(
+      "/api/users/me/delete",
+      request,
+      { headers: this.authHeaders() },
+    );
   }
 
   private authHeaders(): { [header: string]: string } {

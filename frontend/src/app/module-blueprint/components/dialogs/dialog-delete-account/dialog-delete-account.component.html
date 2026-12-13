@@ -1,0 +1,182 @@
+<p-dialog
+  i18n-header
+  header="Delete your account"
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '520px' }"
+  [breakpoints]="{ '600px': '94vw' }"
+  [draggable]="false"
+  [closable]="state !== 'deleting'"
+  [closeOnEscape]="state !== 'deleting'"
+  (onHide)="onHide()"
+  styleClass="bni-skin"
+>
+  <ng-container *ngIf="state !== 'done'">
+    <p class="delete-lead" i18n>
+      This deletes your account <b>permanently</b>, as soon as you confirm.
+      There is no grace period and no undo: we cannot bring any of it back, and
+      neither can you.
+    </p>
+
+    <ul class="delete-list">
+      <li i18n>
+        Your profile, bio, avatar and settings are deleted, and your profile
+        page stops existing.
+      </li>
+      <li *ngIf="blueprintCount > 0" i18n>
+        {blueprintCount, plural,
+          =1 {Your blueprint is deleted, and its link stops working.}
+          other {
+            All {{ blueprintCount }} of your blueprints are deleted, drafts
+            included, and their links stop working.
+          }
+        }
+        Export anything you want to keep first.
+      </li>
+      <li i18n>
+        Your comments are removed. Ratings you gave stay as anonymous votes.
+      </li>
+      <li i18n>
+        Copies other people forked from your blueprints are theirs and stay.
+      </li>
+      <li i18n>
+        Your username and email address become free to register again, but a new
+        account starts empty.
+      </li>
+    </ul>
+
+    <form class="delete-form" (ngSubmit)="confirm()" autocomplete="off">
+      <div class="delete-field">
+        <label for="delete-account-email" i18n
+          >Type your account's email address to confirm</label
+        >
+        <input
+          pInputText
+          id="delete-account-email"
+          name="confirmEmail"
+          type="email"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          [(ngModel)]="emailInput"
+          [disabled]="state === 'deleting'"
+        />
+      </div>
+
+      <div class="delete-field" *ngIf="proof === 'password'">
+        <label for="delete-account-password" i18n>Your password</label>
+        <input
+          pInputText
+          id="delete-account-password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          [(ngModel)]="password"
+          [disabled]="state === 'deleting'"
+        />
+        <button
+          *ngIf="codeAvailable"
+          type="button"
+          class="delete-switch"
+          [disabled]="state === 'deleting'"
+          (click)="sendCode()"
+          i18n
+        >
+          No password? Email me a code instead
+        </button>
+      </div>
+
+      <div class="delete-field" *ngIf="proof === 'code'">
+        <label for="delete-account-code" i18n
+          >The 6-digit code we emailed you</label
+        >
+        <input
+          pInputText
+          id="delete-account-code"
+          name="code"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          placeholder="123456"
+          [(ngModel)]="code"
+          [disabled]="state === 'deleting'"
+        />
+        <p class="delete-note" *ngIf="codeState === 'sending'" i18n>Sending…</p>
+        <p class="delete-note" *ngIf="codeState === 'sent'" i18n>
+          Sent to your account's address. It arrives as a sign-in code; entering
+          it here deletes the account instead.
+        </p>
+        <div class="delete-switch-row">
+          <button
+            type="button"
+            class="delete-switch"
+            [disabled]="state === 'deleting' || codeState === 'sending'"
+            (click)="sendCode()"
+            i18n
+          >
+            Send another code
+          </button>
+          <button
+            type="button"
+            class="delete-switch"
+            [disabled]="state === 'deleting'"
+            (click)="usePassword()"
+            i18n
+          >
+            Use my password
+          </button>
+        </div>
+      </div>
+
+      <p class="delete-error" role="alert" *ngIf="error">{{ error }}</p>
+
+      <!-- Enter in a field submits; the visible buttons live in the footer. -->
+      <button type="submit" hidden [disabled]="!canDelete"></button>
+    </form>
+
+    <p class="delete-footnote" i18n>
+      Backups that still hold your data expire within about two months.
+    </p>
+  </ng-container>
+
+  <div class="delete-done" *ngIf="state === 'done'" role="status">
+    <p class="delete-lead" i18n>
+      <b>Your account has been deleted.</b> You are signed out, here and on
+      every other device.
+    </p>
+    <p class="delete-note" i18n>Thank you for building with us.</p>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <ng-container *ngIf="state !== 'done'">
+      <button
+        type="button"
+        pButton
+        class="p-button-secondary"
+        i18n-label
+        label="Keep my account"
+        [disabled]="state === 'deleting'"
+        (click)="close()"
+      ></button>
+      <button
+        type="button"
+        pButton
+        class="p-button-danger"
+        icon="pi pi-trash"
+        i18n-label
+        label="Delete my account forever"
+        [disabled]="!canDelete"
+        [loading]="state === 'deleting'"
+        (click)="confirm()"
+      ></button>
+    </ng-container>
+    <button
+      *ngIf="state === 'done'"
+      type="button"
+      pButton
+      i18n-label
+      label="Close"
+      (click)="close()"
+    ></button>
+  </ng-template>
+</p-dialog>

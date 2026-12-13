@@ -113,6 +113,7 @@ import { BrowsePageComponent } from "./components/browse-page/browse-page.compon
 import { OpenBlueprintBoxComponent } from "./components/open-blueprint-box/open-blueprint-box.component";
 import { DialogThemeComponent } from "./components/dialogs/dialog-theme/dialog-theme.component";
 import { DialogContentLanguageComponent } from "./components/dialogs/dialog-content-language/dialog-content-language.component";
+import { DialogDeleteAccountComponent } from "./components/dialogs/dialog-delete-account/dialog-delete-account.component";
 import { ProfilePageComponent } from "./components/profile-page/profile-page.component";
 import { DialogFollowListComponent } from "./components/dialogs/dialog-follow-list/dialog-follow-list.component";
 import { NotificationBellComponent } from "./components/notification-bell/notification-bell.component";
@@ -183,6 +184,7 @@ import { BuildMenuComponent } from "./components/build-menu/build-menu.component
     OpenBlueprintBoxComponent,
     DialogThemeComponent,
     DialogContentLanguageComponent,
+    DialogDeleteAccountComponent,
     ProfilePageComponent,
     DialogFollowListComponent,
     NotificationBellComponent,
