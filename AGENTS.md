@@ -12,8 +12,10 @@ without asking, when it commits or pushes) is for the person running it to set:
 ## Repository conventions
 
 - `master` is push-protected; changes land through pull requests.
-- `.env*` files, database dumps (`/prod-dump/`) and production-derived data are sensitive
-  and are never committed.
+- A filled-in `.env` or `.env*.local`, database dumps (`/prod-dump/`) and
+  production-derived data are sensitive and are never committed. The tracked templates
+  (`.env.sample`, `.env.test`, `frontend/.env`, `deploy/env/*.example`) hold no secrets and
+  are edited like any other file.
 - Use Node 24.22.x, never below 24.22.1 (CVE-2026-111497; Volta pins 24.22.2). canvas 3.x
   ships N-API prebuilds that load on 24, so it does not hold the version back.
 - Backend tests use Mocha + Chai. Do not introduce Jest.
