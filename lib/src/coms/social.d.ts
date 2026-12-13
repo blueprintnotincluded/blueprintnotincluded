@@ -72,4 +72,12 @@ export interface NotificationListResponse {
     oldest: string;
     remaining: number;
 }
+export interface DeleteAccountRequest {
+    confirmEmail: string;
+    password?: string;
+    code?: string;
+}
+export interface DeleteAccountResponse {
+    deleted: true;
+}
 //# sourceMappingURL=social.d.ts.map

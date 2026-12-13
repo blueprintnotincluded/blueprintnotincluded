@@ -42,6 +42,13 @@ async function resolveLocalUser(workosUser: {
 }) {
   let localUser = await UserModel.model.findOne({ workosUserId: workosUser.id });
 
+  // A deleted account keeps its WorkOS id only until WorkOS confirms the
+  // identity is gone too (account-erasure-service.ts). A sign-in that lands in
+  // that gap must not get a session for the tombstone.
+  if (localUser?.deletedAt != null) {
+    throw new Error('account deleted');
+  }
+
   if (!localUser) {
     localUser = await UserModel.model.findOne({ email: workosUser.email });
 

@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { Avatar, AvatarModel } from './models/avatar';
 import { AvatarBatchModel } from './models/avatar-batch';
-import { UserModel, UserJwt } from './models/user';
+import { UserModel, UserJwt, ACTIVE_USER } from './models/user';
 import { AvatarService, GRID_TILES } from './services/avatar-service';
 import { apiError } from './utils/apiError';
 
@@ -80,7 +80,7 @@ export class AvatarController {
   public async getAvatar(req: Request, res: Response) {
     try {
       const user = await UserModel.model
-        .findOne({ username: req.params.username })
+        .findOne({ username: req.params.username, ...ACTIVE_USER })
         .select('avatarId')
         .lean();
       if (!user?.avatarId) return res.status(404).send();

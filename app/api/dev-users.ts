@@ -100,11 +100,15 @@ async function ensureDevUsersUnguarded(): Promise<void> {
       bio: spec.bio,
       authProvider: 'legacy',
     };
-    const updateOp: Record<string, unknown> = { $set: setFields };
+    // A dev user deleted through the account-deletion flow comes back on the
+    // next boot: the tombstone has this _id, and without clearing its markers
+    // the seeded login would be refused as a deleted account.
+    const unsetFields: Record<string, ''> = { deletedAt: '', erasedAt: '' };
+    const updateOp: Record<string, unknown> = { $set: setFields, $unset: unsetFields };
     if (spec.localRole) {
       setFields.localRole = spec.localRole;
     } else {
-      updateOp.$unset = { localRole: '' };
+      unsetFields.localRole = '';
     }
 
     const user = await UserModel.model.findOneAndUpdate({ _id: spec._id }, updateOp, {

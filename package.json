@@ -40,6 +40,7 @@
     "avatars:backfill": "./scripts/batch.sh backfill-user-avatars",
     "avatars:backfill:dry-run": "./scripts/batch.sh backfill-user-avatars --dry-run",
     "avatars:smoke": "./scripts/batch.sh avatar-smoke-test",
+    "delete-account": "./scripts/batch.sh delete-account",
     "seed:dev-blueprints": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/seed-dev-blueprints.ts",
     "seed:dev-user": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/seed-dev-blueprints.ts --user-only",
     "convert:2024": "TS_NODE_TRANSPILE_ONLY=true ts-node app/api/batch/convert-export-2024.ts",

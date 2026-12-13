@@ -305,6 +305,20 @@ export class PreviewImageService {
     return removed;
   }
 
+  /**
+   * Drop the L1 files of blueprints whose content has been erased (account
+   * deletion). Nothing would serve them — every preview route checks the
+   * blueprint is live first — so this is about not keeping the pictures, not
+   * about hiding them. The Mongo rows are the caller's to delete.
+   */
+  public async evict(blueprintIds: string[]): Promise<void> {
+    for (const id of blueprintIds) {
+      // The id becomes a path segment: only ever a 24-hex ObjectId.
+      if (!/^[0-9a-f]{24}$/i.test(id)) continue;
+      await fs.promises.rm(path.join(this.cacheDir, id), { recursive: true, force: true });
+    }
+  }
+
   private variantPath(blueprintId: string, variant: PreviewVariant): string {
     return path.join(this.cacheDir, blueprintId, variant);
   }

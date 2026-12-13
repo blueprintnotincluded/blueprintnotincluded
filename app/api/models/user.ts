@@ -79,6 +79,17 @@ export interface User extends Document {
   // or any other payload another user can reach.
   localePreference?: string;
 
+  // Account deletion (services/account-erasure-service.ts). The row is never
+  // removed: blueprints, comments, ratings and events elsewhere point at this
+  // _id, so it stays as a tombstone that holds nothing about the person.
+  // deletedAt is set — and email/username overwritten, everything else unset
+  // — in the one write that starts a deletion; from that instant no lookup by
+  // name or address finds the account. erasedAt is set once everything the
+  // account owned elsewhere (and its WorkOS identity) is gone too; a tombstone
+  // without it is a deletion that was interrupted and is retried.
+  deletedAt?: Date | null;
+  erasedAt?: Date | null;
+
   setPassword(password: string): void;
   validPassword(password: string): boolean;
   generateJwt(role?: string): string;
@@ -135,6 +146,8 @@ export class UserModel {
       // Written whole on every save (findByIdAndUpdate $set), validated in the
       // controller via sanitizeCustomThemeColors — Mixed here is just storage.
       customThemeColors: { type: mongoose.Schema.Types.Mixed },
+      deletedAt: { type: Date, default: null },
+      erasedAt: { type: Date, default: null },
     });
 
     // Password reset lookup: findOne({ resetToken, resetTokenExpiration: { $gt: ... } })
@@ -181,6 +194,27 @@ export class UserModel {
   public static isUser(obj: User | any): obj is User {
     return obj && obj.username && typeof obj.username === 'string';
   }
+}
+
+// Every lookup that can reach a user by something other than a live session
+// — a username in a URL, an id in a comment token or a follow request — adds
+// this, so a tombstone is indistinguishable from an account that never
+// existed. `null` also matches documents that predate the field.
+export const ACTIVE_USER = { deletedAt: null } as const;
+
+// What a tombstone holds in the two required, unique fields. Both derive from
+// the _id alone, so they say nothing about the person, cannot collide with
+// each other, and the deletion can be retried without remembering anything.
+// The username keeps to the schema's own rule (30 characters, [A-Za-z0-9_-]):
+// base64url of the 12 id bytes is 16 characters. `.invalid` is reserved
+// (RFC 2606) — mail to it can never be delivered anywhere.
+export function tombstoneUsername(userId: mongoose.Types.ObjectId | string): string {
+  const hex = userId.toString();
+  return `deleted-${Buffer.from(hex, 'hex').toString('base64url')}`;
+}
+
+export function tombstoneEmail(userId: mongoose.Types.ObjectId | string): string {
+  return `deleted-${userId.toString()}@deleted.invalid`;
 }
 
 export interface UserJwt {

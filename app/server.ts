@@ -14,6 +14,7 @@ import { PreviewImageService } from './api/services/preview-image-service';
 import { BlueprintCounterService } from './api/services/blueprint-counter-service';
 import { startMemoryHeartbeat } from './api/services/memory-heartbeat';
 import { isVietnameseTitleGateActive } from './api/services/vietnamese-title-translation-service';
+import { AccountErasureService, workosDisposition } from './api/services/account-erasure-service';
 
 // Loud, unmissable startup check — avatar endpoints answer 503 until the key
 // exists, but the server still boots so a missing key can't take the site down.
@@ -42,12 +43,25 @@ console.log(
   }`
 );
 
+// Stated at every boot because nothing else tells production and staging
+// apart here: both run ENV_NAME=production against the same WorkOS
+// environment, and only production may delete an identity from it.
+console.log(
+  `[account] deleting an account ${
+    workosDisposition() === 'delete'
+      ? 'DELETES its WorkOS identity (ACCOUNT_DELETION_WORKOS=delete)'
+      : 'leaves its WorkOS identity in place (set ACCOUNT_DELETION_WORKOS=delete in production only)'
+  }`
+);
+
 // PORT is a listen port only: links and og:url come from HOST / SITE_URL, so
 // several checkouts can run side by side on one machine (see README).
 const PORT = Number(process.env.PORT) || 3000;
 const server = app.listen(PORT, () => {
   console.log(`Example app listening on port ${PORT}!`);
   startMemoryHeartbeat('api');
+  // Finish account deletions a crash or an outage interrupted.
+  AccountErasureService.startSweep();
   // Pre-warm the preview render worker so the first preview request after a
   // deploy doesn't pay the ~10s cold start (no-op when rendering is disabled).
   PreviewImageService.instance.warmUp();

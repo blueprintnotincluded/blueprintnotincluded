@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
-import { UserModel, UserJwt } from './models/user';
+import { UserModel, UserJwt, ACTIVE_USER } from './models/user';
 import { FollowModel } from './models/follow';
 import { BlueprintModel } from './models/blueprint';
 import { BlueprintController, PUBLISHED_FILTER } from './blueprint-controller';
@@ -45,7 +45,7 @@ export class UserController {
     const userJwt = req.user as UserJwt | undefined;
 
     UserModel.model
-      .findOne({ username })
+      .findOne({ username, ...ACTIVE_USER })
       .then(async targetUser => {
         if (!targetUser) {
           res.status(404).json(apiError(404, 'User not found'));
@@ -104,7 +104,7 @@ export class UserController {
     }
 
     UserModel.model
-      .exists({ _id: followeeId })
+      .exists({ _id: followeeId, ...ACTIVE_USER })
       .then(exists => {
         if (!exists) {
           res.status(404).json(apiError(404, 'User not found'));
@@ -465,7 +465,7 @@ export class UserController {
     const dateFilter = parseOlderThan(req, res);
     if (dateFilter == null) return;
 
-    const targetUser = await UserModel.model.findOne({ username });
+    const targetUser = await UserModel.model.findOne({ username, ...ACTIVE_USER });
     if (!targetUser) {
       res.status(404).json(apiError(404, 'User not found'));
       return;

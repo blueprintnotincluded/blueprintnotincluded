@@ -20,6 +20,8 @@ import { AvatarController } from './api/avatar-controller';
 import { ModController } from './api/mod-controller';
 import { TranslationController } from './api/translation-controller';
 import { BookmarkController } from './api/bookmark-controller';
+import { AccountController } from './api/account-controller';
+import { requireActiveAccount } from './api/middleware/active-account';
 import { OBJECT_ID_PARAMS, requireObjectIdParam } from './api/utils/object-id';
 export class Routes {
   public staticController = new StaticController();
@@ -38,6 +40,7 @@ export class Routes {
   public modController = new ModController();
   public translationController = new TranslationController();
   public bookmarkController = new BookmarkController();
+  public accountController = new AccountController();
 
   public routes(app: Application): void {
     // A malformed document id is the caller's mistake: 400 on every route
@@ -53,8 +56,9 @@ export class Routes {
       return next();
     };
 
-    // Initialize authentication middleware
-    let auth = expressJwt({
+    // Initialize authentication middleware: a valid token, then an account
+    // that has not been deleted since the token was issued.
+    const jwtAuth = expressJwt({
       secret: process.env.JWT_SECRET as string,
       algorithms: ['HS256'],
       requestProperty: 'user', // This ensures the token is attached to req.user
@@ -70,6 +74,7 @@ export class Routes {
         '/api/auth/reset-password',
       ],
     });
+    const auth = [jwtAuth, requireActiveAccount];
 
     // Auth routes (password + magic link)
     app.route('/api/auth/mode').get(this.authController.mode);
@@ -127,6 +132,9 @@ export class Routes {
     app.route('/api/users/:username/profileSecure').get(auth, this.userController.getProfile);
     app.route('/api/follow').post(auth, this.userController.follow);
     app.route('/api/users/me').patch(auth, this.userController.updateBio);
+    // POST, not DELETE: the request carries a body (the typed confirmation and
+    // a credential), which proxies are free to drop from a DELETE.
+    app.route('/api/users/me/delete').post(auth, this.accountController.deleteAccount);
     app.route('/api/users/me/dlc-preferences').get(auth, this.userController.getDlcPreferences);
     app.route('/api/users/me/dlc-preferences').patch(auth, this.userController.updateDlcPreferences);
     app.route('/api/users/me/theme-preference').get(auth, this.userController.getThemePreference);

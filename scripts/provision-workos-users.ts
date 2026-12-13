@@ -56,7 +56,7 @@ export async function provisionWorkOSUsers(
     // so users already in WorkOS are handled correctly. This also repairs users
     // whose WorkOS account was deleted after workosUserId was written to MongoDB.
     const users = await UserModel.model
-      .find({ authProvider: 'legacy' })
+      .find({ authProvider: 'legacy', deletedAt: null })
       .select('_id email username workosUserId')
       .lean();
 

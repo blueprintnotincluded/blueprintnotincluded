@@ -5,7 +5,7 @@ import { isbot } from 'isbot';
 import { OpenGraphMeta, WebsiteMeta } from './websiteMeta';
 import { assetVersionFor, previewImageUrl } from '../lib/index';
 import { BlueprintModel } from './api/models/blueprint';
-import { UserModel } from './api/models/user';
+import { UserModel, ACTIVE_USER } from './api/models/user';
 import {
   describeSummary,
   summarizeStoredBlueprint,
@@ -133,8 +133,10 @@ export class StaticController {
   public getBlueprint(req: Request, res: Response) {
     const id = String(req.params.blueprintId);
     const blueprintUrl = `${process.env.HOST}${req.path}`;
+    // A deleted blueprint is a missing one: its title must not reach a
+    // crawler's unfurl, and after an account deletion there is none to give.
     return BlueprintModel.model
-      .findById(id)
+      .findOne({ _id: id, deletedAt: null })
       .select('name modifiedAt isPublished data')
       .then(blueprint => {
         // The site, not a blank page: its details view tells the reader the
@@ -184,7 +186,7 @@ export class StaticController {
   public getBlueprintThumbnail(req: Request, res: Response) {
     let id = req.params.blueprintId;
     return BlueprintModel.model
-      .findById(id)
+      .findOne({ _id: id, deletedAt: null })
       .then(blueprint => {
         // Anonymous crawler endpoint — drafts 404 (no viewer concept here)
         if (!blueprint || blueprint.isPublished === false) return res.status(404).send();
@@ -257,7 +259,7 @@ export class StaticController {
     if (!isbot(req.get('user-agent'))) return this.serveHtml(req, res);
     try {
       const user = await UserModel.model
-        .findOne({ username: req.params.username })
+        .findOne({ username: req.params.username, ...ACTIVE_USER })
         .select('_id username')
         .lean();
       if (!user?.username) return this.serveHtml(req, res);

@@ -29,7 +29,7 @@ async function run(dryRun: boolean) {
 
   const service = AvatarService.instance;
   const users = await UserModel.model
-    .find({ $or: [{ avatarId: null }, { avatarId: { $exists: false } }] })
+    .find({ $or: [{ avatarId: null }, { avatarId: { $exists: false } }], deletedAt: null })
     .select('username')
     .lean();
   const pool = await service.poolCount();
