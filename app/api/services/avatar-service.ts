@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { Avatar, AvatarModel, AvatarSourceType } from '../models/avatar';
 import { AvatarBatchModel } from '../models/avatar-batch';
 import { AvatarSeedUpload, AvatarSeedUploadModel } from '../models/avatar-seed-upload';
+import { AccountErasureService } from './account-erasure-service';
 import { UserModel } from '../models/user';
 import {
   AvatarImageProvider,
@@ -268,7 +269,37 @@ export class AvatarService {
   // grid → four candidates. The first is auto-assigned (the user immediately
   // has an avatar); the rest go to the pool and can be claimed via the select
   // endpoint. A previously assigned avatar returns to the pool.
+  //
+  // The image provider takes long enough that the account can be deleted
+  // while it draws. Whatever this stored for a deleted account — the photo, on
+  // success or failure, and the avatars — is removed again before returning:
+  // the check comes after the writes, so either the deletion's own cleanup ran
+  // after them and saw them, or this sees the deletion.
   public async generateForUser(
+    userId: string,
+    upload?: { bytes: Buffer; contentType: string } | null
+  ): Promise<{
+    assigned: Avatar | null;
+    candidates: Avatar[];
+    faceLikely: boolean | null;
+    seedUploadId: string | null;
+  }> {
+    try {
+      return await this.generateForLiveUser(userId, upload);
+    } finally {
+      await this.discardIfAccountDeleted(userId);
+    }
+  }
+
+  private async discardIfAccountDeleted(userId: string): Promise<void> {
+    const deleted = await UserModel.model.exists({ _id: userId, deletedAt: { $ne: null } });
+    if (!deleted) return;
+    await AccountErasureService.discardLateAvatarWork(userId);
+    console.log(`[avatar] generation finished for a deleted account, results discarded user=${userId}`);
+    throw new Error('ACCOUNT_DELETED');
+  }
+
+  private async generateForLiveUser(
     userId: string,
     upload?: { bytes: Buffer; contentType: string } | null
   ): Promise<{
@@ -451,8 +482,15 @@ export class AvatarService {
     );
   }
 
-  // Back to the pool: the asset stays and becomes claimable again
+  // Back to the pool: the asset stays and becomes claimable again. Except an
+  // avatar marked discardOnRelease (a likeness of someone whose account is
+  // deleted): that one is not handed to anyone else, it goes.
   public async release(avatarId: string): Promise<void> {
+    const discarded = await AvatarModel.model.deleteOne({ _id: avatarId, discardOnRelease: true });
+    if (discarded.deletedCount > 0) {
+      console.log(`[avatar] discarded ${avatarId} on release`);
+      return;
+    }
     await AvatarModel.model.updateOne(
       { _id: avatarId },
       { $set: { assignedTo: null, assignedAt: null } }

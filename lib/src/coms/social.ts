@@ -109,4 +109,7 @@ export interface DeleteAccountRequest {
 
 export interface DeleteAccountResponse {
   deleted: true;
+  // False when the account is gone but its blueprints and comments have not
+  // been taken down yet (the step failed and is retried within the hour).
+  contentRemoved: boolean;
 }

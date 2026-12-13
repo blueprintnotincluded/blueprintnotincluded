@@ -33,7 +33,9 @@ export class AccountController {
    *     /api/auth/send-magic.
    *
    * Errors carry a machine-readable `error` code, like the auth endpoints,
-   * because the dialog words each one differently.
+   * because the dialog words each one differently. A proof that could not be
+   * checked (WorkOS unreachable) is not a wrong proof: 503
+   * `verification_unavailable`, and nothing is deleted.
    */
   public async deleteAccount(req: Request, res: Response): Promise<void> {
     const jwtUser = req.user as UserJwt;
@@ -80,7 +82,11 @@ export class AccountController {
           user.workosUserId,
           hasPassword ? { password: password as string } : { code: (code as string).trim() }
         );
-        if (!verified) {
+        if (verified === 'unavailable') {
+          res.status(503).json({ error: 'verification_unavailable' });
+          return;
+        }
+        if (verified === 'rejected') {
           res.status(401).json({ error: hasPassword ? 'invalid_credentials' : 'invalid_or_expired_code' });
           return;
         }
@@ -94,7 +100,13 @@ export class AccountController {
       }
       // 'pending' is still a yes: the account is already unreachable, and the
       // rest is retried without the person (the service logged it as an error).
-      const response: DeleteAccountResponse = { deleted: true };
+      // The one thing the person has to be told is when that rest includes
+      // taking their blueprints and comments down, because until the retry
+      // those are still public.
+      const response: DeleteAccountResponse = {
+        deleted: true,
+        contentRemoved: outcome.status === 'erased' || outcome.hidden,
+      };
       res.json(response);
     } catch (err) {
       console.log('deleteAccount error');
@@ -103,21 +115,30 @@ export class AccountController {
     }
   }
 
-  // True only when WorkOS accepts the credential *and* it belongs to this
-  // account's identity — the address is the stored one, never the caller's.
+  // 'verified' only when WorkOS accepts the credential *and* it belongs to
+  // this account's identity — the address is the stored one, never the
+  // caller's. Either other answer deletes nothing; they differ in what the
+  // person is told. WorkOS refusing a credential is a 4xx; no answer at all, a
+  // 5xx, a timeout or a rate limit says nothing about the credential.
   private static async verifyWithWorkos(
     email: string,
     workosUserId: string,
     proof: { password: string } | { code: string }
-  ): Promise<boolean> {
+  ): Promise<'verified' | 'rejected' | 'unavailable'> {
     try {
       const { user: workosUser } =
         'password' in proof
           ? await WorkOSService.authenticateWithPassword(email, proof.password)
           : await WorkOSService.authenticateWithMagicAuth(proof.code, email);
-      return workosUser.id === workosUserId;
-    } catch {
-      return false;
+      return workosUser.id === workosUserId ? 'verified' : 'rejected';
+    } catch (err) {
+      const status = (err as { status?: unknown } | null)?.status;
+      const refused =
+        typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429;
+      if (refused) return 'rejected';
+      console.log('deleteAccount: WorkOS could not check the credential');
+      console.log(err);
+      return 'unavailable';
     }
   }
 }

@@ -79,5 +79,6 @@ export interface DeleteAccountRequest {
 }
 export interface DeleteAccountResponse {
     deleted: true;
+    contentRemoved: boolean;
 }
 //# sourceMappingURL=social.d.ts.map

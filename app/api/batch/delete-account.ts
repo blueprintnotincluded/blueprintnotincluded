@@ -14,6 +14,11 @@
 //   npm run delete-account -- --username <name> --confirm  delete, for good
 //   npm run delete-account -- --resume                     finish interrupted deletions
 //
+// --resume leaves alone a deletion that started in the last five minutes (the
+// request that started it may still be working on it) and also runs the
+// second pass over finished deletions that are due one; the server does both
+// hourly by itself.
+//
 // Without --confirm it only reports what the account holds. Establishing that
 // the request really comes from the account's owner is the operator's job
 // here; the button does it with a password or a mailed code.
@@ -66,8 +71,10 @@ async function run(args: string[]): Promise<number> {
   console.log(`WorkOS identity on deletion: ${workosDisposition()} (ACCOUNT_DELETION_WORKOS)`);
 
   if (resume) {
-    const { resumed, failed } = await AccountErasureService.resumePending(0);
-    console.log(`interrupted deletions: ${resumed} finished, ${failed} still failing`);
+    const { resumed, failed, settled } = await AccountErasureService.resumePending();
+    console.log(
+      `interrupted deletions: ${resumed} finished, ${failed} still failing; second pass run on ${settled}`
+    );
     return failed > 0 ? 1 : 0;
   }
 
@@ -103,7 +110,8 @@ async function run(args: string[]): Promise<number> {
   if (outcome.status === 'pending') {
     console.log(
       '\nThe account is gone from the site, but a later step failed (error above). ' +
-        'Run again with --resume; the server also retries hourly.'
+        (outcome.hidden ? '' : 'ITS BLUEPRINTS AND COMMENTS ARE STILL PUBLIC. ') +
+        'Run again with --resume in five minutes; the server also retries hourly.'
     );
     return 1;
   }

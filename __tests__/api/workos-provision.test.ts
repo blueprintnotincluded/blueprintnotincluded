@@ -6,6 +6,7 @@ import { TestSetup, TestDbHelper } from '../setup/testSetup';
 import { UserModel } from '../../app/api/models/user';
 import { WorkOSService } from '../../app/api/services/workos-service';
 import { provisionWorkOSUsers } from '../../scripts/provision-workos-users';
+import { AccountErasureService } from '../../app/api/services/account-erasure-service';
 
 describe('provisionWorkOSUsers', function () {
   let provisionStub: sinon.SinonStub;
@@ -49,6 +50,53 @@ describe('provisionWorkOSUsers', function () {
     // The specific user we created must be provisioned
     const updated = await UserModel.model.findById(user._id).lean();
     expect(updated?.workosUserId).to.equal(`wos_alice@example.com`);
+  });
+
+  describe('an account deleted while it is being provisioned', function () {
+    const originalDisposition = process.env.ACCOUNT_DELETION_WORKOS;
+    let deleteStub: sinon.SinonStub;
+    let user: any;
+
+    beforeEach(async function () {
+      user = await createLegacyUser('carol@example.com', 'carol');
+      deleteStub = sinon.stub(WorkOSService, 'deleteUser').resolves('deleted');
+      // The deletion runs to its end between the script reading its list and
+      // writing the link. It finds no WorkOS identity to remove.
+      provisionStub.callsFake(async (email: string) => {
+        const outcome = await AccountErasureService.deleteAccount(user._id);
+        expect(outcome.status).to.equal('erased');
+        expect(deleteStub.called).to.equal(false);
+        return { user: { id: `wos_${email}`, email }, created: true };
+      });
+      sinon.stub(console, 'log');
+    });
+
+    afterEach(function () {
+      if (originalDisposition === undefined) delete process.env.ACCOUNT_DELETION_WORKOS;
+      else process.env.ACCOUNT_DELETION_WORKOS = originalDisposition;
+    });
+
+    it('removes the identity it just created instead of attaching it to the tombstone', async function () {
+      process.env.ACCOUNT_DELETION_WORKOS = 'delete';
+      const result = await provisionWorkOSUsers();
+
+      expect(result.errorCount).to.equal(0);
+      expect(result.skipped).to.equal(1);
+      expect(result.created).to.equal(0);
+      expect(deleteStub.calledOnceWith('wos_carol@example.com')).to.equal(true);
+      const tombstone = await UserModel.model.collection.findOne({ _id: user._id });
+      expect(tombstone).to.not.have.property('workosUserId');
+    });
+
+    it('leaves the identity alone where this deployment never deletes one, and still does not attach it', async function () {
+      delete process.env.ACCOUNT_DELETION_WORKOS;
+      const result = await provisionWorkOSUsers();
+
+      expect(result.skipped).to.equal(1);
+      expect(deleteStub.called).to.equal(false);
+      const tombstone = await UserModel.model.collection.findOne({ _id: user._id });
+      expect(tombstone).to.not.have.property('workosUserId');
+    });
   });
 
   it('calls provisionUser with the correct email and mongoId', async function () {

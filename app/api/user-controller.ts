@@ -479,7 +479,9 @@ export class UserController {
       .find({ [matchField]: targetUser._id, createdAt: { $lt: dateFilter } })
       .sort({ createdAt: -1 })
       .limit(browseIncrement * 2)
-      .populate(populateField, 'username')
+      // A follow row can outlive its account for as long as a deletion is
+      // interrupted; the tombstone is not a user to list.
+      .populate({ path: populateField, select: 'username', match: ACTIVE_USER })
       .lean();
 
     const response: FollowListResponse = { users: [], oldest: new Date().toISOString(), remaining: 0 };
