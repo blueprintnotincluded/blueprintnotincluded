@@ -37,6 +37,19 @@ To work on the host instead, use Node **24.22.2** (see `.nvmrc`) and run
 More detail on the development environment lives in [CLAUDE.md](CLAUDE.md) —
 it's written for AI agents but the commands are the same for humans.
 
+## Working with an AI agent
+
+`AGENTS.md` and `CLAUDE.md` tell an agent about this project: its commands, its test
+setup and its constraints. They deliberately say nothing about how your agent should
+behave: whether it commits or pushes on its own, opens a draft or a ready PR, or asks
+before each step. That depends on how much you trust your agent and how you like to
+work, so set it in your own agent configuration (a user-level instruction file such as
+`~/.claude/CLAUDE.md`, or your tool's equivalent), not in this repository.
+
+What the project asks is the same however the change was written: it arrives as a pull
+request (`master` is protected), the checks below pass, and the description says what a
+human verified.
+
 ## Before opening a PR
 
 Run the checks that CI will run:

@@ -178,9 +178,10 @@ run the single repeatable step:
 - `shape_projector.json` (Shape Projector mod) has not been in any export yet and is not
   imported; the import log says which case it saw, and the `TODO` in the converter is the
   starting point.
-- After import: restart `npm run dev` (backend reads `database-2024.json` at startup) and
-  restart the frontend (`cd frontend && npm start`) so its `prestart` regenerates the zip
-  and the asset versions.
+- After import: restart the backend (it reads `database-2024.json` at startup) and the
+  frontend (its `prestart` regenerates the zip and the asset versions): `... restart api web`
+  in the container stack, or `npm run dev` and `cd frontend && npm start` again on a
+  host-side run.
   No lib rebuild needed for data/icon-only iterations.
 - `convert:2024` is a kept alias for `import:2024`.
 
@@ -205,7 +206,6 @@ Remaining batch utilities:
 
 ### Docker
 
-- `docker-compose up` - Full development environment with database
 - `docker build . -t bpni:latest` - Build production image
 - `scripts/publish-devcontainer.sh` - Build the dev image from `origin/master` and push it to ghcr.io; by hand, never in CI. Compose pulls `blueprintnotincluded-dev:node-<version>[-r<n>]`, a published tag is never overwritten, so any `.devcontainer/Dockerfile` change needs a new tag in `.devcontainer/docker-compose.yml` (`__tests__/devcontainer.test.ts` keeps it in step with `.nvmrc`)
 - `deploy/` - The production/staging Compose stack, server bootstrap, backups and runbook (`deploy/README.md`)
@@ -225,7 +225,7 @@ Copy `.env.sample` to `.env` and configure:
 - `AUTH_MODE` - `workos` (default) or `local`. Local mode seeds two dev users (`dev_you` admin,
   `dev_creator_alpha`) at boot and lets `/api/auth/login` authenticate them directly with no WorkOS keys — the
   devcontainer sets this on the container itself (`.devcontainer/docker-compose.yml`). Refused
-  outright when `ENV_NAME=production`. Details: `specs/local-auth-mode-plan.md`.
+  outright when `ENV_NAME=production`.
 - `ACCOUNT_DELETION_WORKOS` - `delete` makes an account deletion remove the WorkOS identity too; unset (or anything else) leaves it in place, and the tombstone keeps the WorkOS id so that a sign-in through the identity is refused rather than given a new empty account. **Production only, set by hand** (the example file ships it empty). Staging runs a copy of production's users against the same WorkOS environment and still has `ENV_NAME=production`, so this flag is the only thing that keeps a deletion on staging from deleting a real person's sign-in. The app prints which it is at boot (`[account] ...`)
 - `ENV_NAME` - Environment identifier (`production` enables Mailjet; otherwise nodemailer/SMTP)
 - `SMTP_HOST`/`SMTP_PORT` - Mail server for dev/test (`mailhog:1025` in the dev container, `localhost:1025` on the host)
@@ -262,7 +262,7 @@ Uses MongoDB 8.0.23 locally and 8.2 in CI — GitHub's runners moved to a kernel
 **Frontend**: Vitest with jsdom (no real browser). Runner: `@angular/build:unit-test`. Coverage via `@vitest/coverage-v8`.
 
 - All specs in `frontend/src/**/*.spec.ts`; run with `npm test` from `frontend/`
-- Run a single spec via the `--include` glob: `npm test -- --include='**/login-page.component.spec.ts'`. Do NOT run `vitest`/`ng test` against a bare file path — globals and the Angular TestBed are wired by the builder setup file, so plain `vitest run <file>` fails with `describe is not defined`
+- Run a single spec via the `--include` glob: `npm test -- --include='**/login-page.component.spec.ts'`. Don't run `vitest`/`ng test` against a bare file path — globals and the Angular TestBed are wired by the builder setup file, so plain `vitest run <file>` fails with `describe is not defined`
 - **Run one spec before the full suite, and treat the full suite as a pre-commit gate, not a debugging loop.** `npm test` and `test:coverage` go through `frontend/scripts/run-tests.js`: it caps the vitest pool at 4 forks (`VITEST_MAX_FORKS`/`VITEST_MAX_THREADS`, the only lever the builder leaves — it starts vitest with `config: false`, so no vitest config file is read) and each node heap at 1.5 GB, keeps Angular's compiler in-process (`NG_BUILD_MAX_WORKERS=1`, `NG_BUILD_PARALLEL_TS=0`: ~800 MB less, no slower), kills the whole pool on SIGINT/SIGTERM/SIGHUP or after 10 minutes, and **fails the run if the pool ever exceeds 4 workers or a worker's RSS passes 1 GB**, even when every test passed. Uncapped, vitest forks one worker per host core (23 on a 24-core box at ~300 MB each — one pool is ~7 GB; incident 2026-10-10). The devcontainer sets the same variables in `.devcontainer/docker-compose.yml` so a bare `ng test` is bounded too
 - **After a timed-out or killed run, check for leftovers before running again:** `ps -eo pid,ppid,stat,rss,args | grep vitest`. A killed `docker exec` client sends the container side no signal; that run finishes on its own (~40 s) but a retry on top of it stacks pools
 - `npm run test:coverage` generates a text summary + lcov report
@@ -340,46 +340,14 @@ migration authoring rules, the pre-merge/post-deploy process and rollback: `docs
   decommission (`deploy/README.md`, "Decommission DigitalOcean"): its URIs live only in the
   DO console, `doctl` is read-only by design, and nothing on DO is changed from here.
 
----
+## Branches and pull requests
 
-## Work Session Lifecycle
+`master` is push-protected: every change lands through a pull request. CI and an automated
+reviewer (CodeRabbit) run on pull requests, not on local commits. Commit subjects follow
+conventional commits (`feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`) in 72
+characters or fewer. `agent/TODO.md` describes shipped state, so a branch that changes what
+is shipped updates it.
 
-Every work session has a defined start and end. AI code review and CI run on pull
-requests, so a session that ends with only local commits is a dead session — the work
-sits invisible until someone comes back and pushes it. Do not stop at "committed".
-
-**Session start:**
-
-1. `git fetch origin master`
-2. Create a new branch based on `origin/master` (master is push-protected; never work on it)
-
-**During the session — committing:**
-
-Commit autonomously at every logical break point — do NOT pause to ask permission.
-A logical break point is: a feature complete, a refactor complete, tests passing, a migration applied, or any other self-contained unit of work.
-
-Commit message format:
-
-- Subject: conventional commits style (`feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`), ≤72 chars
-- Body (when the why is non-obvious): explain motivation and any constraints a future reader would need; skip if the subject is self-explanatory
-- Always append a `Co-Authored-By` trailer with the current model name, e.g. `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`
-
-Stage only relevant files — never `git add -A` blindly. Do not skip hooks (`--no-verify`).
-
-**Session end — push and open a _draft_ PR (autonomously, without asking):**
-
-1. Update any committed docs that describe shipped state (e.g. `agent/TODO.md`) so they reflect what this branch ships
-2. `git push -u origin <branch>`
-3. `gh pr create --draft` with a real description: what shipped, design decisions and spec deviations, how it was verified (test counts, migrations run), and anything deferred — leading with what has **not** been verified yet
-4. Report the PR URL and the outstanding verification as the session's final output
-
-**The PR stays in draft until the feature is done, and done means manually tested by the
-user.** Passing tests are not done — they show the code does what its author intended, not
-that the feature works. Never take a PR out of draft; the user publishes it.
-
-## Important Instructions
-
-Do what has been asked; nothing more, nothing less.
-NEVER create files unless they're absolutely necessary for achieving your goal.
-ALWAYS prefer editing an existing file to creating a new one.
-NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User.
+How an agent works within that (when it commits or pushes, whether its pull request opens
+as a draft, how much it asks first) is set by the person running it, not by this
+repository: `CONTRIBUTING.md`, "Working with an AI agent".
