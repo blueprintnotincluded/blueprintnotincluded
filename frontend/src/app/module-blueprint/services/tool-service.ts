@@ -172,14 +172,16 @@ export class ToolService implements ITool, IChangeTool {
   }
   // Scissors only makes sense while looking at a connectable overlay
   // (Power/Plumbing/Ventilation/etc) - there's nothing to cut on Buildings/None,
-  // nor on Radbolts, whose ports are markers with no connections between them.
+  // nor on Radbolts, whose ports are markers with no connections between them,
+  // nor on Background buildings, which have no ports at all.
   get scissorsDisabled(): boolean {
     if (CameraService.cameraService == null) return true;
     const overlay = CameraService.cameraService.overlay;
     return (
       overlay == Overlay.Base ||
       overlay == Overlay.None ||
-      overlay == Overlay.Radiation
+      overlay == Overlay.Radiation ||
+      overlay == Overlay.Backwall
     );
   }
 

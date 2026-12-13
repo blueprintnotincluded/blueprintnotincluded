@@ -15,4 +15,6 @@ export enum Overlay {
   // Appended, not inserted: the enum's numbers are stored (a building's viewMode in the
   // database) and must not move.
   Radiation,
+  // The site's own: the game has no overlay for its Backwall object layer.
+  Backwall,
 }
