@@ -68,6 +68,7 @@ export const ShortcutAction = {
   overlayShipment: "overlay.shipment",
   overlayRooms: "overlay.rooms",
   overlayRadiation: "overlay.radiation",
+  overlayBackwall: "overlay.backwall",
 
   // Blueprint
   blueprintNew: "blueprint.new",
@@ -402,6 +403,14 @@ export const SHORTCUT_ACTIONS: ShortcutActionDefinition[] = [
     category: "overlay",
     label: $localize`:keyboard shortcut:Radbolt overlay`,
     defaults: ["Shift+F4"],
+  },
+  {
+    // The site's own overlay: the game has none for its backwall layer, so no key to
+    // borrow. Unbound until the user picks one.
+    id: ShortcutAction.overlayBackwall,
+    category: "overlay",
+    label: $localize`:keyboard shortcut:Background buildings overlay`,
+    defaults: [],
   },
 
   {

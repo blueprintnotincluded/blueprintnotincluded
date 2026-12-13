@@ -126,6 +126,10 @@ export class ComponentMenuComponent
         id: Overlay.Radiation,
         name: $localize`:overlay switch on the menu:Radbolts`,
       },
+      {
+        id: Overlay.Backwall,
+        name: $localize`:overlay switch on the menu:Background buildings`,
+      },
     ];
     this.overlayMenuItems = [];
     overlayList.map((overlay) => {

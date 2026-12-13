@@ -107,7 +107,13 @@ export class BlueprintItem {
       const echoValue = this.buildingData.find(entry => entry.Key == echo.key)?.Value;
       if (echoValue == null || typeof echoValue !== 'object' || !(echo.field in echoValue))
         continue;
-      const adopted = settingFieldFromEcho(this.id, key, field, echoValue[echo.field], value[field]);
+      const adopted = settingFieldFromEcho(
+        this.id,
+        key,
+        field,
+        echoValue[echo.field],
+        value[field]
+      );
       if (adopted !== undefined) value[field] = adopted;
       else echoValue[echo.field] = echo.value;
     }
@@ -806,8 +812,7 @@ export class BlueprintItem {
         : camera.overlay;
 
     this.isOpaque =
-      this.oniItem.isOverlayPrimary(itemOverlay) ||
-      this.oniItem.isOverlaySecondary(itemOverlay);
+      this.oniItem.isOverlayPrimary(itemOverlay) || this.oniItem.isOverlaySecondary(itemOverlay);
 
     if (this.isOpaque) this.alpha = 1;
     else this.alpha = 0.3;
@@ -817,8 +822,13 @@ export class BlueprintItem {
     else this.depth = this.oniItem.zIndex;
 
     // Wall-plane decals always render behind whatever they're placed against -
-    // see BlueprintItem.backwallDepth above.
-    if (this.oniItem.objectLayer == OniItem.objectLayerBackwall)
+    // see BlueprintItem.backwallDepth above. Except in their own overlay, whose point is
+    // to bring them out from behind the buildings that hide them: there they keep the
+    // primary depth set above, over every dimmed building.
+    if (
+      this.oniItem.objectLayer == OniItem.objectLayerBackwall &&
+      camera.overlay != Overlay.Backwall
+    )
       this.depth = BlueprintItem.backwallDepth;
 
     if (this.isBuildCandidate) this.depth = 199;

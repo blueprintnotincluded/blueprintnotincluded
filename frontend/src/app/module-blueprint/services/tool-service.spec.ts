@@ -252,6 +252,14 @@ describe("ToolService", () => {
       expect(mockScissors.visible).toBe(false);
     });
 
+    it("declines the scissors shortcut on the Background buildings overlay", () => {
+      vi.spyOn(CameraService, "cameraService", "get").mockReturnValue({
+        overlay: Overlay.Backwall,
+      } as any);
+      expect(service.handleShortcut(ShortcutAction.toolScissors)).toBe(false);
+      expect(mockScissors.visible).toBe(false);
+    });
+
     it("switches to scissors on a connectable overlay", () => {
       vi.spyOn(CameraService, "cameraService", "get").mockReturnValue({
         overlay: Overlay.Power,

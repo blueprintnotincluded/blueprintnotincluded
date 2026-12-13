@@ -345,6 +345,7 @@ export class OniItem {
       case Overlay.Temperature:
       case Overlay.Unknown:
       case Overlay.Radiation:
+      case Overlay.Backwall:
         returnValue = Overlay.Base;
     }
 
@@ -451,6 +452,9 @@ export class OniItem {
   static readonly objectLayerBackwall = 2;
 
   public isOverlayPrimary(overlay: Overlay): boolean {
+    // The Background buildings overlay is the Backwall object layer and nothing else:
+    // Drywall, Tempshift Plates, wall props, Pixel Packs. Everything in front of them dims.
+    if (overlay == Overlay.Backwall) return this.objectLayer == OniItem.objectLayerBackwall;
     // U59 moved the Heavi-Watt joint plates to the WireBridges/WireBridgesFront
     // scene layers, but they occupy the Building object layer: solid in the Base
     // overlay, and solid in their viewMode overlay via isOverlaySecondary.
