@@ -274,7 +274,7 @@ have been removed entirely (steps 1–4 of the DLC-requirements plan all shipped
 
 ### Building settings (buildingData)
 
-`spec/archive/building-settings-plan.md`. A blueprint's per-component settings — timer durations,
+A blueprint's per-component settings — timer durations,
 switch state, logic gate delays, threshold values, ... — written by the BlueprintsV2 mod as
 `buildings[].buildingData: {Key, Value}[]` (`Key` is the ONI component class name). Previously
 dropped on import and never written back; now round-trips, displays, and (for a curated set)
@@ -339,8 +339,7 @@ edits.
 - **Edits commit on blur/Enter/change** (one undo step per completed edit, not per keystroke),
   matching the world-notes editor pattern — `blueprintService.blueprint.emitBlueprintChanged()`.
   Editing a setting invalidates `rawSource` through the same fingerprint comparison phase 1's
-  round-trip already wired into `toMdbBuilding` — no new invalidation code needed (see
-  `spec/blueprintsv2-followups.md` task 5, "editor UX gap").
+  round-trip already wired into `toMdbBuilding` — no new invalidation code needed.
   **Gotcha**: a `*ngFor` over a getter-backed array with no `trackBy` breaks live typing —
   `rows` rebuilds fresh objects on every change-detection cycle (which fires on every
   keystroke because the `(keydown.enter)` binding registers a real `keydown` listener), and

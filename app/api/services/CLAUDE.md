@@ -6,9 +6,10 @@ project-wide setup, commands, and constraints.
 
 ### Search (blueprintsearch) & user-content translation
 
-All shipped and activated in prod (2026-08-27). Current status doc: `spec/language-plan.md`;
-the plan docs referenced below (`multilingual-search-plan.md`, `search-followups.md`) are
-archived under `spec/archive/` and kept for design rationale only.
+All shipped and activated in prod (2026-08-27). The plan documents cited below
+(`multilingual-search-plan.md`, `search-followups.md`) were working files and are not in the
+repository; their names and section numbers (§) are kept only as labels for the decisions
+recorded here.
 
 - **Search documents** — `blueprintsearch` collection (`app/api/models/blueprint-search.ts`),
   one row per `(blueprintId, lang)`; every blueprint has an `en` row (the pivot invariant).
@@ -106,7 +107,7 @@ archived under `spec/archive/` and kept for design rationale only.
   translation call. Verified against the real Google provider: a Vietnamese title saved
   through the live API produced `sourceLang: 'vi'` and a `blueprintsearch` row with
   `origin: 'machine'`, and an English query then found it.
-- **`titleOriginal`** (`spec/archive/search-followups.md` Part 1 §1) — translating a title used to
+- **`titleOriginal`** (`search-followups.md` Part 1 §1) — translating a title used to
   _replace_ it, deleting the author's own words from the index: `Cozinha estrategia em choque`
   became findable by "strategic cooking" and no longer by itself. Worst exactly where query
   translation also fails (romanized text neither end detects), so both directions broke at once.
@@ -120,7 +121,7 @@ archived under `spec/archive/` and kept for design rationale only.
   The backfill also fills the field on rows an earlier run already translated — those rows are
   _fresh_, so they never reach full re-derivation, and their `sourceHash` pins them to the
   current `blueprint.name`, making the authored text recoverable exactly with no provider call.
-- **Provider-side detection** (`spec/archive/search-followups.md` Part 1 §2) — `derive-search`'s **second
+- **Provider-side detection** (`search-followups.md` Part 1 §2) — `derive-search`'s **second
   translation pass**, for titles `detectLanguageCode` can't place at all: short, romanized or
   diacritic-stripped non-English (`Dien phan full`). Those clear neither detection gate, so
   phase 3b never sees them and no amount of re-running it will. Candidates are rows still
@@ -132,7 +133,7 @@ archived under `spec/archive/` and kept for design rationale only.
   provider reports a non-`en` source **and** changed the text. On by default;
   `--skip-provider-detect` opts out. Re-runs are cache reads (`translationunits` is keyed by
   text hash), so it is idempotent and near-free after the first.
-- **Declared source language** (`spec/archive/search-followups.md` §2.6) — `saveBlueprint` prefers the
+- **Declared source language** (`search-followups.md` §2.6) — `saveBlueprint` prefers the
   author's stored `localePreference` over `Accept-Language` as the detection prior, and passes
   it to `syncMachineTitle`. On that path `confidence: 'prior'` **is** trusted, deliberately
   reversing the rule phase 3b set: same mechanism, different evidence — a browser header is a
@@ -140,7 +141,7 @@ archived under `spec/archive/` and kept for design rationale only.
   misdeclaration cheap: the provider must report non-`en`, and a provider that returns the input
   unchanged never marks the row `'machine'` (which would claim a translation that isn't there
   and index the same string twice).
-- **Decided not to build** (`spec/archive/multilingual-search-plan.md` §8, 2026-08-04): IDF weighting
+- **Decided not to build** (`multilingual-search-plan.md` §8, 2026-08-04): IDF weighting
   for structural matches (needs a new maintained per-`termId` document-frequency table for an
   unmeasured payoff) and near-duplicate clustering + its fork-migration offer (needs a global
   pass; the offer is an unrequested product feature). Phase 6 semantic retrieval stays gated on
@@ -151,7 +152,7 @@ archived under `spec/archive/` and kept for design rationale only.
 
 ### Content locale (what language you read blueprints in)
 
-`spec/archive/search-followups.md` Part 2. **Not** UI localization — the chrome stays English for
+`search-followups.md` Part 2. **Not** UI localization — the chrome stays English for
 everyone (see "UI localization state"), so this routes no bundles and prefixes no paths.
 
 - **The rule** (§2.5), one shared implementation in `lib/src/blueprint/content-locale.ts`'s
