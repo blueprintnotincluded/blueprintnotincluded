@@ -5,7 +5,8 @@ import {
   HttpInterceptor,
   HttpRequest,
 } from "@angular/common/http";
-import { Observable } from "rxjs";
+import { Observable, throwError } from "rxjs";
+import { catchError } from "rxjs/operators";
 import { AuthenticationService } from "./authentification-service";
 
 /**
@@ -19,6 +20,11 @@ import { AuthenticationService } from "./authentification-service";
  * content-locale.service.ts both 401'd on every request for exactly that
  * reason, invisible until something actually triggered the call. Scoped to
  * `/api/` so a token can never leak onto an absolute, third-party URL.
+ *
+ * It also ends the session when the server says the account behind the token
+ * has been deleted (401 `account_deleted`): the tab that did the deleting
+ * signs itself out, but any other tab or device still holds a token that
+ * looks valid for days. The first request it makes drops it.
  */
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -28,13 +34,24 @@ export class AuthInterceptor implements HttpInterceptor {
     req: HttpRequest<unknown>,
     next: HttpHandler,
   ): Observable<HttpEvent<unknown>> {
-    if (!req.url.startsWith("/api/") || req.headers.has("Authorization")) {
-      return next.handle(req);
+    if (!req.url.startsWith("/api/")) return next.handle(req);
+
+    let outgoing = req;
+    if (!req.headers.has("Authorization")) {
+      const token = this.authService.getToken();
+      if (token) {
+        outgoing = req.clone({
+          setHeaders: { Authorization: `Bearer ${token}` },
+        });
+      }
     }
-    const token = this.authService.getToken();
-    if (!token) return next.handle(req);
-    return next.handle(
-      req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }),
+    return next.handle(outgoing).pipe(
+      catchError((err) => {
+        if (err?.status === 401 && err?.error?.error === "account_deleted") {
+          this.authService.logout();
+        }
+        return throwError(() => err);
+      }),
     );
   }
 }

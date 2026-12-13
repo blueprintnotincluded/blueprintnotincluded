@@ -83,4 +83,34 @@ describe("AuthInterceptor", () => {
     );
     req.flush({});
   });
+
+  describe("a token whose account has been deleted", () => {
+    it("is dropped when the server says so", () => {
+      authService.saveToken("token123");
+      let failed = false;
+      http.get("/api/feed").subscribe({ error: () => (failed = true) });
+      httpMock
+        .expectOne("/api/feed")
+        .flush(
+          { error: "account_deleted" },
+          { status: 401, statusText: "Unauthorized" },
+        );
+      // The caller still sees the failure; the session is simply over.
+      expect(failed).toBe(true);
+      expect(authService.getToken()).toBe("");
+      expect(authService.isLoggedIn()).toBe(false);
+    });
+
+    it("is kept on any other 401", () => {
+      authService.saveToken("token123");
+      http.get("/api/feed").subscribe({ error: () => {} });
+      httpMock
+        .expectOne("/api/feed")
+        .flush(
+          { error: "invalid_credentials" },
+          { status: 401, statusText: "Unauthorized" },
+        );
+      expect(authService.getToken()).toBe("token123");
+    });
+  });
 });

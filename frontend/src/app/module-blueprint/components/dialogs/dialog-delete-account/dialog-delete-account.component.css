@@ -1,0 +1,98 @@
+.delete-lead {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--bni-body);
+}
+
+.delete-list {
+  margin: 0 0 18px;
+  padding-left: 20px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--bni-muted);
+}
+
+.delete-list li + li {
+  margin-top: 6px;
+}
+
+.delete-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.delete-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.delete-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bni-ink);
+}
+
+.delete-field input {
+  width: 100%;
+}
+
+.delete-switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+/* A text link that is really a button: it changes what the form asks for. */
+.delete-switch {
+  align-self: flex-start;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--bni-muted);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.delete-switch:hover:not(:disabled) {
+  color: var(--bni-ink);
+}
+
+.delete-switch:focus-visible {
+  outline: 2px solid var(--bni-mark);
+  outline-offset: 2px;
+}
+
+.delete-switch:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.delete-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--bni-faint);
+}
+
+.delete-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bni-danger);
+}
+
+.delete-footnote {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bni-faint);
+}
+
+.delete-done .delete-lead {
+  margin-bottom: 6px;
+}

@@ -7,6 +7,10 @@
   <app-dialog-about #aboutDialog></app-dialog-about>
   <app-feedback-dialog #feedbackDialog></app-feedback-dialog>
   <app-dialog-follow-list #followListDialog></app-dialog-follow-list>
+  <app-dialog-delete-account
+    #deleteAccountDialog
+    [blueprintCount]="profile?.blueprintCount ?? 0"
+  ></app-dialog-delete-account>
 
   <div class="profile-page">
     <a class="bni-back" routerLink="/discover">
@@ -150,6 +154,20 @@
               profile.followedByMe ? 'pi pi-user-minus' : 'pi pi-user-plus'
             "
             (click)="toggleFollow()"
+          ></button>
+        </div>
+
+        <!-- Own profile only. Quiet on purpose: it opens a dialog that does
+             the explaining, and deletes nothing by itself. -->
+        <div class="profile-actions" *ngIf="isOwnProfile">
+          <button
+            type="button"
+            pButton
+            class="p-button-text p-button-danger p-button-sm"
+            icon="pi pi-trash"
+            i18n-label
+            label="Delete account"
+            (click)="deleteAccountDialog.open()"
           ></button>
         </div>
       </div>
