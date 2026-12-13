@@ -3,6 +3,7 @@ import { UserModel, UserJwt } from '../models/user';
 import { apiError } from '../utils/apiError';
 import { isObjectIdString } from '../utils/object-id';
 import { bearerToken, setViewerAccount, viewerAccount } from '../utils/optionalViewer';
+import { AccountErasureService } from '../services/account-erasure-service';
 
 // A JWT is good for up to seven days and nothing can call one back, so a
 // deleted account's token — in another tab, on another device — would keep
@@ -69,4 +70,28 @@ export function requireActiveAccount(req: Request, res: Response, next: NextFunc
       console.log(err);
       res.status(503).json(apiError(503, 'Could not verify the account'));
     });
+}
+
+/**
+ * For a handler that has just created something public (a comment, a
+ * blueprint, a fork). The checks above ran when the request arrived; the
+ * account may have been deleted between then and the write, and what was
+ * written would stay up until the deletion's second pass. If so, it is taken
+ * down, the request is answered `401 account_deleted`, and this resolves true:
+ * the handler stops there.
+ *
+ * A lookup that fails is not a reason to fail a write that succeeded: the
+ * second pass still covers a deleted account.
+ */
+export async function refuseIfDeletedMeanwhile(userId: unknown, res: Response): Promise<boolean> {
+  try {
+    if (userId == null || !isObjectIdString(String(userId))) return false;
+    if (!(await AccountErasureService.hideIfDeleted(String(userId)))) return false;
+  } catch (err) {
+    console.log('refuseIfDeletedMeanwhile lookup error');
+    console.log(err);
+    return false;
+  }
+  res.status(401).json({ error: 'account_deleted' });
+  return true;
 }

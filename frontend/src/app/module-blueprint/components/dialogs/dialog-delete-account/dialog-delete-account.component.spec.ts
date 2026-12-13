@@ -1,4 +1,4 @@
-import { of, throwError } from "rxjs";
+import { of, Subject, throwError } from "rxjs";
 
 import { DialogDeleteAccountComponent } from "./dialog-delete-account.component";
 
@@ -137,7 +137,7 @@ describe("DialogDeleteAccountComponent", () => {
 
     it("says so when the account is gone but its content is not down yet", () => {
       component.confirm();
-      expect(component.contentPending).toBe(false);
+      expect(component.content).toBe("removed");
 
       component.open();
       component.emailInput = "dupe@example.com";
@@ -148,10 +148,10 @@ describe("DialogDeleteAccountComponent", () => {
       component.confirm();
       // Still deleted and signed out; the done state carries the warning.
       expect(component.state).toBe("done");
-      expect(component.contentPending).toBe(true);
+      expect(component.content).toBe("pending");
 
       component.open();
-      expect(component.contentPending).toBe(false);
+      expect(component.content).toBe("removed");
     });
 
     it("does not call an unreachable sign-in check a wrong password", () => {
@@ -178,6 +178,9 @@ describe("DialogDeleteAccountComponent", () => {
       component.confirm();
       expect(component.state).toBe("done");
       expect(authService.logout).toHaveBeenCalled();
+      // The first answer, which said whether the content came down, never
+      // arrived: the dialog does not claim to know.
+      expect(component.content).toBe("unknown");
     });
   });
 
@@ -213,6 +216,23 @@ describe("DialogDeleteAccountComponent", () => {
       // "Send another code" tries again.
       authService.sendMagicLink.mockReturnValue(of(undefined));
       component.sendCode();
+      expect(component.codeState).toBe("sent");
+    });
+
+    it("ignores the answer to a code request from an earlier opening", () => {
+      const first = new Subject<void>();
+      const second = new Subject<void>();
+      authService.sendMagicLink
+        .mockReturnValueOnce(first)
+        .mockReturnValueOnce(second);
+      component.sendCode();
+      component.close();
+      component.open();
+      component.sendCode();
+      // The first request fails while the second is still out.
+      first.error({ status: 0 });
+      expect(component.codeState).toBe("sending");
+      second.next();
       expect(component.codeState).toBe("sent");
     });
 

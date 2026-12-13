@@ -116,8 +116,10 @@ Repository → Settings:
   password-reset link itself from `SITE_URL`, so no WorkOS redirect, sign-in or logout URL
   setting is involved. Only the three env values (`WORKOS_API_KEY`, `WORKOS_CLIENT_ID`,
   `WORKOS_PLATFORM_ORG_ID`) are copied into `app.env`. `ACCOUNT_DELETION_WORKOS` is the
-  one line that must differ between the two: `delete` in production, `keep` in staging
-  (the example file says why; `env-bootstrap.sh` sets both).
+  one line that must differ between the two: `delete` in production, filled in by hand,
+  and `keep` in staging, which `env-bootstrap.sh` sets (the example file says why). On
+  any other box that gets these files — a rebuild rehearsal, a restored copy — leave it
+  empty: it has production's users and production's WorkOS keys.
 
 ### 5. Env files on the box
 
@@ -529,6 +531,8 @@ bin/seed-from-dump.sh production restore latest
 # Accounts deleted since the archive was taken are back: delete them again
 # before anything is served (below). One line per id; nothing to do if none.
 bin/compose.sh production run --rm --no-deps app npm run delete-account -- --id <id> --confirm
+# And finish any deletion the archive caught half-way. Must end "0 still failing".
+bin/compose.sh production run --rm --no-deps app npm run delete-account -- --resume
 bin/compose.sh production up -d app
 bin/compose.sh production exec app npm run migrate:status
 ```
@@ -556,6 +560,11 @@ shell: `exec` and `run` print to your terminal, not to the container's log, and 
 drops one-off `run` containers anyway, so the `erased` line of an operator deletion is
 never shipped. `settled` is written by the app itself, on its hourly pass. For a deletion
 you made in the last hour or so, use your own note of the id.
+
+The `--resume` line is for the other case: an archive taken in the moment between an
+account being deleted and its blueprints being taken down holds a tombstone whose content
+is still public. `--id` does not see a tombstone (it is already deleted); `--resume`
+finishes it.
 
 Better Stack keeps 3 days and the box about 30 MB per container, so the log covers a
 restore of last night's archive and not one of a month-old archive. A deletion older than

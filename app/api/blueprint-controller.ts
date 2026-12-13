@@ -83,6 +83,7 @@ import {
   PUBLISHED_FILTER,
 } from './services/blueprint-filter-service';
 import mongoose from 'mongoose';
+import { refuseIfDeletedMeanwhile } from './middleware/active-account';
 
 export { PUBLISHED_FILTER };
 
@@ -1913,6 +1914,7 @@ export class BlueprintController {
     let newBlueprint;
     try {
       newBlueprint = await blueprint.save();
+      if (await refuseIfDeletedMeanwhile(newBlueprint.owner, res)) return;
       // Keeps currentVersionId's data in sync with every save — the common read
       // path (load blueprint -> render current data) must never see stale data.
       await syncCurrentVersion(newBlueprint, data, thumbnail);

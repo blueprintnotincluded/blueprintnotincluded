@@ -15,8 +15,10 @@
 #   production/.env    TUNNEL_TOKEN, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 #   staging/.env       TUNNEL_TOKEN (the R2_* lines are optional there)
 #   production/app.env JWT_SECRET — the value the site already uses; a new one
-#                      logs every user out — plus MAILJET_*, WORKOS_* and the
-#                      optional GEMINI_* / GOOGLE_TRANSLATE_API_KEY
+#                      logs every user out — plus MAILJET_*, WORKOS_*, the
+#                      optional GEMINI_* / GOOGLE_TRANSLATE_API_KEY, and
+#                      ACCOUNT_DELETION_WORKOS=delete (the live site only:
+#                      leave it empty on a rehearsal box)
 #   staging/app.env    the same Mailjet and WorkOS values; GEMINI_API_KEY and
 #                      GOOGLE_TRANSLATE_API_KEY stay empty on purpose (no paid
 #                      calls from staging)

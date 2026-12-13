@@ -109,14 +109,36 @@ export async function provisionWorkOSUsers(
         );
         if (linked.matchedCount === 0) {
           result.skipped++;
-          if (workosDisposition() === 'delete') {
-            await WorkOSService.deleteUser(workosUser.id);
-            console.log(`Account ${mongoId} was deleted meanwhile: WorkOS user ${workosUser.id} deleted`);
-          } else {
+          // Only an identity this run made is this run's to remove. One that
+          // already existed was found by its email address alone, and by now
+          // that address may be someone else's: a person who registered it
+          // after the deletion freed it.
+          if (!created) {
+            console.log(
+              `Account ${mongoId} was deleted meanwhile: WorkOS user ${workosUser.id} existed before this run ` +
+                'and was left alone — check by hand whose it is'
+            );
+          } else if (workosDisposition() !== 'delete') {
             console.log(
               `Account ${mongoId} was deleted meanwhile: WorkOS user ${workosUser.id} left in place ` +
                 '(ACCOUNT_DELETION_WORKOS is not "delete")'
             );
+          } else {
+            try {
+              await WorkOSService.deleteUser(workosUser.id);
+              console.log(`Account ${mongoId} was deleted meanwhile: WorkOS user ${workosUser.id} deleted`);
+            } catch (deleteErr) {
+              // Nothing retries this: the tombstone never knew the identity.
+              // The id is the only handle on it, so it is named here.
+              result.errorCount++;
+              result.errors.push({
+                email: `(deleted account ${mongoId})`,
+                error: `WorkOS user ${workosUser.id} could not be deleted, remove it by hand: ${
+                  deleteErr instanceof Error ? deleteErr.message : String(deleteErr)
+                }`,
+              });
+              console.log(`WorkOS user ${workosUser.id} could NOT be deleted — remove it by hand`);
+            }
           }
           continue;
         }

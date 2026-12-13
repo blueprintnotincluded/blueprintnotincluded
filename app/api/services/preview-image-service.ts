@@ -311,21 +311,33 @@ export class PreviewImageService {
    * blueprint is live first — so this is about not keeping the pictures, not
    * about hiding them. The Mongo rows are the caller's to delete.
    *
+   * Every render version under the cache root is covered, not only this
+   * build's: after a rollback the root still holds the newer build's files
+   * (pruneStaleL1 keeps them on purpose), and those are the same pictures.
+   *
    * Every directory is attempted; one that is already gone counts as done.
    * Rejects, after trying them all, if any could not be removed, so the caller
    * knows the pictures are still on disk.
    */
   public async evict(blueprintIds: string[]): Promise<void> {
+    const cacheRoot = path.dirname(this.cacheDir);
+    const versionDirs = new Set([this.cacheDir]);
+    for (const entry of await fs.promises.readdir(cacheRoot).catch(() => [] as string[])) {
+      if (/^v\d+$/.test(entry)) versionDirs.add(path.join(cacheRoot, entry));
+    }
+
     const failed: string[] = [];
     let firstError: unknown = null;
     for (const id of blueprintIds) {
       // The id becomes a path segment: only ever a 24-hex ObjectId.
       if (!/^[0-9a-f]{24}$/i.test(id)) continue;
-      try {
-        await fs.promises.rm(path.join(this.cacheDir, id), { recursive: true, force: true });
-      } catch (err) {
-        failed.push(id);
-        if (firstError == null) firstError = err;
+      for (const dir of versionDirs) {
+        try {
+          await fs.promises.rm(path.join(dir, id), { recursive: true, force: true });
+        } catch (err) {
+          if (!failed.includes(id)) failed.push(id);
+          if (firstError == null) firstError = err;
+        }
       }
     }
     if (failed.length > 0) {

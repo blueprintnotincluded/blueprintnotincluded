@@ -226,7 +226,7 @@ Copy `.env.sample` to `.env` and configure:
   `dev_creator_alpha`) at boot and lets `/api/auth/login` authenticate them directly with no WorkOS keys — the
   devcontainer sets this on the container itself (`.devcontainer/docker-compose.yml`). Refused
   outright when `ENV_NAME=production`. Details: `specs/local-auth-mode-plan.md`.
-- `ACCOUNT_DELETION_WORKOS` - `delete` makes an account deletion remove the WorkOS identity too; unset (or anything else) leaves it in place. **Production only.** Staging runs a copy of production's users against the same WorkOS environment and still has `ENV_NAME=production`, so this flag is the only thing that keeps a deletion on staging from deleting a real person's sign-in. The app prints which it is at boot (`[account] ...`)
+- `ACCOUNT_DELETION_WORKOS` - `delete` makes an account deletion remove the WorkOS identity too; unset (or anything else) leaves it in place, and the tombstone keeps the WorkOS id so that a sign-in through the identity is refused rather than given a new empty account. **Production only, set by hand** (the example file ships it empty). Staging runs a copy of production's users against the same WorkOS environment and still has `ENV_NAME=production`, so this flag is the only thing that keeps a deletion on staging from deleting a real person's sign-in. The app prints which it is at boot (`[account] ...`)
 - `ENV_NAME` - Environment identifier (`production` enables Mailjet; otherwise nodemailer/SMTP)
 - `SMTP_HOST`/`SMTP_PORT` - Mail server for dev/test (`mailhog:1025` in the dev container, `localhost:1025` on the host)
 - `MAILJET_API_KEY`/`MAILJET_SECRET_KEY`/`MAILJET_FROM_EMAIL` - Required in production for email
