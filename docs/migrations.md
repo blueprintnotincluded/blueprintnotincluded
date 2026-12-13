@@ -148,4 +148,6 @@ every migration from the beginning; they are written to be idempotent for that r
 `npm run migrate:down` rolls back the last migration via its `down` method (inside the
 app container: `bin/compose.sh production exec app npm run migrate:down`).
 For a full restore from the pre-migration archive: `deploy/README.md` → Database → Restore
-(`bin/seed-from-dump.sh production restore <archive>`; previews re-render afterwards).
+(`bin/seed-from-dump.sh production restore <archive>`; previews re-render afterwards, and
+accounts deleted since the archive was taken come back and have to be deleted again before
+the app is started, as that section describes).

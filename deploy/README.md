@@ -178,7 +178,7 @@ in each project.
 | Logs | Better Stack Live tail on the "bni vector" source, both projects, the last 3 days ("Log shipping"); on the box `bin/compose.sh production logs -f --tail 200 app` (json-file, 10 MB × 3 per container). The `access:`, `memory-heartbeat:`, `preview render` and `facets-slow` lines the code emits are grepped here (Monitoring). Ctrl-C ends the follow; the containers keep running. |
 | Shell in the app | `bin/compose.sh production exec app bash` (cwd `/bpni/build`) |
 | Mongo shell | `bin/compose.sh production exec mongo mongosh -u root -p "$(grep MONGO_ROOT_PASSWORD= /srv/bpni/production/.env \| cut -d= -f2)" --authenticationDatabase admin blueprintnotincluded` |
-| Delete an account on request | The person can do it themselves: *Delete account* on their own profile. For someone who cannot sign in: `bin/compose.sh production exec app npm run delete-account -- --email <address>` reports what the account holds and changes nothing; add `--confirm` to delete it, for good (`--username` and `--id` work too). Making sure the request comes from the account's owner is yours to do first. `-- --resume` finishes deletions an outage interrupted; the app also retries those hourly and logs `account-erasure:` lines. |
+| Delete an account on request | The person can do it themselves: *Delete account* on their own profile. For someone who cannot sign in: `bin/compose.sh production exec app npm run delete-account -- --email <address>` reports what the account holds and changes nothing; add `--confirm` to delete it, for good (`--username` and `--id` work too). Making sure the request comes from the account's owner is yours to do first. `-- --resume` finishes deletions an outage interrupted, once they are five minutes old; the app also does that hourly by itself. A deletion that was interrupted logs `account-erasure: user=<id> INTERRUPTED` at error level, and says `STILL PUBLIC` in that line if the account's blueprints had not been taken down yet. |
 | Change `app.env` (HOST, keys…) | Edit, then `bin/compose.sh <project> up -d app`. `start`/`restart` keep the container's old environment. |
 | Change a memory limit | Edit `APP_MEM_LIMIT` / `MONGO_MEM_LIMIT` / `MONGO_CACHE_GB` in `.env`, `deploy.sh`. mongod holds more than its cache, so in production keep about 1 GB of `MONGO_MEM_LIMIT` outside `MONGO_CACHE_GB` (1792 MB and 0.75 GB): at a 1 GB cache under that limit the kernel killed it (2026-12-04, `bin/health-report.sh` lists such kills). Staging's far smaller data runs in 768 MB with a 0.25 GB cache, about 0.5 GB outside it; keep at least that if you change it. |
 | Rotate the tunnel token | New token in `.env`, `bin/compose.sh <project> up -d cloudflared`. |
@@ -526,6 +526,9 @@ streams from R2 straight into mongorestore; nothing is downloaded to the box.
 ```bash
 bin/compose.sh production stop app
 bin/seed-from-dump.sh production restore latest
+# Accounts deleted since the archive was taken are back: delete them again
+# before anything is served (below). One line per id; nothing to do if none.
+bin/compose.sh production run --rm --no-deps app npm run delete-account -- --id <id> --confirm
 bin/compose.sh production up -d app
 bin/compose.sh production exec app npm run migrate:status
 ```
@@ -541,11 +544,22 @@ tasks); a `monthly/` archive restores them warm.
 
 **A restore brings deleted accounts back.** An account deleted after the archive was
 taken is in the archive whole, with its blueprints public again, and nothing in the
-restored database says it was ever deleted. Delete those accounts again before the app
-comes back up: each deletion logged `account-erasure: user=<id> erased`, so search the
-logs from the archive's date on (Better Stack keeps 3 days, the box about 30 MB per
-container) and run `npm run delete-account -- --id <id> --confirm` for each id. A
-deletion older than the logs has no other record; that gap is known and not yet closed.
+restored database says it was ever deleted. That is why the block above deletes them
+again while the app is still stopped (`run`, not `exec`: there is no running container to
+exec into, and `--no-deps` because mongo is up).
+
+The ids come from the app's log. Search it for `account-erasure: user=` from the
+archive's date on, **before** the restore: every deletion leaves `user=<id> erased` when
+it is made from the site and `user=<id> settled` within about an hour and a quarter
+whoever made it. The second line is the one to rely on for a deletion made from this
+shell: `exec` and `run` print to your terminal, not to the container's log, and Vector
+drops one-off `run` containers anyway, so the `erased` line of an operator deletion is
+never shipped. `settled` is written by the app itself, on its hourly pass. For a deletion
+you made in the last hour or so, use your own note of the id.
+
+Better Stack keeps 3 days and the box about 30 MB per container, so the log covers a
+restore of last night's archive and not one of a month-old archive. A deletion older than
+the logs has no other record; that gap is known and not yet closed.
 
 ### Restore drill
 
@@ -644,9 +658,12 @@ most of it.
    `bin/compose.sh production up -d mongo`.
 6. **Server**: `bin/seed-from-dump.sh production restore latest` (last night's daily;
    `restore bpni-production/monthly/<archive>` instead for warm previews, at up to a
-   month's staleness — check `rclone lsf` first). Then `bin/deploy.sh production`: app and
-   tunnel come up on the restored data, the hostname goes live, and the weekly drill is
-   back in the crontab (`crontab -l`).
+   month's staleness — check `rclone lsf` first). The archive holds every account deleted
+   since it was taken: delete those again now, before anything is served ("Restore last
+   night's data" has the command and where the ids come from; on a new box that is Better
+   Stack alone, the old box's own logs being gone). Then `bin/deploy.sh production`: app
+   and tunnel come up on the restored data, the hostname goes live, and the weekly drill
+   is back in the crontab (`crontab -l`).
 7. **Server**: `bin/deploy.sh staging`, then `bin/seed-from-dump.sh staging clone
    production` (staging may serve an empty database for those minutes).
 8. Log in, open the editor, `bin/compose.sh production logs -f --tail 100 app` for a few
