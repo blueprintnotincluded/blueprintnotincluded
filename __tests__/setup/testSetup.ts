@@ -2,9 +2,13 @@ import request from 'supertest';
 import app from '../../app/app';
 import { TestDbHelper } from '../helpers/testDb';
 import { drainBackgroundTasks } from '../../app/api/services/background-tasks';
+import { facetsCache } from '../../app/api/services/facets-cache';
 
 export class TestSetup {
   static async beforeEach() {
+    // Facet answers cached by an earlier test describe a database that is
+    // about to be wiped.
+    facetsCache.clear();
     await TestDbHelper.cleanDatabase();
     return await TestDbHelper.seedDatabase();
   }

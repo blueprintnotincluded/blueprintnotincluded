@@ -13,6 +13,7 @@ import app from './app';
 import { PreviewImageService } from './api/services/preview-image-service';
 import { BlueprintCounterService } from './api/services/blueprint-counter-service';
 import { startMemoryHeartbeat } from './api/services/memory-heartbeat';
+import { startFacetsCacheStats } from './api/services/facets-cache';
 import { isVietnameseTitleGateActive } from './api/services/vietnamese-title-translation-service';
 import { AccountErasureService, workosDisposition } from './api/services/account-erasure-service';
 
@@ -60,6 +61,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const server = app.listen(PORT, () => {
   console.log(`Example app listening on port ${PORT}!`);
   startMemoryHeartbeat('api');
+  startFacetsCacheStats();
   // Finish account deletions a crash or an outage interrupted.
   AccountErasureService.startSweep();
   // Pre-warm the preview render worker so the first preview request after a
