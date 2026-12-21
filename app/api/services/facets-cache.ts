@@ -67,15 +67,20 @@ export class TtlCache<V> {
     }
 
     this.misses++;
-    const promise = (async () => {
-      try {
-        const value = await compute();
+    // compute runs a tick later, after the promise is registered: a compute
+    // that throws synchronously would otherwise run the cleanup first and
+    // leave its rejected promise in inflight for every later caller.
+    const promise = Promise.resolve()
+      .then(compute)
+      .then(value => {
         this.store(key, value);
         return value;
-      } finally {
-        this.inflight.delete(key);
-      }
-    })();
+      })
+      .finally(() => {
+        // Only the request that registered it removes it; clear() may have
+        // dropped it, and a newer miss may have taken the key since.
+        if (this.inflight.get(key) === promise) this.inflight.delete(key);
+      });
     this.inflight.set(key, promise);
     return { value: await promise, outcome: 'miss' };
   }

@@ -111,6 +111,19 @@ describe('facets cache', function () {
       expect(await cache.get('k', async () => 3)).to.deep.equal({ value: 3, outcome: 'miss' });
     });
 
+    it('lets a later request retry after a compute that throws synchronously', async function () {
+      const throwing = () => {
+        throw new Error('sync');
+      };
+      try {
+        await cache.get('k', throwing as any);
+        expect.fail('expected a rejection');
+      } catch (err: any) {
+        expect(err.message).to.equal('sync');
+      }
+      expect(await cache.get('k', async () => 4)).to.deep.equal({ value: 4, outcome: 'miss' });
+    });
+
     it('evicts the oldest entry once the size cap is reached', async function () {
       await cache.get('a', async () => 1);
       await cache.get('b', async () => 2);
@@ -146,7 +159,7 @@ describe('facets cache', function () {
         facetsCacheKey(
           parsed({
             filterCategory: 'power',
-            sort: 'mostRated' as any,
+            sort: 'popular',
             skip: 40,
             dateFilter: new Date(0),
             collapse: false,
@@ -224,8 +237,8 @@ describe('facets cache', function () {
     });
 
     it('shares one entry across sort and skip', async function () {
-      await facets({ sort: 'recent' });
-      await facets({ sort: 'mostRated', skip: 20 });
+      expect((await facets({ sort: 'recent' })).status).to.equal(200);
+      expect((await facets({ sort: 'popular', skip: 20 })).status).to.equal(200);
       expect(aggregate.callCount).to.equal(1);
     });
 
