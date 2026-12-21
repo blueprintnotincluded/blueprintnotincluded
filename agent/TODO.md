@@ -213,6 +213,20 @@ limiting is Cloudflare's job — do not add express-rate-limit.)
   - `draw-pixi.ts` / `draw-mini-ui.ts` — requires full PIXI mock; defer
   - `custom-event-manager` directive — defer
 
+## Discover facet counts — performance
+
+- **Shipped: in-process cache for `/api/blueprintfacets`** (`app/api/services/facets-cache.ts`).
+  Answers that are the same for every viewer (no `filterUserId`, `ratedBy`, `savedBy` or
+  `filterName`) are kept 60 s, at most 500 keys, oldest evicted first; concurrent misses for
+  one key share one aggregation; errors are never kept. Served with or without a bearer token,
+  response headers unchanged. `facets-cache: hits=… misses=… coalesced=… size=…` every 5 min
+  (Vector kind `facets-cache`). Prompted by the 2026-12-21 slow-query alert: about 88 % of the
+  slow queries on `blueprints` were this aggregation.
+- **Open: the aggregation itself** still fetches every published document (~4,700, 160–220 ms
+  alone) on a miss, whatever the filter. Options and measurements in
+  `specs/facets-query-performance.md` (local): a slim projection or materialised counts,
+  splitting the `$facet`, fewer facet calls from the frontend, a Cloudflare cache rule.
+
 ## Future Technical Debt
 
 Code-review plans (2026-08-28, `spec/code-review-2026-08.md`, local). Items 1/2/8 shipped

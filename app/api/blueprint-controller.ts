@@ -81,7 +81,9 @@ import {
   buildFacetBaseFilter,
   buildFacetDimensionMatch,
   PUBLISHED_FILTER,
+  ParsedBlueprintFilters,
 } from './services/blueprint-filter-service';
+import { facetsCache, facetsCacheKey } from './services/facets-cache';
 import mongoose from 'mongoose';
 import { refuseIfDeletedMeanwhile } from './middleware/active-account';
 
@@ -125,14 +127,14 @@ function setFeedCacheControl(req: Request, res: Response) {
 }
 
 // Facet counts tolerate more staleness than the list itself does — a sidebar
-// number off by a few blueprints for a few minutes is imperceptible, unlike
-// a stale card. Longer TTL than ANON_EDGE_CACHE_CONTROL means fewer aggregations
-// hit Mongo at all for the by-far-most-common request (no filters, the
-// Discover page load), independent of the BLUEPRINT_FACETS_ENABLED switch
-// below. Browse-page always calls the anonymous endpoint (filterUserId/
-// ratedBy are never set from Discover), so this is the path real traffic
-// takes; blueprintfacetsSecure still gets `no-store` like every other authed
-// response.
+// number off by a few blueprints for a few minutes is imperceptible, unlike a
+// stale card — so the edge policy offered for them is longer than
+// ANON_EDGE_CACHE_CONTROL. It is only an offer: Cloudflare caches no JSON
+// without a cache rule and the zone has none (deploy/README.md, "Cloudflare";
+// the 2026-12-08 baseline saw every API response as DYNAMIC), and a signed-in
+// visitor's call arrives with a bearer token, which setAnonCacheControl
+// answers with no-store. What actually keeps repeated facet requests off Mongo
+// today is the in-process cache in services/facets-cache.ts.
 const FACETS_EDGE_CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=1800';
 
 function setFacetsCacheControl(req: Request, res: Response) {
@@ -1075,9 +1077,33 @@ export class BlueprintController {
       )?.map(match => match.id) ?? null;
 
     const isAdmin = userJwt?.role === 'admin';
-    const viewer = { userId, isAdmin };
-    const outerMatch = buildFacetBaseFilter(parsed, ratedByIds, viewer, searchIds);
+    const outerMatch = buildFacetBaseFilter(parsed, ratedByIds, { userId, isAdmin }, searchIds);
+    const aggregate = () =>
+      BlueprintController.aggregateFacets(parsed, outerMatch, req.originalUrl);
 
+    try {
+      // Viewer-independent requests (no user list, ratedBy, savedBy or
+      // search) are served from the in-process cache whether or not the
+      // request carries a token; the rest run the aggregation every time.
+      const key = facetsCacheKey(parsed);
+      const facetsResponse =
+        key == null
+          ? await aggregate()
+          : ((await facetsCache.get(key, aggregate)).value as BlueprintFacetsResponse);
+      setFacetsCacheControl(req, res);
+      res.status(200).json(facetsResponse);
+    } catch (err) {
+      console.log('Blueprint facets aggregation error');
+      console.log(err);
+      res.status(500).json(apiError(500, 'Failed to retrieve blueprint facets'));
+    }
+  }
+
+  private static async aggregateFacets(
+    parsed: ParsedBlueprintFilters,
+    outerMatch: any,
+    url: string
+  ): Promise<BlueprintFacetsResponse> {
     // total applies every active dimension filter (omits none); every other
     // branch applies every dimension EXCEPT its own (self-excluding counts).
     const totalMatch = buildFacetDimensionMatch(parsed, null);
@@ -1087,68 +1113,62 @@ export class BlueprintController {
     const dlcMatch = buildFacetDimensionMatch(parsed, 'dlc');
 
     const aggregationStart = Date.now();
-    try {
-      const [result] = await BlueprintModel.model.aggregate([
-        { $match: outerMatch },
-        // Trims to the four dimension fields before $facet fans out into five
-        // branches — the list query's -data/-thumbnail/-rawSource projection
-        // for the same reason (neither is needed to count).
-        { $project: { category: 1, subcategory: 1, rooms: 1, requiredDlcs: 1 } },
-        {
-          $facet: {
-            total: [{ $match: totalMatch }, { $count: 'n' }],
-            category: [{ $match: categoryMatch }, { $group: { _id: '$category', n: { $sum: 1 } } }],
-            subcategory: [
-              { $match: subcategoryMatch },
-              { $group: { _id: '$subcategory', n: { $sum: 1 } } },
-            ],
-            rooms: [
-              { $match: roomsMatch },
-              { $unwind: '$rooms' },
-              { $group: { _id: '$rooms', n: { $sum: 1 } } },
-            ],
-            requiredDlcs: [
-              { $match: dlcMatch },
-              { $unwind: '$requiredDlcs' },
-              { $group: { _id: '$requiredDlcs', n: { $sum: 1 } } },
-            ],
-            // Array-valued dimensions are unwound above, so a multi-pack
-            // blueprint counts once per pack — deliberately not summing to
-            // `total`. baseGame is the complementary { $size: 0 } case.
-            baseGame: [{ $match: { ...dlcMatch, requiredDlcs: { $size: 0 } } }, { $count: 'n' }],
-          },
+    const [result] = await BlueprintModel.model.aggregate([
+      { $match: outerMatch },
+      // Trims to the four dimension fields before $facet fans out into five
+      // branches — the list query's -data/-thumbnail/-rawSource projection
+      // for the same reason (neither is needed to count).
+      { $project: { category: 1, subcategory: 1, rooms: 1, requiredDlcs: 1 } },
+      {
+        $facet: {
+          total: [{ $match: totalMatch }, { $count: 'n' }],
+          category: [{ $match: categoryMatch }, { $group: { _id: '$category', n: { $sum: 1 } } }],
+          subcategory: [
+            { $match: subcategoryMatch },
+            { $group: { _id: '$subcategory', n: { $sum: 1 } } },
+          ],
+          rooms: [
+            { $match: roomsMatch },
+            { $unwind: '$rooms' },
+            { $group: { _id: '$rooms', n: { $sum: 1 } } },
+          ],
+          requiredDlcs: [
+            { $match: dlcMatch },
+            { $unwind: '$requiredDlcs' },
+            { $group: { _id: '$requiredDlcs', n: { $sum: 1 } } },
+          ],
+          // Array-valued dimensions are unwound above, so a multi-pack
+          // blueprint counts once per pack — deliberately not summing to
+          // `total`. baseGame is the complementary { $size: 0 } case.
+          baseGame: [{ $match: { ...dlcMatch, requiredDlcs: { $size: 0 } } }, { $count: 'n' }],
         },
-      ]);
+      },
+    ]);
 
-      const aggregationMs = Date.now() - aggregationStart;
-      if (aggregationMs > FACETS_SLOW_THRESHOLD_MS) {
-        console.log(`facets-slow: ${aggregationMs}ms query=${req.originalUrl}`);
-      }
-
-      const toCountMap = (rows: { _id: string | null; n: number }[]): Record<string, number> => {
-        const map: Record<string, number> = {};
-        for (const row of rows) {
-          if (row._id == null) continue;
-          map[row._id] = row.n;
-        }
-        return map;
-      };
-
-      const facetsResponse: BlueprintFacetsResponse = {
-        total: result?.total?.[0]?.n ?? 0,
-        category: toCountMap(result?.category ?? []),
-        subcategory: toCountMap(result?.subcategory ?? []),
-        rooms: toCountMap(result?.rooms ?? []),
-        requiredDlcs: toCountMap(result?.requiredDlcs ?? []),
-        baseGame: result?.baseGame?.[0]?.n ?? 0,
-      };
-      setFacetsCacheControl(req, res);
-      res.status(200).json(facetsResponse);
-    } catch (err) {
-      console.log('Blueprint facets aggregation error');
-      console.log(err);
-      res.status(500).json(apiError(500, 'Failed to retrieve blueprint facets'));
+    // Only an aggregation that actually ran reaches here, so with the cache
+    // in front this line counts misses (and uncacheable requests).
+    const aggregationMs = Date.now() - aggregationStart;
+    if (aggregationMs > FACETS_SLOW_THRESHOLD_MS) {
+      console.log(`facets-slow: ${aggregationMs}ms query=${url}`);
     }
+
+    const toCountMap = (rows: { _id: string | null; n: number }[]): Record<string, number> => {
+      const map: Record<string, number> = {};
+      for (const row of rows) {
+        if (row._id == null) continue;
+        map[row._id] = row.n;
+      }
+      return map;
+    };
+
+    return {
+      total: result?.total?.[0]?.n ?? 0,
+      category: toCountMap(result?.category ?? []),
+      subcategory: toCountMap(result?.subcategory ?? []),
+      rooms: toCountMap(result?.rooms ?? []),
+      requiredDlcs: toCountMap(result?.requiredDlcs ?? []),
+      baseGame: result?.baseGame?.[0]?.n ?? 0,
+    };
   }
 
   // Visible (non-deleted) comment counts for a page of blueprints, one aggregate.

@@ -114,6 +114,13 @@ transforms:
           m = parse_regex(msg, r'^facets-slow: (?P<ms>\d+)ms') ?? {}
           ev.kind = "facets-slow"
           ev.ms = parse_int(string(m.ms) ?? "") ?? null
+        } else if starts_with(msg, "facets-cache: ") {
+          m = parse_regex(msg, r'^facets-cache: hits=(?P<hits>\d+) misses=(?P<misses>\d+) coalesced=(?P<coalesced>\d+) size=(?P<size>\d+)') ?? {}
+          ev.kind = "facets-cache"
+          ev.hits = parse_int(string(m.hits) ?? "") ?? null
+          ev.misses = parse_int(string(m.misses) ?? "") ?? null
+          ev.coalesced = parse_int(string(m.coalesced) ?? "") ?? null
+          ev.size = parse_int(string(m.size) ?? "") ?? null
         } else if contains(msg, "listening on port") {
           ev.kind = "boot"
           # Seconds from the container's creation to this boot: about 0 after

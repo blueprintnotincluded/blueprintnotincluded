@@ -206,6 +206,26 @@ tests:
               assert_eq!(.kind, "facets-slow")
               assert_eq!(.ms, 812)
 
+  - name: facets-cache
+    inputs:
+      - insert_at: shape
+        type: vrl
+        source: |
+          . = {
+            "message": "facets-cache: hits=412 misses=37 coalesced=5 size=29",
+            "label": {"com.docker.compose.project": "bpni-production", "com.docker.compose.service": "app"}
+          }
+    outputs:
+      - extract_from: shape
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.kind, "facets-cache")
+              assert_eq!(.hits, 412)
+              assert_eq!(.misses, 37)
+              assert_eq!(.coalesced, 5)
+              assert_eq!(.size, 29)
+
   - name: any other app line ships as a plain log
     inputs:
       - insert_at: shape
