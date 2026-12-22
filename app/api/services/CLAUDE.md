@@ -173,8 +173,11 @@ recorded here.
 - **What the hooks cannot see** — `Model.bulkWrite` (today only the view/download counters),
   `Model.collection` and migrations. `reconcileFacetRows` diffs every row against its
   blueprint and writes the differences: at boot, hourly, and from `npm run derive-facets`.
-  Its log line counts what it fixed; a non-zero count away from a boot is a write path the
-  hooks miss. That run is the one remaining full read of `blueprints` (about one slow-query
+  Its log line counts the differences it found. A write landing between its two reads can
+  appear there once; a count that recurs away from a boot is a write path the hooks miss.
+  Nothing locks: every row write is followed by a second read of the blueprint and repeated
+  until they agree, so syncs that finish out of order (two hooks, or a hook and a reconcile
+  in another process) still end on the blueprint's current state. That run is the one remaining full read of `blueprints` (about one slow-query
   line an hour).
 - **Fallback** — a process serves from the rows only after its own first reconcile, so a
   deploy needs no migration and no ordering. The legacy name regex

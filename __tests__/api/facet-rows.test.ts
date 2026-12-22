@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 import { Types } from 'mongoose';
+import sinon from 'sinon';
 
 import { TestSetup, TestDbHelper } from '../setup/testSetup';
 import { BlueprintModel } from '../../app/api/models/blueprint';
@@ -12,6 +13,7 @@ import {
   formatFacetRowsLine,
   reconcileFacetRows,
   resetFacetRowsReadyForTests,
+  syncFacetRows,
   touchesFacetRowFields,
 } from '../../app/api/services/facet-rows-service';
 
@@ -218,6 +220,79 @@ describe('Facet rows (blueprintfacetrows)', function () {
       );
 
       expect(await row(id)).to.include({ category: 'decor' });
+    });
+  });
+
+  describe('writes that race', function () {
+    afterEach(function () {
+      sinon.restore();
+    });
+
+    it('a write aimed at one id is synced even when its guard did not match beforehand', async function () {
+      const id = (await upload({ name: 'Rows Guarded', category: 'power' })).body.id;
+      await facetRows().updateOne(
+        { _id: new Types.ObjectId(String(id)) },
+        { $set: { category: 'decor' } }
+      );
+
+      // The publish toggle's shape. Already published, so nothing matches when
+      // the hook looks; a concurrent unpublish could still make it match by
+      // the time the update runs, so the row is re-derived regardless.
+      const result = await BlueprintModel.model.updateOne(
+        { _id: id, isPublished: { $ne: true } },
+        { $set: { isPublished: true } }
+      );
+      expect(result.modifiedCount).to.equal(0);
+      expect(await row(id)).to.include({ category: 'power' });
+    });
+
+    it('a sync whose blueprint changed between its read and its write goes round again', async function () {
+      const id = new Types.ObjectId(
+        (await upload({ name: 'Rows Raced', category: 'power' })).body.id
+      );
+      const rows = facetRows();
+      const bulkWrite = rows.bulkWrite.bind(rows);
+      const stub = sinon.stub(rows, 'bulkWrite');
+      stub.callsFake(async (...args: any[]) => {
+        // A newer write, whose own sync finished before this one writes.
+        if (stub.callCount === 1) {
+          await BlueprintModel.model.collection.updateOne(
+            { _id: id },
+            { $set: { category: 'food' } }
+          );
+        }
+        return (bulkWrite as any)(...args);
+      });
+
+      await syncFacetRows([id]);
+
+      expect(stub.callCount).to.equal(2);
+      expect(await row(id)).to.include({ category: 'food' });
+    });
+
+    it('reads a cursor Mongoose handed back as a promise (calls buffered before connect)', async function () {
+      const id = (await upload({ name: 'Rows Buffered', category: 'power' })).body.id;
+      for (const collection of [BlueprintModel.model.collection, facetRows()]) {
+        for (const method of ['find', 'aggregate'] as const) {
+          const real = (collection as any)[method].bind(collection);
+          sinon
+            .stub(collection as any, method)
+            .callsFake((...args: any[]) => Promise.resolve(real(...args)));
+        }
+      }
+
+      const result = await reconcileFacetRows();
+      expect(result).to.include({ upserted: 0, removed: 0 });
+      await syncFacetRows([new Types.ObjectId(String(id))]);
+      expect(await row(id)).to.include({ category: 'power' });
+
+      const fromRows = await facets({ category: 'power' });
+      expect(fromRows.status).to.equal(200);
+      process.env.BLUEPRINT_FACET_ROWS_ENABLED = 'false';
+      const fromBlueprints = await facets({ category: 'power' });
+      delete process.env.BLUEPRINT_FACET_ROWS_ENABLED;
+      expect(fromBlueprints.status).to.equal(200);
+      expect(fromBlueprints.body).to.deep.equal(fromRows.body);
     });
   });
 

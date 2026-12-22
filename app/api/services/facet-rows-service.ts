@@ -22,8 +22,14 @@
 //   writes the differences. The server runs it at boot and hourly, and
 //   `npm run derive-facets` runs it by hand. It is what catches the writes no
 //   hook sees: Model.bulkWrite, the raw driver, a migration, a sync that
-//   failed. Its log line counts what it had to fix, so a number above zero
-//   there, away from a boot, is a write path the hooks miss.
+//   failed. Its log line counts the differences it found. A write that lands
+//   between its two reads can show up there once; a count that keeps coming
+//   back above zero, away from a boot, is a write path the hooks miss.
+// Neither takes a lock. Two syncs of one blueprint, in this process or in two,
+// can write in the opposite order to their reads, so every write is followed
+// by a second read of the blueprint and repeated until the row is what that
+// read returned: whichever write lands last has checked itself against the
+// blueprint afterwards.
 // A process serves facets from the rows only after its own first reconcile
 // succeeded (facetRowsReady); until then, and whenever the rows cannot answer
 // the request, the controller runs the same pipeline on `blueprints`.
@@ -35,6 +41,7 @@ const BLUEPRINTS_COLLECTION = 'blueprints';
 export const FACET_ROWS_RECONCILE_INTERVAL_MS = 60 * 60_000;
 const RECONCILE_RETRY_MS = 60_000;
 const WRITE_CHUNK = 1000;
+const SYNC_ATTEMPTS = 4;
 
 // A row is this projection of its blueprint, nothing renamed, so the filters
 // blueprint-filter-service builds for `blueprints` read the same on a row.
@@ -71,10 +78,6 @@ const blueprints = () => mongoose.connection.collection(BLUEPRINTS_COLLECTION);
 export const facetRows = () => mongoose.connection.collection(FACET_ROWS_COLLECTION);
 
 let ready = false;
-// While a reconcile is between its read and its writes, the ids the hooks
-// sync are noted here and synced again afterwards: the reconcile may have
-// read the blueprint before the write and would otherwise put the old row back.
-let syncedDuringReconcile: Map<string, Id> | null = null;
 let reconcileInFlight: Promise<FacetRowsReconcileResult> | null = null;
 
 // Off switch without a deploy: BLUEPRINT_FACET_ROWS_ENABLED=false and a
@@ -91,26 +94,58 @@ export function facetRowsCanAnswer(request: { legacyNameSearch: boolean }): bool
   return facetRowsReady() && !request.legacyNameSearch;
 }
 
+// Before the connection is up Mongoose buffers a collection call and returns
+// a promise of the cursor instead of the cursor, so the cursor is awaited
+// before it is read. (Unawaited, `.toArray()` throws and the buffered call's
+// own timeout is a rejection nobody handles.)
+async function readAll(cursor: unknown): Promise<Row[]> {
+  return (await (cursor as Promise<{ toArray(): Promise<unknown[]> }>)).toArray() as Promise<Row[]>;
+}
+
+const readLive = (ids: Id[]) =>
+  readAll(
+    blueprints().find({ _id: { $in: ids }, deletedAt: null }, { projection: ROW_PROJECTION })
+  );
+
 /** Re-derive the rows for these blueprints from what `blueprints` holds now. */
 export async function syncFacetRows(ids: Id[]): Promise<void> {
-  if (ids.length === 0) return;
-  if (syncedDuringReconcile != null) {
-    for (const id of ids) syncedDuringReconcile.set(String(id), id);
+  const unique = [...new Map(ids.map(id => [String(id), id])).values()];
+  for (let i = 0; i < unique.length; i += WRITE_CHUNK) {
+    await syncChunk(unique.slice(i, i + WRITE_CHUNK));
   }
-  const live = (await blueprints()
-    .find({ _id: { $in: ids }, deletedAt: null }, { projection: ROW_PROJECTION })
-    .toArray()) as Row[];
-  const liveIds = new Set(live.map(row => String(row._id)));
-  const gone = ids.filter(id => !liveIds.has(String(id)));
-  await facetRows().bulkWrite(
-    [
-      ...live.map(row => ({
-        replaceOne: { filter: { _id: row._id }, replacement: row, upsert: true },
-      })),
-      ...gone.map(id => ({ deleteOne: { filter: { _id: id } } })),
-    ],
-    { ordered: false }
-  );
+}
+
+async function syncChunk(ids: Id[]): Promise<void> {
+  let pending = ids;
+  let live = await readLive(pending);
+  for (let attempt = 1; pending.length > 0; attempt++) {
+    const written = new Map(live.map(row => [String(row._id), row]));
+    await facetRows().bulkWrite(
+      [
+        ...live.map(row => ({
+          replaceOne: { filter: { _id: row._id }, replacement: row, upsert: true },
+        })),
+        ...pending
+          .filter(id => !written.has(String(id)))
+          .map(id => ({ deleteOne: { filter: { _id: id } } })),
+      ],
+      { ordered: false }
+    );
+    // Another sync may have read this blueprint after us and written before
+    // us. Read again: only the ids whose blueprint no longer says what was
+    // just written go round again.
+    live = await readLive(pending);
+    const now = new Map(live.map(row => [String(row._id), row]));
+    pending = pending.filter(id => {
+      const before = written.get(String(id));
+      const after = now.get(String(id));
+      return before == null || after == null ? before !== after : !sameRow(before, after);
+    });
+    live = live.filter(row => pending.some(id => String(id) === String(row._id)));
+    if (pending.length > 0 && attempt >= SYNC_ATTEMPTS) {
+      throw new Error(`facet rows still changing after ${attempt} attempts: ${pending.join(', ')}`);
+    }
+  }
 }
 
 // What the hooks call: a row that failed to sync must not fail the write it
@@ -149,47 +184,31 @@ export function reconcileFacetRows(
 
 async function reconcile(dryRun: boolean): Promise<FacetRowsReconcileResult> {
   const started = Date.now();
-  const during = new Map<string, Id>();
-  if (!dryRun) syncedDuringReconcile = during;
-  let wanted: Row[];
   const upserts: Row[] = [];
   const removals: Id[] = [];
-  try {
-    const [want, have] = (await Promise.all([
-      blueprints().find({ deletedAt: null }, { projection: ROW_PROJECTION }).toArray(),
-      facetRows().find({}).toArray(),
-    ])) as [Row[], Row[]];
-    wanted = want;
+  const [want, have] = await Promise.all([
+    readAll(blueprints().find({ deletedAt: null }, { projection: ROW_PROJECTION })),
+    readAll(facetRows().find({})),
+  ]);
 
-    const existing = new Map(have.map(row => [String(row._id), row]));
-    for (const row of want) {
-      const key = String(row._id);
-      const current = existing.get(key);
-      existing.delete(key);
-      if (current == null || !sameRow(current, row)) upserts.push(row);
-    }
-    for (const row of existing.values()) removals.push(row._id);
-
-    if (!dryRun) {
-      const ops = [
-        ...upserts.map(row => ({
-          replaceOne: { filter: { _id: row._id }, replacement: row, upsert: true },
-        })),
-        ...removals.map(id => ({ deleteOne: { filter: { _id: id } } })),
-      ];
-      for (let i = 0; i < ops.length; i += WRITE_CHUNK) {
-        await facetRows().bulkWrite(ops.slice(i, i + WRITE_CHUNK), { ordered: false });
-      }
-    }
-  } finally {
-    if (!dryRun) syncedDuringReconcile = null;
+  const existing = new Map(have.map(row => [String(row._id), row]));
+  for (const row of want) {
+    const key = String(row._id);
+    const current = existing.get(key);
+    existing.delete(key);
+    if (current == null || !sameRow(current, row)) upserts.push(row);
   }
+  for (const row of existing.values()) removals.push(row._id);
+
   if (!dryRun) {
-    if (during.size > 0) await syncFacetRows([...during.values()]);
+    // The differences go through the same read-write-check as a hook's sync,
+    // not straight from the snapshot above: by now a hook, here or in the
+    // server while a batch task runs this, may have written a newer row.
+    await syncFacetRows([...upserts.map(row => row._id), ...removals]);
     ready = true;
   }
   return {
-    rows: wanted.length,
+    rows: want.length,
     upserted: upserts.length,
     removed: removals.length,
     ms: Date.now() - started,
@@ -257,8 +276,20 @@ const DELETE_OPS = ['deleteOne', 'deleteMany', 'findOneAndDelete'] as const;
 // toggle filters on the state it is leaving).
 async function matchedIds(query: mongoose.Query<unknown, unknown>): Promise<Id[]> {
   try {
-    const docs = await query.model.find(query.getFilter()).select('_id').lean();
-    return docs.map(doc => doc._id as Id);
+    const filter = query.getFilter();
+    const docs = await query.model.find(filter).select('_id').lean();
+    const ids = docs.map(doc => doc._id as Id);
+    // A write aimed at one id is synced whether or not it matches yet: a
+    // concurrent write can make a state-guarded filter (the publish toggle's
+    // `isPublished: { $ne: target }`) match between this read and the update.
+    const target = filter._id;
+    if (
+      (typeof target === 'string' || target instanceof mongoose.Types.ObjectId) &&
+      mongoose.Types.ObjectId.isValid(target)
+    ) {
+      ids.push(new mongoose.Types.ObjectId(target));
+    }
+    return ids;
   } catch (err) {
     console.error('facet-rows: could not resolve a write, left to the next reconcile:', err);
     return [];
