@@ -1123,39 +1123,40 @@ export class BlueprintController {
     // Neither source casts: a pipeline goes to the driver as written, which
     // is why the filter builders cast their own ObjectIds.
     const source = onRows ? facetRows() : BlueprintModel.model.collection;
-    const [result] = await source
-      .aggregate([
-        { $match: outerMatch },
-        // Trims to the four dimension fields before $facet fans out into five
-        // branches — the list query's -data/-thumbnail/-rawSource projection
-        // for the same reason (neither is needed to count).
-        { $project: { category: 1, subcategory: 1, rooms: 1, requiredDlcs: 1 } },
-        {
-          $facet: {
-            total: [{ $match: totalMatch }, { $count: 'n' }],
-            category: [{ $match: categoryMatch }, { $group: { _id: '$category', n: { $sum: 1 } } }],
-            subcategory: [
-              { $match: subcategoryMatch },
-              { $group: { _id: '$subcategory', n: { $sum: 1 } } },
-            ],
-            rooms: [
-              { $match: roomsMatch },
-              { $unwind: '$rooms' },
-              { $group: { _id: '$rooms', n: { $sum: 1 } } },
-            ],
-            requiredDlcs: [
-              { $match: dlcMatch },
-              { $unwind: '$requiredDlcs' },
-              { $group: { _id: '$requiredDlcs', n: { $sum: 1 } } },
-            ],
-            // Array-valued dimensions are unwound above, so a multi-pack
-            // blueprint counts once per pack — deliberately not summing to
-            // `total`. baseGame is the complementary { $size: 0 } case.
-            baseGame: [{ $match: { ...dlcMatch, requiredDlcs: { $size: 0 } } }, { $count: 'n' }],
-          },
+    // Awaited before it is read: while the connection is still coming up a
+    // collection call is buffered and returns a promise of the cursor.
+    const cursor = await source.aggregate([
+      { $match: outerMatch },
+      // Trims to the four dimension fields before $facet fans out into five
+      // branches — the list query's -data/-thumbnail/-rawSource projection
+      // for the same reason (neither is needed to count).
+      { $project: { category: 1, subcategory: 1, rooms: 1, requiredDlcs: 1 } },
+      {
+        $facet: {
+          total: [{ $match: totalMatch }, { $count: 'n' }],
+          category: [{ $match: categoryMatch }, { $group: { _id: '$category', n: { $sum: 1 } } }],
+          subcategory: [
+            { $match: subcategoryMatch },
+            { $group: { _id: '$subcategory', n: { $sum: 1 } } },
+          ],
+          rooms: [
+            { $match: roomsMatch },
+            { $unwind: '$rooms' },
+            { $group: { _id: '$rooms', n: { $sum: 1 } } },
+          ],
+          requiredDlcs: [
+            { $match: dlcMatch },
+            { $unwind: '$requiredDlcs' },
+            { $group: { _id: '$requiredDlcs', n: { $sum: 1 } } },
+          ],
+          // Array-valued dimensions are unwound above, so a multi-pack
+          // blueprint counts once per pack — deliberately not summing to
+          // `total`. baseGame is the complementary { $size: 0 } case.
+          baseGame: [{ $match: { ...dlcMatch, requiredDlcs: { $size: 0 } } }, { $count: 'n' }],
         },
-      ])
-      .toArray();
+      },
+    ]);
+    const [result] = await cursor.toArray();
 
     // Only an aggregation that actually ran reaches here, so with the cache
     // in front this line counts misses (and uncacheable requests).
