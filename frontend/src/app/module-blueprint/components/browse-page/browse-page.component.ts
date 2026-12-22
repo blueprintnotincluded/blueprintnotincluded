@@ -115,6 +115,9 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
    * failed — the sidebar renders unfiltered/enabled either way. */
   facetCounts: BlueprintFacetsResponse | null = null;
   private facetRequestId = 0;
+  // The filters the last facets request was made for (null: none, or it
+  // failed). See fetchFacetCounts.
+  private facetRequestKey: string | null = null;
 
   viewMode: "discover" | "feed" = "discover";
   followingCount = 0;
@@ -857,26 +860,34 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
    * which has no sidebar. */
   private fetchFacetCounts() {
     if (this.viewMode === "feed") return;
+    const filters = {
+      filterName: this.filterName.trim() || null,
+      filterCategory: this.filterCategory,
+      filterSubcategory: this.filterSubcategory,
+      filterModded: this.filterModded,
+      filterForkedFrom: this.filterForkedFrom,
+      filterRooms: this.filterRooms,
+      filterDlcs: this.filterDlcs.length > 0 ? this.filterDlcs.join(",") : null,
+      filterExcludeDlcs:
+        this.excludeDlcs.length > 0 ? this.excludeDlcs.join(",") : null,
+    };
+    // Counts depend on the filters alone. A change of sort, of the
+    // identical-copies toggle or back from the feed tab runs through
+    // transitionList too, and would only ask for the answer already on
+    // screen (or already on its way).
+    const key = JSON.stringify(filters);
+    if (key === this.facetRequestKey) return;
+    this.facetRequestKey = key;
     const requestId = ++this.facetRequestId;
-    this.blueprintService
-      .getBlueprintFacets({
-        filterName: this.filterName.trim() || null,
-        filterCategory: this.filterCategory,
-        filterSubcategory: this.filterSubcategory,
-        filterModded: this.filterModded,
-        filterForkedFrom: this.filterForkedFrom,
-        filterRooms: this.filterRooms,
-        filterDlcs:
-          this.filterDlcs.length > 0 ? this.filterDlcs.join(",") : null,
-        filterExcludeDlcs:
-          this.excludeDlcs.length > 0 ? this.excludeDlcs.join(",") : null,
-      })
-      .subscribe({
-        next: (counts) => {
-          if (requestId === this.facetRequestId) this.facetCounts = counts;
-        },
-        error: () => {},
-      });
+    this.blueprintService.getBlueprintFacets(filters).subscribe({
+      next: (counts) => {
+        if (requestId === this.facetRequestId) this.facetCounts = counts;
+      },
+      error: () => {
+        // Ask again at the next transition rather than keep no counts.
+        if (requestId === this.facetRequestId) this.facetRequestKey = null;
+      },
+    });
   }
 
   /** null = counts not loaded yet (or the request failed) — every facet

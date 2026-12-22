@@ -14,6 +14,7 @@ import { PreviewImageService } from './api/services/preview-image-service';
 import { BlueprintCounterService } from './api/services/blueprint-counter-service';
 import { startMemoryHeartbeat } from './api/services/memory-heartbeat';
 import { startFacetsCacheStats } from './api/services/facets-cache';
+import { startFacetRowsReconcile } from './api/services/facet-rows-service';
 import { isVietnameseTitleGateActive } from './api/services/vietnamese-title-translation-service';
 import { AccountErasureService, workosDisposition } from './api/services/account-erasure-service';
 
@@ -62,6 +63,8 @@ const server = app.listen(PORT, () => {
   console.log(`Example app listening on port ${PORT}!`);
   startMemoryHeartbeat('api');
   startFacetsCacheStats();
+  // Build or repair the slim facet rows; facets read `blueprints` until done.
+  startFacetRowsReconcile();
   // Finish account deletions a crash or an outage interrupted.
   AccountErasureService.startSweep();
   // Pre-warm the preview render worker so the first preview request after a

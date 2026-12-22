@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
+import { installFacetRowHooks } from '../services/facet-rows-service';
 import {
   CATEGORIES,
   RESEARCH_TIERS,
@@ -262,6 +263,9 @@ export class BlueprintModel {
     // filter-scoped (category/rooms) hotScore indexes are a metrics-gated
     // TODO (spec/trending-hotscore-plan.md §6).
     blueprintSchema.index({ deletedAt: 1, isPublished: 1, hotScore: -1, createdAt: -1 });
+
+    // Keeps `blueprintfacetrows` in step with every write through this model.
+    installFacetRowHooks(blueprintSchema);
 
     BlueprintModel.model =
       (mongoose.models['Blueprint'] as Model<Blueprint>) ??

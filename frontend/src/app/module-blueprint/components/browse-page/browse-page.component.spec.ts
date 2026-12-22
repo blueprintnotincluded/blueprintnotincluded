@@ -1113,6 +1113,33 @@ describe("BrowsePageComponent", () => {
       expect(blueprintService.getBlueprintFacets).not.toHaveBeenCalled();
     });
 
+    it("does not refetch when only the sort changed: counts ignore it", () => {
+      fixture.detectChanges(); // ngOnInit
+      blueprintService.getBlueprintFacets.mockClear();
+
+      component.selectSort("mostForked");
+      expect(blueprintService.getBlueprints).toHaveBeenCalled();
+      expect(blueprintService.getBlueprintFacets).not.toHaveBeenCalled();
+
+      // The filters did change here, back and forth: two requests.
+      component.selectRoom("kitchen");
+      component.selectRoom(null);
+      expect(blueprintService.getBlueprintFacets).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks again after a failed request, for the same filters", () => {
+      blueprintService.getBlueprintFacets.mockReturnValue(
+        throwError(() => new Error("503")),
+      );
+      fixture.detectChanges(); // ngOnInit — the request fails
+      blueprintService.getBlueprintFacets.mockClear();
+      blueprintService.getBlueprintFacets.mockReturnValue(of(makeFacets()));
+
+      component.selectSort("mostForked");
+      expect(blueprintService.getBlueprintFacets).toHaveBeenCalledTimes(1);
+      expect(component.facetCounts).not.toBeNull();
+    });
+
     it("is not fetched in feed view mode (no sidebar to populate)", () => {
       fixture.detectChanges(); // ngOnInit (discover)
       blueprintService.getBlueprintFacets.mockClear();

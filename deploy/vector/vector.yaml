@@ -121,6 +121,13 @@ transforms:
           ev.misses = parse_int(string(m.misses) ?? "") ?? null
           ev.coalesced = parse_int(string(m.coalesced) ?? "") ?? null
           ev.size = parse_int(string(m.size) ?? "") ?? null
+        } else if starts_with(msg, "facet-rows: rows=") {
+          m = parse_regex(msg, r'^facet-rows: rows=(?P<rows>\d+) upserted=(?P<upserted>\d+) removed=(?P<removed>\d+) ms=(?P<ms>\d+)') ?? {}
+          ev.kind = "facet-rows"
+          ev.rows = parse_int(string(m.rows) ?? "") ?? null
+          ev.upserted = parse_int(string(m.upserted) ?? "") ?? null
+          ev.removed = parse_int(string(m.removed) ?? "") ?? null
+          ev.ms = parse_int(string(m.ms) ?? "") ?? null
         } else if contains(msg, "listening on port") {
           ev.kind = "boot"
           # Seconds from the container's creation to this boot: about 0 after

@@ -1,8 +1,10 @@
 // In-process cache for /api/blueprintfacets.
 //
 // The facet aggregation reads every published blueprint whatever the filter
-// (about 4,700 documents, 160–220 ms alone, past a second when several run
-// at once), and the Discover page asks for it alongside every list call. The
+// (about 4,700 documents; 160–220 ms alone when this was written, past a
+// second when several ran at once — since then it reads the slim rows of
+// facet-rows-service and a miss is a small fraction of that), and the
+// Discover page asks for it alongside every filter change. The
 // edge does not absorb this: the CDN-Cache-Control the controller sets is not
 // honoured while the Cloudflare zone has no cache rule for JSON, and a
 // signed-in visitor's call carries a bearer token and is answered no-store

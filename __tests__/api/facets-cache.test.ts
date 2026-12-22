@@ -3,7 +3,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 
 import { TestSetup } from '../setup/testSetup';
-import { BlueprintModel } from '../../app/api/models/blueprint';
+import { facetRows } from '../../app/api/services/facet-rows-service';
 import { ParsedBlueprintFilters } from '../../app/api/services/blueprint-filter-service';
 import {
   TtlCache,
@@ -208,7 +208,8 @@ describe('facets cache', function () {
       authToken = testData.users.user1.generateJwt();
       userId = testData.users.user1._id.toString();
       facetsCache.clear();
-      aggregate = sinon.spy(BlueprintModel.model, 'aggregate');
+      // The aggregation runs on the slim rows (facet-rows-service).
+      aggregate = sinon.spy(facetRows(), 'aggregate');
     });
 
     afterEach(async function () {
@@ -280,8 +281,8 @@ describe('facets cache', function () {
 
     it('does not keep a failed aggregation', async function () {
       aggregate.restore();
-      const stub = sinon.stub(BlueprintModel.model, 'aggregate');
-      stub.onFirstCall().rejects(new Error('boom'));
+      const stub = sinon.stub(facetRows(), 'aggregate');
+      stub.onFirstCall().throws(new Error('boom'));
       stub.callThrough();
 
       expect((await facets()).status).to.equal(500);
