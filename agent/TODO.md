@@ -222,10 +222,22 @@ limiting is Cloudflare's job — do not add express-rate-limit.)
   response headers unchanged. `facets-cache: hits=… misses=… coalesced=… size=…` every 5 min
   (Vector kind `facets-cache`). Prompted by the 2026-12-21 slow-query alert: about 88 % of the
   slow queries on `blueprints` were this aggregation.
-- **Open: the aggregation itself** still fetches every published document (~4,700, 160–220 ms
-  alone) on a miss, whatever the filter. Options and measurements in
-  `specs/facets-query-performance.md` (local): a slim projection or materialised counts,
-  splitting the `$facet`, fewer facet calls from the frontend, a Cloudflare cache rule.
+- **Shipped: the aggregation runs on slim rows** (`blueprintfacetrows`,
+  `app/api/services/facet-rows-service.ts`). The cost of a miss was never the counting: the
+  pipeline fetched ~4,700 documents of ~85 KB from a mongod whose 0.75 GB cache does not hold
+  them, so each run decompressed them again. One ~150-byte row per live blueprint, same
+  pipeline, same filter builders. On a 4,731-published corpus with the cache held below the
+  collection size, a miss through the endpoint went from p50 92 ms to 16 ms (unfiltered; 7 ms
+  for a `forkedFrom` list, which no index served before). Kept in step by hooks on the
+  Blueprint model and by a reconcile at boot and hourly (`facet-rows: rows=… upserted=…
+  removed=… ms=…`, Vector kind `facet-rows`); `npm run derive-facets[:dry-run]` runs it by
+  hand. `BLUEPRINT_FACET_ROWS_ENABLED=false` reads `blueprints` again.
+- **Shipped: Discover asks for counts only when a filter changed**, not on a sort change.
+- **Open, the maintainer's call: edge caching.** `CDN-Cache-Control` is already sent on
+  anonymous facets and list responses, but the Cloudflare zone has no cache rule for JSON, and
+  the frontend's auth interceptor attaches the bearer token to every `/api/` call, which makes
+  a signed-in visitor's public requests `no-store`. Both need an audit of what reads the
+  viewer (`myRating`, `ownedByMe` on the list) before changing.
 
 ## Future Technical Debt
 

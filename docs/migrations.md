@@ -77,6 +77,11 @@ Rules:
 - Removing a field from the Mongoose schema does not remove it from existing documents —
   it just stops being read/written. Leaving it in place is fine when that's intentional;
   otherwise remove it from stored documents in a separate, verified cleanup migration.
+- A migration writes through the driver, so the Blueprint model's hooks do not see it. One
+  that changes `deletedAt`, `owner`, `isPublished`, `modded`, `forkedFrom`, `category`,
+  `subcategory`, `rooms` or `requiredDlcs` on `blueprints` leaves the Discover facet counts
+  (`blueprintfacetrows`) behind until the server's hourly reconcile; run
+  `npm run derive-facets` after it to not wait.
 
 ### Credential rules
 

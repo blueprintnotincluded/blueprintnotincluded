@@ -150,6 +150,42 @@ recorded here.
   it needs real prod `sourceLang`/`searchqueries` traffic, which has only been accumulating
   since the 2026-08-27 activation; revisit once there is enough to characterize demand.
 
+### Facet rows (`blueprintfacetrows`)
+
+`facet-rows-service.ts`; the header comment there has the measurements.
+
+- **Why** — `/api/blueprintfacets` counts self-excluding, so no dimension filter can go in
+  the outer `$match` and every request reads every published blueprint. On `blueprints` that
+  is ~4,700 documents of ~85 KB against a 0.75 GB WiredTiger cache: 160–220 ms of
+  decompression per run in production. A row is the projection of one live blueprint onto
+  the fields the facet filters read (`owner`, `isPublished`, `modded`,
+  `forkedFrom.blueprintId`, `category`, `subcategory`, `rooms`, `requiredDlcs`), about
+  150 bytes, with nothing renamed, so **the pipeline and the filter builders are the same on
+  either collection**. No row for a deleted blueprint; a draft has one (an owner's own list
+  counts drafts). No secondary index: the whole collection is under 1 MB and a scan is the plan.
+- **Staying in step** — schema hooks on the Blueprint model (`installFacetRowHooks`), not
+  calls at the write sites: `save`, `insertMany`, deletes, and any `updateOne` / `updateMany`
+  / `findOneAndUpdate` whose update names a field in `FACET_ROW_SOURCE_FIELDS`. A query-level
+  write resolves the ids it will match *before* it runs (the publish toggle filters on the
+  state it is leaving), then re-derives those rows from `blueprints`. Awaited, never fatal.
+  **Adding a field the facets filter on means adding it to both `ROW_PROJECTION` and
+  `FACET_ROW_SOURCE_FIELDS`.**
+- **What the hooks cannot see** — `Model.bulkWrite` (today only the view/download counters),
+  `Model.collection` and migrations. `reconcileFacetRows` diffs every row against its
+  blueprint and writes the differences: at boot, hourly, and from `npm run derive-facets`.
+  Its log line counts what it fixed; a non-zero count away from a boot is a write path the
+  hooks miss. That run is the one remaining full read of `blueprints` (about one slow-query
+  line an hour).
+- **Fallback** — a process serves from the rows only after its own first reconcile, so a
+  deploy needs no migration and no ordering. The legacy name regex
+  (`SEARCH_V2_ENABLED=false`, or a search error) filters on `name`, which a row lacks, and
+  runs on `blueprints`; so does everything under `BLUEPRINT_FACET_ROWS_ENABLED=false`.
+- **Rejected** — a derived key on the blueprint document with a covering index (atomic with
+  the write, but a multikey index cannot cover `rooms` / `requiredDlcs`, so it needs encoded
+  copies of both arrays and a second implementation of the `$in` / `$nin` / `$size`
+  semantics); materialised counts (the self-excluding combinations over two array
+  dimensions); a larger mongod cache (the 4 GB box has none to give, and the corpus grows).
+
 ### Content locale (what language you read blueprints in)
 
 `search-followups.md` Part 2. **Not** UI localization — the chrome stays English for

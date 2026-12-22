@@ -226,6 +226,26 @@ tests:
               assert_eq!(.coalesced, 5)
               assert_eq!(.size, 29)
 
+  - name: facet-rows
+    inputs:
+      - insert_at: shape
+        type: vrl
+        source: |
+          . = {
+            "message": "facet-rows: rows=5331 upserted=2 removed=1 ms=214",
+            "label": {"com.docker.compose.project": "bpni-production", "com.docker.compose.service": "app"}
+          }
+    outputs:
+      - extract_from: shape
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.kind, "facet-rows")
+              assert_eq!(.rows, 5331)
+              assert_eq!(.upserted, 2)
+              assert_eq!(.removed, 1)
+              assert_eq!(.ms, 214)
+
   - name: any other app line ships as a plain log
     inputs:
       - insert_at: shape
