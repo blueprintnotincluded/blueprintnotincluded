@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "name": "perf-bottlenecks",
+  "goal": "Work through specs/performance-bottlenecks-2026-12-23.md: each bottleneck in the report becomes an experiment, ordered by what the report's numbers say is worth the most. Tests keep passing and nothing changes visibly on the pages.",
+  "metric": {
+    "name": "first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table)",
+    "direction": "min",
+    "target": 15900.0,
+    "measure": "research/perf-bottlenecks/tools/serve.sh (after npm run build) then research/perf-bottlenecks/tools/measure.sh <id>: scripts/perf/measure-pages.mjs --cdp against the local production build behind a gzip proxy, local headless Chrome 1440x900, 3 cold runs per case, median per case, summed",
+    "noise": null
+  },
+  "constraints": [
+    "Backend and frontend test suites pass (tools/gate.sh; the two host-only vector-config failures excepted)",
+    "Nothing changes visibly on the pages",
+    "Server preview output unchanged",
+    "specs/performance-bottlenecks-2026-12-23.md stays untracked and unedited",
+    "Commit on research/perf-bottlenecks, never push; no production, Cloudflare or Browserbase use",
+    "Each experiment also reports the report's own measure for its row (requests, LCP, documents examined, first blueprint frame, fps); a change with no effect on first_visit_kb is kept when that measure improves beyond noise"
+  ],
+  "stop_rule": null,
+  "status": "active",
+  "created": "2026-12-23 16:14",
+  "baseline": null,
+  "best": null
+}

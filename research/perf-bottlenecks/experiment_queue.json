@@ -1,0 +1,127 @@
+[
+  {
+    "id": "E000",
+    "title": "Baseline",
+    "hypothesis": "No change. Establishes the starting value and the run-to-run noise.",
+    "plan": "Run the measurement at least three times on the untouched tree. Record the typical value as the baseline and the spread as --noise.",
+    "cost": "",
+    "status": "queued"
+  },
+  {
+    "id": "E001",
+    "title": "Report #1: request a Discover preview only when its card nears the viewport",
+    "hypothesis": "Previews are 10,134 KB of Discover's 11,319 KB locally (100 images; 6 in the first viewport). Enqueueing on approach (about one screen ahead) should leave about 12 requested: Discover about -8,900 KB, metric about -8,900 KB. LCP and \"previews in view\" should not get worse.",
+    "plan": "IntersectionObserver in queued-preview.directive.ts; visible cards go ahead of earlier-queued ones; a card that leaves before its request started gives up its place; keep the error fallback and no loading=lazy. Then decide the concurrency limit from what the server does with several unrendered previews at once (PREVIEW_RENDER_QUEUE_MAX=8). Specs for directive and queue. Check by hand in the local build: scroll slow and fast, tall window, profile page.",
+    "cost": "2 h",
+    "status": "queued",
+    "notes": "Report item 1; handoff prompt ~/.claude/handoff/bpni-perf-step1-discover.md items 1-2."
+  },
+  {
+    "id": "E002",
+    "title": "Report #4: details hero takes the 480 px card on 1x screens (srcset)",
+    "hypothesis": "hero.webp is the largest response on details (previews 1,442 KB in 7 requests locally) and the LCP element; the box is about 458 CSS px. srcset with card.webp 480w should cut details by the hero minus its card, at least 690 KB in the report's estimate.",
+    "plan": "srcset/sizes on the hero img in blueprint-details-page.component.html; keep the (error) fallback; confirm the chosen source at DPR 1 and DPR 2 and compare screenshots at DPR 1.",
+    "cost": "45 min",
+    "status": "queued",
+    "notes": "Report item 4. Own measure: details KB and LCP."
+  },
+  {
+    "id": "E003",
+    "title": "Report #3: index for fork lists, no link at 0 forks, real robots.txt",
+    "hypothesis": "forkedFrom=<id>&sort=trending examines about every published document (4,750 here; 4,747 in production) to return a median of zero rows. An index on forkedFrom.blueprintId should take documents examined to the number of forks. No effect on first_visit_kb.",
+    "plan": "Measure first: explain(\"executionStats\") of the fork-list query for 20 ids, docsExamined and ms. Add the schema index and a migrate-mongo migration (read docs/migrations.md). Check whether the details page links \"N forks\" at 0 and, if so, stop linking; serve robots.txt disallowing filtered Discover urls. Re-measure.",
+    "cost": "1.5 h",
+    "status": "queued",
+    "notes": "Report item 3. Own measure: documents examined and ms per fork-list query."
+  },
+  {
+    "id": "E004",
+    "title": "Report #2: Discover list page of 24 instead of 100 (reads 48 documents, not 200)",
+    "hypothesis": "limit = BROWSE_INCREMENT*2 with BROWSE_INCREMENT=100 reads 200 full documents a page. At 24 the query reads 48: server time for the list should fall roughly 4x, and Discover's DOM holds 24 cards. After E001 the byte effect is small.",
+    "plan": "Find every reader of BROWSE_INCREMENT (notifications, profiles, feed, tests). Change deploy/env/app.env.example to 24 and run the local server with 24; check fillViewport on a tall window and scroll paging. Measure list ms over 30 requests before and after, and docsExamined. Also try a category+hotScore index (the model's metrics-gated TODO) as a separate step if the numbers support it.",
+    "cost": "1.5 h",
+    "status": "queued",
+    "notes": "Report item 2. The production env value is Kevin's to change; the repo change is the example file plus anything the smaller page needs. Own measure: list ms and documents read."
+  },
+  {
+    "id": "E005",
+    "title": "Report #6: editor canvas art at 128 px per cell, lossless WebP",
+    "hypothesis": "Canvas art is 14,827 KB of editor-large's 17,747 KB. Art is about 200 px per cell and the canvas never draws above 128. The report measured -56% over the whole set: about -8,300 KB.",
+    "plan": "An editor copy of ui_image/ written by the import (beside icon-thumbnails.ts), client urls point at it, server preview keeps the full PNGs. Compare editor screenshots at several zooms before and after; preview output byte-identical. Weigh the cost in the repository (about 40 MB committed) and say so.",
+    "cost": "4 h",
+    "status": "queued",
+    "notes": "Report item 6. Constraint from the report: the server preview keeps full size."
+  },
+  {
+    "id": "E006",
+    "title": "Report #5: editor names in the hashed database zip; start the blueprint request at once",
+    "hypothesis": "strings.json is 525 KB on the wire for every editor load, and the blueprint is requested only after it (945 ms locally). A slim map (about 2,600 of 20,700 keys, 62 KB gzip in the report) inside the database zip should cut editor-large by about 460 KB and bring \"blueprint requested\" forward.",
+    "plan": "Import writes the slim map; build-database-zip.js puts it in the zip; GameStringService reads it; fetchDatabase no longer awaits the full map; blueprint GET starts in ngOnInit. A test that scans for string families outside the allowlist.",
+    "cost": "4 h",
+    "status": "queued",
+    "notes": "Report item 5; analysis items 3 and 6. Own measure: editor KB, blueprintRequested, firstBlueprintFrame."
+  },
+  {
+    "id": "E007",
+    "title": "Report #13: category icons at display size",
+    "hypothesis": "16 category icons total 345 KB at 228-256 px; \"other images\" is 915 KB on the empty editor. Small WebPs at display size should save about 300 KB on every editor load.",
+    "plan": "Find where each is drawn and at what size (draw-mini-ui.ts may need the full ones); generate like ui_thumb; image-assets.test.ts guards references. Compare screenshots.",
+    "cost": "1.5 h",
+    "status": "queued",
+    "notes": "Report item 13."
+  },
+  {
+    "id": "E008",
+    "title": "Report #9: load PIXI only in the editor",
+    "hypothesis": "pixi-legacy is a global script on every route: 117 KB on the wire on Discover and details, which never draw with it. Importing it when the canvas initialises should cut the metric by about 234 KB (two social pages).",
+    "plan": "Remove it from angular.json scripts, import() at editor route activation, assign window.PIXI. Check the editor still starts and the probe still sees PIXI.",
+    "cost": "2 h",
+    "status": "queued",
+    "notes": "Report item 9, first half. The lazy editor route (L) is not queued: it needs the builder move and standalone components."
+  },
+  {
+    "id": "E009",
+    "title": "Report #10: load Google Analytics after the page",
+    "hypothesis": "gtag.js is 197 KB and starts at bootstrap. Decided 2026-12-08: keep it, load it after load + idle. Bytes do not change; it stops competing with start-up. Own measure: gtag request start relative to load, and that page view and route change still reach the collect endpoint in order.",
+    "plan": "Replace the forRoot bootstrap injection with a deferred loader that queues into dataLayer until the script arrives; keep GoogleAnalyticsService events working.",
+    "cost": "2 h",
+    "status": "queued",
+    "notes": "Report item 10; handoff prompt item 4."
+  },
+  {
+    "id": "E010",
+    "title": "Report #8: create only the visible sprite of a connectable (probe first)",
+    "hypothesis": "16 sprites per wire, pipe or tile, 15 hidden: 102,863 sprites for 7,661 buildings. Creating only the visible one should cut sprites to about 7,700 and bring first blueprint frame forward; mask PNGs no cell uses are never fetched (bytes unknown).",
+    "plan": "First change the probe to count visible sprites and take a before run (an info experiment). Then lazy creation in blueprint-item.ts with prefetch of other masks after art completes. Server preview output must stay byte-identical: render the three case blueprints before and after and compare.",
+    "cost": "4 h",
+    "status": "queued",
+    "notes": "Report item 8. Shared lib with the server preview."
+  },
+  {
+    "id": "E011",
+    "title": "Report #7: draw the editor only when something changed",
+    "hypothesis": "drawAll runs every tick and rebuilds the grid. Empty editor 13.5 fps on the report's 2-core browser. Rendering on change should take idle long tasks to about zero.",
+    "plan": "The report wants a real-GPU idle trace first, which this machine cannot give; measure idle long tasks and fps in the local headless browser as the proxy and say so. Dirty-flag rendering with a short tail; the risk is a stale frame, which would break \"nothing changes visibly\".",
+    "cost": "6 h",
+    "status": "queued",
+    "notes": "Report item 7. Decide after E010 whether the stale-frame risk can be covered by tests."
+  },
+  {
+    "id": "E012",
+    "title": "Report #12: ship only the CSS that is used",
+    "hypothesis": "primeflex, primeicons and Font Awesome ship globally: 54 KB on the wire here, 423 KB decoded, render-blocking. Removing unused rules should cut about 35-40 KB per page (about 110 KB on the metric) and bring FCP forward.",
+    "plan": "Inventory the classes used (dynamic bindings included); purge or replace; inline the three Font Awesome icons. Screenshots of every page before and after.",
+    "cost": "4 h",
+    "status": "queued",
+    "notes": "Report item 12. Highest risk of a visible change for the smallest byte gain."
+  },
+  {
+    "id": "E013",
+    "title": "Report #13: Sentry trace sampling below 1.0",
+    "hypothesis": "tracesSampleRate 1.0 traces every page load: one envelope POST per view. No effect on the metric (the ingest host is unreachable in the measurement).",
+    "plan": "Lower the rate in main.ts. This changes what Kevin sees in Sentry, so the number is his call: leave as a proposal unless nothing else remains.",
+    "cost": "15 min",
+    "status": "queued",
+    "notes": "Report item 13, second bullet."
+  }
+]
