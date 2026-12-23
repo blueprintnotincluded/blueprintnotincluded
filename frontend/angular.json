@@ -27,7 +27,11 @@
             "polyfills": ["src/polyfills.ts"],
             "tsConfig": "tsconfig.app.json",
             "aot": true,
-            "assets": ["src/favicon_blueprint_oxygen-32x32.png", "src/assets"],
+            "assets": [
+              "src/favicon_blueprint_oxygen-32x32.png",
+              "src/robots.txt",
+              "src/assets"
+            ],
             "styles": [
               "src/styles.css",
               "node_modules/primeicons/primeicons.css",

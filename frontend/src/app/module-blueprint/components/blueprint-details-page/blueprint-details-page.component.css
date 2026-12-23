@@ -229,7 +229,7 @@
   text-decoration: none;
 }
 
-.details-fork-count:hover {
+a.details-fork-count:hover {
   text-decoration: underline;
 }
 

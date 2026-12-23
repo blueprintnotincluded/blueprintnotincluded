@@ -1,0 +1,6 @@
+# Discover with a query string is a filtered or sorted view of the same
+# blueprints: a search, a category, a fork list. There is one for every
+# combination, each costs a database query, and none holds a page that
+# /discover and the blueprint pages do not already lead to.
+User-agent: *
+Disallow: /discover?

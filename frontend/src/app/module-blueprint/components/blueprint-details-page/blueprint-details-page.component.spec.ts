@@ -456,6 +456,15 @@ describe("BlueprintDetailsPageComponent", () => {
     expect(forkCount.nativeElement.textContent).toContain("5");
   });
 
+  it("shows a fork count of zero as text, not as a link to an empty list", () => {
+    fixture.detectChanges();
+
+    const forkCount = fixture.debugElement.query(By.css(".details-fork-count"));
+    expect(forkCount.name).toBe("span");
+    expect(forkCount.nativeElement.textContent).toContain("0");
+    expect(forkCount.nativeElement.textContent).toContain("forks");
+  });
+
   it("shows the view and download counts with pluralized labels", () => {
     blueprintService.getBlueprintDetails.mockReturnValue(
       of(makeDetails({ nbViews: 41, nbDownloads: 1 })),
