@@ -318,7 +318,11 @@
               [disabled]="!loggedIn"
               (changed)="details.savedByMe = $event"
             ></app-save-button>
+            <!-- A link only when there is a list to see. "0 forks" was a link
+                 on every details page, and crawlers followed it to a list
+                 that is always empty. -->
             <a
+              *ngIf="details.nbForks > 0; else noForks"
               class="details-fork-count"
               [routerLink]="['/discover']"
               [queryParams]="{ forkedFrom: details.id }"
@@ -326,6 +330,11 @@
               title="See forks of this blueprint"
               >{{ details.nbForks }}&nbsp;{{ nbForksString }}</a
             >
+            <ng-template #noForks>
+              <span class="details-fork-count"
+                >{{ details.nbForks }}&nbsp;{{ nbForksString }}</span
+              >
+            </ng-template>
             <button
               pButton
               type="button"

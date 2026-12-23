@@ -263,6 +263,18 @@ export class BlueprintModel {
     // filter-scoped (category/rooms) hotScore indexes are a metrics-gated
     // TODO (spec/trending-hotscore-plan.md §6).
     blueprintSchema.index({ deletedAt: 1, isPublished: 1, hotScore: -1, createdAt: -1 });
+    // Fork lists (`forkedFrom=<id>` on Discover, the "N forks" link on a
+    // details page). Without it the list walked every published blueprint to
+    // find, for most parents, nothing. Partial: only forks have an entry, and
+    // a list of forks is short enough to sort in memory under any sort.
+    // Named so the migration that creates it on a live database agrees.
+    blueprintSchema.index(
+      { 'forkedFrom.blueprintId': 1 },
+      {
+        name: 'forkedFrom.blueprintId_1',
+        partialFilterExpression: { 'forkedFrom.blueprintId': { $exists: true } },
+      }
+    );
 
     // Keeps `blueprintfacetrows` in step with every write through this model.
     installFacetRowHooks(blueprintSchema);
