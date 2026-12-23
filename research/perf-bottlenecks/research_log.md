@@ -40,3 +40,15 @@
 **Gate:** backend 1,784 / 2 known; lint ok; frontend 1,716 passing (7 new).
 **Reading:** the saving is the hero minus its card for this blueprint (about 700 KB here; the report estimated at least 690 KB of 2,862 on production).
 **Queue:** unchanged; E014 next.
+
+## 2026-12-23 16:39 · E014 · Report #1, second part: more than one preview in flight · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 22090 · best before 22089 · baseline 31752 · target ≤ 15900 · commit `f9f4d4d5`
+
+**Change:** `PreviewQueueService` takes its limit from the `PREVIEW_MAX_IN_FLIGHT` token, default 4 (was a fixed 1).
+**Server behaviour first (tools/concurrent-previews.mjs, never-rendered previews asked for at once):** 4, 6 and 8 at once all came back rendered (slowest 1.5 s, 1.5 s, 2.1 s here); 12 at once gave 8 rendered and 4 answered with the stored thumbnail (the queue holds 8). So a limit of 4 lets two visitors hit pages of unrendered previews at the same instant with nobody getting a thumbnail; 8 would leave no room for a second visitor. On production 23 of 9,728 preview requests were renders (report, item 1).
+**Measured (own measure):** Discover through the proxy with 100 ms added to every response, 3 cold runs each. "Previews in view" 1,477 / 1,453 / 1,445 ms at one in flight, 1,064 / 1,041 / 1,030 at four: median -412 ms. First preview unchanged (926 -> 934 ms): the gain is the five that used to wait their turn. Over a real 100-400 ms round trip to Helsinki the same five round trips are saved.
+**Charter metric:** 22,090 KB against 22,089: unchanged (noise is 2 KB). Kept under the charter's rule for changes whose own measure improves.
+**Behaviour (check-discover.mjs):** same counts as E001 before a scroll (12 requested at 1440x900, 57 on a 4000 px tall window, 3 on a phone); after a jump to the bottom all 9 cards in view were filled when the network went idle (with one in flight 4 of 9 were).
+**Gate:** backend 1,784 / 2 known; lint ok; frontend 1,718 passing.
+**Queue:** unchanged; E003 next.
