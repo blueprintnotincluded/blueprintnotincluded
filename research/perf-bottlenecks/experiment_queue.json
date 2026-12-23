@@ -1,14 +1,5 @@
 [
   {
-    "id": "E003",
-    "title": "Report #3: index for fork lists, no link at 0 forks, real robots.txt",
-    "hypothesis": "forkedFrom=<id>&sort=trending examines about every published document (4,750 here; 4,747 in production) to return a median of zero rows. An index on forkedFrom.blueprintId should take documents examined to the number of forks. No effect on first_visit_kb.",
-    "plan": "Measure first: explain(\"executionStats\") of the fork-list query for 20 ids, docsExamined and ms. Add the schema index and a migrate-mongo migration (read docs/migrations.md). Check whether the details page links \"N forks\" at 0 and, if so, stop linking; serve robots.txt disallowing filtered Discover urls. Re-measure.",
-    "cost": "1.5 h",
-    "status": "queued",
-    "notes": "Report item 3. Own measure: documents examined and ms per fork-list query."
-  },
-  {
     "id": "E004",
     "title": "Report #2: Discover list page of 24 instead of 100 (reads 48 documents, not 200)",
     "hypothesis": "limit = BROWSE_INCREMENT*2 with BROWSE_INCREMENT=100 reads 200 full documents a page. At 24 the query reads 48: server time for the list should fall roughly 4x, and Discover's DOM holds 24 cards. After E001 the byte effect is small.",
