@@ -17,7 +17,7 @@ services:
       dockerfile: deploy.Dockerfile
     environment:
       - ENV_NAME=development
-      - BROWSE_INCREMENT=100
+      - BROWSE_INCREMENT=24
       - DB_URI=mongodb://database:27017/blueprintnotincluded
       - JWT_SECRET=anylongstringhere
       - CAPTCHA_SITE=localhost
