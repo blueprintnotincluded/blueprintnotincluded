@@ -1,4 +1,20 @@
-import { Injectable } from "@angular/core";
+import { Inject, Injectable, InjectionToken } from "@angular/core";
+
+/**
+ * How many preview requests one page keeps in flight.
+ *
+ * Nearly every preview is stored and only read (a few ms at the server), so
+ * what a visitor waits for is round trips, and one at a time makes a screen of
+ * six cards six round trips long. The limit is not higher because a preview
+ * that was never rendered joins the server's render queue, which renders one
+ * at a time, holds 8 (PREVIEW_RENDER_QUEUE_MAX) and answers a ninth with the
+ * stored thumbnail: at 4, two visitors can each land on a page of unrendered
+ * previews at the same moment without any of them getting the thumbnail.
+ */
+export const PREVIEW_MAX_IN_FLIGHT = new InjectionToken<number>(
+  "PREVIEW_MAX_IN_FLIGHT",
+  { providedIn: "root", factory: () => 4 },
+);
 
 export interface PreviewQueueTicket {
   /**
@@ -19,8 +35,8 @@ interface QueuedTask {
 }
 
 /**
- * Serializes server-rendered preview loads so each client has at most one
- * preview request in flight. The backend renders previews one at a time; a
+ * Limits server-rendered preview loads to a few requests in flight per client
+ * (PREVIEW_MAX_IN_FLIGHT). The backend renders previews one at a time; a
  * page of cards firing 20+ simultaneous requests just queued on the render
  * worker until they all timed out together.
  *
@@ -32,9 +48,12 @@ interface QueuedTask {
 export class PreviewQueueService {
   private queue: QueuedTask[] = [];
   private activeCount = 0;
-  private readonly maxConcurrent = 1;
 
-  /** Queues `start`; it runs (synchronously if the slot is free) once no earlier task is active. */
+  constructor(
+    @Inject(PREVIEW_MAX_IN_FLIGHT) private readonly maxConcurrent: number,
+  ) {}
+
+  /** Queues `start`; it runs (synchronously if a slot is free) once a slot frees up. */
   enqueue(start: () => void, urgent = false): PreviewQueueTicket {
     let state: "waiting" | "active" | "done" = "waiting";
     const task: QueuedTask = {

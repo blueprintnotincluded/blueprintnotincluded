@@ -1,10 +1,12 @@
+import { TestBed } from "@angular/core/testing";
+
 import { PreviewQueueService } from "./preview-queue.service";
 
 describe("PreviewQueueService", () => {
   let service: PreviewQueueService;
 
   beforeEach(() => {
-    service = new PreviewQueueService();
+    service = new PreviewQueueService(1);
   });
 
   it("starts the first task immediately and holds later ones", () => {
@@ -73,5 +75,25 @@ describe("PreviewQueueService", () => {
     third.setUrgent(true);
     // "d" is still active: nothing starts until it is done.
     expect(started).toEqual(["a", "d"]);
+  });
+
+  it("keeps as many tasks in flight as its limit", () => {
+    const four = new PreviewQueueService(4);
+    const started: string[] = [];
+    const tickets = ["a", "b", "c", "d", "e", "f"].map((name) =>
+      four.enqueue(() => started.push(name)),
+    );
+
+    expect(started).toEqual(["a", "b", "c", "d"]);
+    tickets[1].done();
+    expect(started).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("defaults to four in flight", () => {
+    const started: number[] = [];
+    const service = TestBed.inject(PreviewQueueService);
+    for (let i = 0; i < 6; i++) service.enqueue(() => started.push(i));
+
+    expect(started).toEqual([0, 1, 2, 3]);
   });
 });
