@@ -46,4 +46,32 @@ describe("PreviewQueueService", () => {
     first.done();
     expect(started).toEqual(["a", "b"]);
   });
+
+  it("starts a waiting urgent task before earlier ones that are not", () => {
+    const started: string[] = [];
+    const first = service.enqueue(() => started.push("a"));
+    service.enqueue(() => started.push("b"));
+    service.enqueue(() => started.push("c"), true);
+    const fourth = service.enqueue(() => started.push("d"));
+
+    fourth.setUrgent(true);
+    first.done();
+    expect(started).toEqual(["a", "c"]);
+  });
+
+  it("keeps queue order among urgent tasks, and returns to it when urgency is withdrawn", () => {
+    const started: string[] = [];
+    const first = service.enqueue(() => started.push("a"));
+    const second = service.enqueue(() => started.push("b"));
+    const third = service.enqueue(() => started.push("c"), true);
+    service.enqueue(() => started.push("d"), true);
+
+    third.setUrgent(false);
+    first.done();
+    expect(started).toEqual(["a", "d"]);
+    second.setUrgent(true);
+    third.setUrgent(true);
+    // "d" is still active: nothing starts until it is done.
+    expect(started).toEqual(["a", "d"]);
+  });
 });
