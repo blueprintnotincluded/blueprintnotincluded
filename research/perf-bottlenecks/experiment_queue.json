@@ -1,14 +1,5 @@
 [
   {
-    "id": "E001",
-    "title": "Report #1: request a Discover preview only when its card nears the viewport",
-    "hypothesis": "Previews are 10,134 KB of Discover's 11,319 KB locally (100 images; 6 in the first viewport). Enqueueing on approach (about one screen ahead) should leave about 12 requested: Discover about -8,900 KB, metric about -8,900 KB. LCP and \"previews in view\" should not get worse.",
-    "plan": "IntersectionObserver in queued-preview.directive.ts; visible cards go ahead of earlier-queued ones; a card that leaves before its request started gives up its place; keep the error fallback and no loading=lazy. Then decide the concurrency limit from what the server does with several unrendered previews at once (PREVIEW_RENDER_QUEUE_MAX=8). Specs for directive and queue. Check by hand in the local build: scroll slow and fast, tall window, profile page.",
-    "cost": "2 h",
-    "status": "queued",
-    "notes": "Report item 1; handoff prompt ~/.claude/handoff/bpni-perf-step1-discover.md items 1-2."
-  },
-  {
     "id": "E002",
     "title": "Report #4: details hero takes the 480 px card on 1x screens (srcset)",
     "hypothesis": "hero.webp is the largest response on details (previews 1,442 KB in 7 requests locally) and the LCP element; the box is about 458 CSS px. srcset with card.webp 480w should cut details by the hero minus its card, at least 690 KB in the report's estimate.",
@@ -16,6 +7,15 @@
     "cost": "45 min",
     "status": "queued",
     "notes": "Report item 4. Own measure: details KB and LCP."
+  },
+  {
+    "id": "E014",
+    "title": "Report #1, second part: more than one preview in flight",
+    "hypothesis": "With one request in flight, the 6 previews in view arrive one after another: over a real network that is 6 round trips before the first screen is full. Stored previews are a file read (p50 8 ms on production) and the server queues up to 8 renders, so 4 in flight should cut \"previews in view\" by about 4x over a network and change no byte count.",
+    "plan": "Check what the server does when 4 unrendered previews arrive at once (queue depth 8, PreviewQueueFullError serves the stored thumbnail). Raise maxConcurrent to 4. Measure locally with added latency per request (the proxy can delay) so the effect is visible: previews-in-view time at 1 and at 4. Specs.",
+    "cost": "1 h",
+    "status": "queued",
+    "notes": "Split from E001 so each result has one explanation. Own measure: aboveFoldPreviews with 100 ms added per request."
   },
   {
     "id": "E003",

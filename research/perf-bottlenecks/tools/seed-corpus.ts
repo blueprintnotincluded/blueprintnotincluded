@@ -126,7 +126,7 @@ async function run() {
       const x0 = int(s.box.x0, Math.max(s.box.x0, s.box.x1 - w));
       const y0 = int(s.box.y0, Math.max(s.box.y0, s.box.y1 - h));
       items = s.items.filter(
-        i => i.position.x >= x0 && i.position.x < x0 + w && i.position.y >= y0 && i.position.y < y0 + h
+        (i: any) => i.position.x >= x0 && i.position.x < x0 + w && i.position.y >= y0 && i.position.y < y0 + h
       );
     }
     // Two years of history, denser toward now, like a growing site.
