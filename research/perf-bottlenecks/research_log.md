@@ -70,3 +70,21 @@ Production examined about 4,747 per request at p50 254 ms because its documents 
 **Gate:** backend 1,784 / 2 known; lint ok; frontend 1,719 passing.
 **To deploy:** `npm run migrate:up` after deploy creates the index (or mongoose's autoIndex does at boot); no derive-facets needed, the migration changes no documents.
 **Queue:** E004 next. The report's "Fork lists: slow queries per hour, about 10" row can only be filled in from production after deploy.
+
+## 2026-12-23 16:50 · E004 · Report #2: Discover list page of 24 instead of 100 (reads 48 documents, not 200) · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 22087 · best before 22090 · baseline 31752 · target ≤ 15900 · commit `66ff0393`
+
+**Change:** `BROWSE_INCREMENT` 100 -> 24 in `deploy/env/app.env.example` (with a comment saying what it sizes) and in the root `docker-compose.yml`. No code. The campaign's server now runs at 24 too (`.env`), so every later measurement is at 24. **Production's own value is in `/srv/bpni/production/app.env` and is Kevin's to change**; until then this does nothing there.
+**Readers of the variable:** Discover/profile lists (`blueprint-controller.ts` getBlueprints, handleGetBlueprint), the feed and follower lists (`user-controller.ts`), notifications (`notification-controller.ts`). All page: Discover and profile on scroll, the bell and the follower dialog on "load more" (`remaining > 0`). The 2x read stays: `remaining` is how many more there are up to a page, and `dialog-browse` draws that many placeholders.
+**Measured (own measure, query-probe.js, same page positions before and after):**
+- trending, pages 1-10: documents examined per request 793 -> 209, Mongo 3.1 -> 0.6 ms, HTTP median 24 -> 11 ms.
+- popular, pages 1-5: 544 -> 149 documents, Mongo 33 -> 0.2 ms, HTTP 63 -> 10 ms.
+- recent, pages 1-5: 348 -> 105 documents.
+- category + trending: no better (1,192 -> 1,232 for power; rooms 874 -> 1,744, food 2,150 -> 310: page positions differ, the cost is the whole category either way). The plan fetches every document of the category and sorts by hotScore in memory. That is E015.
+Documents here are in Mongo's cache, so local ms understate production, where the report has p50 122 ms, p95 288 ms.
+**Charter metric:** 22,087 KB (-3 KB: a smaller list response). Discover LCP 652 -> 604 ms, 24 cards in the DOM instead of 100.
+**Behaviour (check-discover.mjs):** 1440x900: 12 previews before a scroll, a slow scroll pages to 48 cards with all filled, a jump to the bottom pages to 72 with the 9 in view filled. 1440x4000: the first page does not fill the window and `fillViewport` loads the second (48 cards, 27 in view, all filled). Phone: 3 previews.
+**Visible change:** none in what a visitor sees while scrolling; the scrollbar thumb starts larger, and the notification bell shows 24 before "load more" rather than 100.
+**Gate:** backend 1,784 / 2 known; lint ok; frontend 1,719.
+**Queue:** added E015 (filtered-trending indexes) ahead of E005.

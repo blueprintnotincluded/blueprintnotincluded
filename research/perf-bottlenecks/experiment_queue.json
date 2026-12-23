@@ -1,12 +1,12 @@
 [
   {
-    "id": "E004",
-    "title": "Report #2: Discover list page of 24 instead of 100 (reads 48 documents, not 200)",
-    "hypothesis": "limit = BROWSE_INCREMENT*2 with BROWSE_INCREMENT=100 reads 200 full documents a page. At 24 the query reads 48: server time for the list should fall roughly 4x, and Discover's DOM holds 24 cards. After E001 the byte effect is small.",
-    "plan": "Find every reader of BROWSE_INCREMENT (notifications, profiles, feed, tests). Change deploy/env/app.env.example to 24 and run the local server with 24; check fillViewport on a tall window and scroll paging. Measure list ms over 30 requests before and after, and docsExamined. Also try a category+hotScore index (the model's metrics-gated TODO) as a separate step if the numbers support it.",
+    "id": "E015",
+    "title": "Report #2, second part: indexes for filtered trending (category, DLC, rooms + hotScore)",
+    "hypothesis": "Trending with a category filter has no index that gives hotScore order: it fetches the whole category and sorts in memory (1,180 documents for category=power here whatever the page size; 886 on production at p50 120 ms, a DLC filter reached 2,354 ms). An index {deletedAt, isPublished, category, hotScore:-1, createdAt:-1} should take the first page to about 48 documents; the same for requiredDlcs and rooms.",
+    "plan": "Probe category, dlc and rooms filters under sort=trending and the other sorts (popular etc. have the same shape). Add the index(es) the numbers support, schema + migration. Re-probe. Check the related-blueprints pool on the details page, which sorts a category the same way (report item 4, last bullet).",
     "cost": "1.5 h",
     "status": "queued",
-    "notes": "Report item 2. The production env value is Kevin's to change; the repo change is the example file plus anything the smaller page needs. Own measure: list ms and documents read."
+    "notes": "From E004: page size does not help these, as the report said. models/blueprint.ts marks them a metrics-gated TODO; the metrics now exist."
   },
   {
     "id": "E005",
