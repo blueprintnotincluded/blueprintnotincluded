@@ -4,16 +4,20 @@
 // proxy gzips the content types an edge compresses and passes everything else
 // through untouched.
 //
-//   node gzip-proxy.mjs <listen port> <app port>
+//   node gzip-proxy.mjs <listen port> <app port> [delay ms]
 import http from 'node:http';
 import zlib from 'node:zlib';
 
-const [listen, upstream] = process.argv.slice(2).map(Number);
+// A third argument delays every response by that many ms: a stand-in for a
+// round trip to the server, for experiments whose effect is only visible over
+// a network. The charter's measurement never uses it.
+const [listen, upstream, delayMs = 0] = process.argv.slice(2).map(Number);
 const COMPRESSIBLE =
   /^(text\/|application\/(json|javascript|xml|manifest\+json|wasm)|image\/svg\+xml|font\/(ttf|otf)|application\/(x-font-ttf|vnd\.ms-fontobject))/;
 
 http
-  .createServer((req, res) => {
+  .createServer(async (req, res) => {
+    if (delayMs) await new Promise(r => setTimeout(r, delayMs));
     const headers = { ...req.headers, host: `127.0.0.1:${upstream}` };
     const wantsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     delete headers['accept-encoding'];
