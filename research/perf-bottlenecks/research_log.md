@@ -52,3 +52,21 @@
 **Behaviour (check-discover.mjs):** same counts as E001 before a scroll (12 requested at 1440x900, 57 on a 4000 px tall window, 3 on a phone); after a jump to the bottom all 9 cards in view were filled when the network went idle (with one in flight 4 of 9 were).
 **Gate:** backend 1,784 / 2 known; lint ok; frontend 1,718 passing.
 **Queue:** unchanged; E003 next.
+
+## 2026-12-23 16:45 · E003 · Report #3: index for fork lists, no link at 0 forks, real robots.txt · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 22090 · best before 22090 · baseline 31752 · target ≤ 15900 · commit `3ffe3352`
+
+**Change:** (1) partial index `{ 'forkedFrom.blueprintId': 1 }` (only forks have an entry) in the Blueprint schema and in migration `20261223000000_blueprint-forked-from-index.js`, same name and options so autoIndex and the migration agree; (2) the details page shows a fork count of 0 as a span with the same class, not a link to `/discover?forkedFrom=<id>`; (3) `frontend/src/robots.txt`, served from the site root: `Disallow: /discover?`.
+**Measured (own measure, tools/query-probe.js: Mongo profiler around real API requests, corpus of 4,950 live blueprints):**
+- `getblueprints?forkedFrom=<id>&sort=trending`, 10 parents with no forks: documents examined 4,950 -> 0 per request, keys 4,951 -> 0, Mongo 25.8 -> 0.1 ms, plan `IXSCAN {deletedAt, isPublished, createdAt}` -> `IXSCAN {forkedFrom.blueprintId}`.
+- 10 parents with forks: 4,966 -> 25 documents (the forks and their owners), 11 -> 0.7 ms.
+- Other sorts on a fork list (recent, popular, mostForked, mostViewed) use the new index too: 59 documents for the three most-forked parents.
+- The plain trending list keeps its plan (345 documents, the 200-document page and its owners).
+Production examined about 4,747 per request at p50 254 ms because its documents are not in Mongo's cache; here they are, so the ms are small before and after and the document counts are the comparable figure.
+**Not changed:** `blueprintfacets?forkedFrom=` still scans the slim facet rows (4,950 rows, 3 ms here). Cheap by design since #351; left alone.
+**Visible change:** "0 forks" looks the same (same class, colour and size) but no longer underlines on hover or navigates. `/robots.txt` was the app's HTML page and is now text.
+**Charter metric:** 22,090 KB, unchanged. Kept on its own measure.
+**Gate:** backend 1,784 / 2 known; lint ok; frontend 1,719 passing.
+**To deploy:** `npm run migrate:up` after deploy creates the index (or mongoose's autoIndex does at boot); no derive-facets needed, the migration changes no documents.
+**Queue:** E004 next. The report's "Fork lists: slow queries per hour, about 10" row can only be filled in from production after deploy.
