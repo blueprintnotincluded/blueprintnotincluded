@@ -1,13 +1,5 @@
 [
   {
-    "id": "E000",
-    "title": "Baseline",
-    "hypothesis": "No change. Establishes the starting value and the run-to-run noise.",
-    "plan": "Run the measurement at least three times on the untouched tree. Record the typical value as the baseline and the spread as --noise.",
-    "cost": "",
-    "status": "queued"
-  },
-  {
     "id": "E001",
     "title": "Report #1: request a Discover preview only when its card nears the viewport",
     "hypothesis": "Previews are 10,134 KB of Discover's 11,319 KB locally (100 images; 6 in the first viewport). Enqueueing on approach (about one screen ahead) should leave about 12 requested: Discover about -8,900 KB, metric about -8,900 KB. LCP and \"previews in view\" should not get worse.",
