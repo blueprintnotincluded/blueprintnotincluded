@@ -5,6 +5,7 @@ import { By } from "@angular/platform-browser";
 import { Location } from "@angular/common";
 import { ActivatedRoute, Router, convertToParamMap } from "@angular/router";
 import { of, throwError, Subject } from "rxjs";
+import { FittedImageDirective } from "../../directives/fitted-image.directive";
 
 import { MessageService } from "primeng/api";
 
@@ -122,6 +123,7 @@ describe("BlueprintDetailsPageComponent", () => {
 
     await TestBed.configureTestingModule({
       declarations: [BlueprintDetailsPageComponent],
+      imports: [FittedImageDirective],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: BlueprintService, useValue: blueprintService },
@@ -196,7 +198,7 @@ describe("BlueprintDetailsPageComponent", () => {
     fixture.detectChanges();
 
     const img = fixture.debugElement.query(By.css(".details-thumbnail img"));
-    expect(img.properties["src"]).toBe(
+    expect(img.nativeElement.getAttribute("src")).toBe(
       `/api/blueprints/bp1/preview/hero.webp?v=${new Date(
         "2026-07-01",
       ).getTime()}.${PREVIEW_RENDER_VERSION}`,
@@ -204,7 +206,9 @@ describe("BlueprintDetailsPageComponent", () => {
 
     img.triggerEventHandler("error", {});
     fixture.detectChanges();
-    expect(img.properties["src"]).toBe("data:image/png;base64,xyz");
+    expect(img.nativeElement.getAttribute("src")).toBe(
+      "data:image/png;base64,xyz",
+    );
   });
 
   it("clears a previous preview failure when switching to a different blueprint", () => {
@@ -232,7 +236,7 @@ describe("BlueprintDetailsPageComponent", () => {
 
     expect(component.previewFailed).toBe(false);
     img = fixture.debugElement.query(By.css(".details-thumbnail img"));
-    expect(img.properties["src"]).toBe(
+    expect(img.nativeElement.getAttribute("src")).toBe(
       `/api/blueprints/bp2/preview/hero.webp?v=${new Date(
         "2026-07-01",
       ).getTime()}.${PREVIEW_RENDER_VERSION}`,

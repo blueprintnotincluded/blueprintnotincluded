@@ -64,6 +64,7 @@ import { DialogBrowseComponent } from "./components/dialogs/dialog-browse/dialog
 import { DialogExportImagesComponent } from "./components/dialogs/dialog-export-images/dialog-export-images.component";
 import { BlueprintNameValidationDirective } from "./directives/blueprint-name-validation.directive";
 import { QueuedPreviewDirective } from "./directives/queued-preview.directive";
+import { FittedImageDirective } from "./directives/fitted-image.directive";
 import { AssetSrcDirective } from "./directives/asset-src.directive";
 import { TabInkDirective } from "./directives/tab-ink.directive";
 import { OverlayMotionDirective } from "./directives/overlay-motion.directive";
@@ -205,6 +206,7 @@ import { BuildMenuComponent } from "./components/build-menu/build-menu.component
     CommonModule,
     AssetSrcDirective,
     QueuedPreviewDirective,
+    FittedImageDirective,
     TabInkDirective,
     OverlayMotionDirective,
     RouterModule,

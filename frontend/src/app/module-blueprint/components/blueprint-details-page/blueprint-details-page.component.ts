@@ -357,6 +357,16 @@ export class BlueprintDetailsPageComponent implements OnInit {
     );
   }
 
+  /** The card and the hero are one render at two sizes (preview-image-service). */
+  heroSrcset(): string {
+    const card = previewImageUrl(
+      this.details?.id,
+      "card.webp",
+      this.details?.modifiedAt,
+    );
+    return `${card} 480w, ${this.heroPreviewUrl()} 1200w`;
+  }
+
   openVersionHistory() {
     if (this.details == null) return;
     this.versionHistoryDialog.showDialog(
