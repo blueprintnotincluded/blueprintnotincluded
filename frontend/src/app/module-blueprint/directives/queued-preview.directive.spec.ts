@@ -4,6 +4,10 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 
 import { QueuedPreviewDirective } from "./queued-preview.directive";
+import {
+  PreviewProximityListener,
+  PreviewViewportService,
+} from "../services/preview-viewport.service";
 
 @Component({
   template: `
@@ -14,6 +18,7 @@ import { QueuedPreviewDirective } from "./queued-preview.directive";
       [previewFallback]="fallbackA"
     />
     <img id="b" *ngIf="showB" [appQueuedPreview]="urlB" />
+    <img id="c" *ngIf="showB" [appQueuedPreview]="urlC" />
   `,
   standalone: true,
   imports: [NgIf, QueuedPreviewDirective],
@@ -23,6 +28,7 @@ class HostComponent {
   showB = true;
   urlA = "/api/blueprints/a/preview/card.webp?v=1";
   urlB = "/api/blueprints/b/preview/card.webp?v=1";
+  urlC = "/api/blueprints/c/preview/card.webp?v=1";
   fallbackA = "data:image/png;base64,aaa";
 }
 
@@ -108,5 +114,111 @@ describe("QueuedPreviewDirective", () => {
     expect(img("b").getAttribute("src")).toBe(
       "/api/blueprints/b/preview/card.webp?v=1",
     );
+  });
+
+  describe("with the viewport reported", () => {
+    let listeners: Map<Element, PreviewProximityListener>;
+    let stopped: Element[];
+
+    const report = (id: string, near: boolean, visible = false) =>
+      listeners.get(img(id))!({ near, visible });
+
+    beforeEach(async () => {
+      listeners = new Map();
+      stopped = [];
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [HostComponent],
+        providers: [
+          {
+            provide: PreviewViewportService,
+            useValue: {
+              observe: (el: Element, listener: PreviewProximityListener) => {
+                listeners.set(el, listener);
+                return () => stopped.push(el);
+              },
+            },
+          },
+        ],
+      }).compileComponents();
+      fixture = TestBed.createComponent(HostComponent);
+      fixture.detectChanges();
+    });
+
+    it("requests nothing until an image comes near the viewport", () => {
+      expect(img("a").getAttribute("src")).toBeNull();
+      expect(img("b").getAttribute("src")).toBeNull();
+
+      report("b", true);
+
+      expect(img("a").getAttribute("src")).toBeNull();
+      expect(img("b").getAttribute("src")).toBe(
+        "/api/blueprints/b/preview/card.webp?v=1",
+      );
+    });
+
+    it("lets an image on screen go ahead of one that is only near", () => {
+      report("a", true);
+      report("b", true);
+      report("c", true, true);
+
+      img("a").dispatchEvent(new Event("load"));
+
+      expect(img("b").getAttribute("src")).toBeNull();
+      expect(img("c").getAttribute("src")).toBe(
+        "/api/blueprints/c/preview/card.webp?v=1",
+      );
+    });
+
+    it("gives its place up when it moves away before its request started", () => {
+      report("a", true);
+      report("b", true);
+      report("b", false);
+
+      img("a").dispatchEvent(new Event("load"));
+      expect(img("b").getAttribute("src")).toBeNull();
+
+      report("b", true);
+      expect(img("b").getAttribute("src")).toBe(
+        "/api/blueprints/b/preview/card.webp?v=1",
+      );
+    });
+
+    it("keeps a request that already started when the image moves away", () => {
+      report("a", true);
+      report("a", false);
+      report("b", true);
+
+      // "a" still holds the slot until it loads.
+      expect(img("b").getAttribute("src")).toBeNull();
+      img("a").dispatchEvent(new Event("load"));
+      expect(img("b").getAttribute("src")).not.toBeNull();
+
+      // Coming back does not request it a second time.
+      const src = img("a").getAttribute("src");
+      report("a", true, true);
+      expect(img("a").getAttribute("src")).toBe(src);
+    });
+
+    it("requests a changed url for an image that is still near", () => {
+      report("a", true);
+      img("a").dispatchEvent(new Event("load"));
+
+      fixture.componentInstance.urlA =
+        "/api/blueprints/a/preview/card.webp?v=2";
+      fixture.detectChanges();
+
+      expect(img("a").getAttribute("src")).toBe(
+        "/api/blueprints/a/preview/card.webp?v=2",
+      );
+    });
+
+    it("stops observing a destroyed image", () => {
+      const a = img("a");
+      fixture.componentInstance.showA = false;
+      fixture.detectChanges();
+
+      expect(stopped).toEqual([a]);
+    });
   });
 });

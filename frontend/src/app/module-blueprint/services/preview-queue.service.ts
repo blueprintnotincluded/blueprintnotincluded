@@ -6,6 +6,16 @@ export interface PreviewQueueTicket {
    * active slot so the next waiting task starts.
    */
   done(): void;
+  /**
+   * A waiting urgent task starts before every waiting task that is not
+   * urgent. No effect once the task has started.
+   */
+  setUrgent(urgent: boolean): void;
+}
+
+interface QueuedTask {
+  run: () => void;
+  urgent: boolean;
 }
 
 /**
@@ -13,22 +23,29 @@ export interface PreviewQueueTicket {
  * preview request in flight. The backend renders previews one at a time; a
  * page of cards firing 20+ simultaneous requests just queued on the render
  * worker until they all timed out together.
+ *
+ * Waiting tasks start in the order they were queued, except that urgent ones
+ * (previews on screen now) go first: a visitor who jumps down the page sees
+ * the cards in front of them fill before the ones they passed.
  */
 @Injectable({ providedIn: "root" })
 export class PreviewQueueService {
-  private queue: Array<() => void> = [];
+  private queue: QueuedTask[] = [];
   private activeCount = 0;
   private readonly maxConcurrent = 1;
 
   /** Queues `start`; it runs (synchronously if the slot is free) once no earlier task is active. */
-  enqueue(start: () => void): PreviewQueueTicket {
+  enqueue(start: () => void, urgent = false): PreviewQueueTicket {
     let state: "waiting" | "active" | "done" = "waiting";
-    const run = () => {
-      state = "active";
-      this.activeCount++;
-      start();
+    const task: QueuedTask = {
+      run: () => {
+        state = "active";
+        this.activeCount++;
+        start();
+      },
+      urgent,
     };
-    this.queue.push(run);
+    this.queue.push(task);
     this.pump();
     return {
       done: () => {
@@ -39,15 +56,19 @@ export class PreviewQueueService {
           this.activeCount--;
           this.pump();
         } else {
-          this.queue = this.queue.filter((task) => task !== run);
+          this.queue = this.queue.filter((queued) => queued !== task);
         }
+      },
+      setUrgent: (value: boolean) => {
+        task.urgent = value;
       },
     };
   }
 
   private pump() {
     while (this.activeCount < this.maxConcurrent && this.queue.length > 0) {
-      this.queue.shift()!();
+      const urgent = this.queue.findIndex((task) => task.urgent);
+      this.queue.splice(urgent === -1 ? 0 : urgent, 1)[0].run();
     }
   }
 }
