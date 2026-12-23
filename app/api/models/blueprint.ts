@@ -259,10 +259,31 @@ export class BlueprintModel {
     // "Most viewed" / "Most downloaded" sorts
     blueprintSchema.index({ deletedAt: 1, isPublished: 1, viewCount: -1, createdAt: -1 });
     blueprintSchema.index({ deletedAt: 1, isPublished: 1, downloadCount: -1, createdAt: -1 });
-    // "Trending" sort — materialized hotScore. Unfiltered feed only for now;
-    // filter-scoped (category/rooms) hotScore indexes are a metrics-gated
-    // TODO (spec/trending-hotscore-plan.md §6).
+    // "Trending" sort — materialized hotScore.
     blueprintSchema.index({ deletedAt: 1, isPublished: 1, hotScore: -1, createdAt: -1 });
+    // Trending within a category: Discover's default sort with a category
+    // chosen. Without it the whole category was fetched and sorted in memory
+    // for every page (886 documents for `power` on production, 2026-12-23).
+    // DLC- and room-scoped trending walk the index above and filter as they
+    // go, which the same measurements did not show to be worth an index each.
+    blueprintSchema.index({
+      deletedAt: 1,
+      isPublished: 1,
+      category: 1,
+      hotScore: -1,
+      createdAt: -1,
+    });
+    // Top rated within a category: the details page's related shelf (its
+    // category pool, on every details view) and Discover's "Top rated" sort
+    // with a category chosen.
+    blueprintSchema.index({
+      deletedAt: 1,
+      isPublished: 1,
+      category: 1,
+      ratingAverage: -1,
+      ratingCount: -1,
+      createdAt: -1,
+    });
     // Fork lists (`forkedFrom=<id>` on Discover, the "N forks" link on a
     // details page). Without it the list walked every published blueprint to
     // find, for most parents, nothing. Partial: only forks have an entry, and
