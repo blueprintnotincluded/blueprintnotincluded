@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 
 import { QueuedPreviewDirective } from "./queued-preview.directive";
+import { PREVIEW_MAX_IN_FLIGHT } from "../services/preview-queue.service";
 import {
   PreviewProximityListener,
   PreviewViewportService,
@@ -41,6 +42,7 @@ describe("QueuedPreviewDirective", () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HostComponent],
+      providers: [{ provide: PREVIEW_MAX_IN_FLIGHT, useValue: 1 }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HostComponent);
@@ -130,6 +132,7 @@ describe("QueuedPreviewDirective", () => {
       await TestBed.configureTestingModule({
         imports: [HostComponent],
         providers: [
+          { provide: PREVIEW_MAX_IN_FLIGHT, useValue: 1 },
           {
             provide: PreviewViewportService,
             useValue: {

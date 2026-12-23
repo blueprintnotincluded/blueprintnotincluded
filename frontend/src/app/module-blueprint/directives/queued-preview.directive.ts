@@ -24,7 +24,7 @@ const LOAD_SAFETY_TIMEOUT_MS = 30_000;
 
 /**
  * Loads a server-rendered preview through PreviewQueueService: the img gets
- * its src only when no earlier preview is still loading, and swaps to the
+ * its src only when the queue has a free slot, and swaps to the
  * fallback src if the preview request errors.
  *
  * The preview joins the queue only once the img is near the viewport
