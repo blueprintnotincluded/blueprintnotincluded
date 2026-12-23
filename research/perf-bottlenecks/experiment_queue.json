@@ -1,14 +1,5 @@
 [
   {
-    "id": "E015",
-    "title": "Report #2, second part: indexes for filtered trending (category, DLC, rooms + hotScore)",
-    "hypothesis": "Trending with a category filter has no index that gives hotScore order: it fetches the whole category and sorts in memory (1,180 documents for category=power here whatever the page size; 886 on production at p50 120 ms, a DLC filter reached 2,354 ms). An index {deletedAt, isPublished, category, hotScore:-1, createdAt:-1} should take the first page to about 48 documents; the same for requiredDlcs and rooms.",
-    "plan": "Probe category, dlc and rooms filters under sort=trending and the other sorts (popular etc. have the same shape). Add the index(es) the numbers support, schema + migration. Re-probe. Check the related-blueprints pool on the details page, which sorts a category the same way (report item 4, last bullet).",
-    "cost": "1.5 h",
-    "status": "queued",
-    "notes": "From E004: page size does not help these, as the report said. models/blueprint.ts marks them a metrics-gated TODO; the metrics now exist."
-  },
-  {
     "id": "E005",
     "title": "Report #6: editor canvas art at 128 px per cell, lossless WebP",
     "hypothesis": "Canvas art is 14,827 KB of editor-large's 17,747 KB. Art is about 200 px per cell and the canvas never draws above 128. The report measured -56% over the whole set: about -8,300 KB.",

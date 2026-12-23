@@ -88,3 +88,19 @@ Documents here are in Mongo's cache, so local ms understate production, where th
 **Visible change:** none in what a visitor sees while scrolling; the scrollbar thumb starts larger, and the notification bell shows 24 before "load more" rather than 100.
 **Gate:** backend 1,784 / 2 known; lint ok; frontend 1,719.
 **Queue:** added E015 (filtered-trending indexes) ahead of E005.
+
+## 2026-12-23 16:55 · E015 · Report #2, second part: indexes for filtered trending (category, DLC, rooms + hotScore) · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 22087 · best before 22087 · baseline 31752 · target ≤ 15900 · commit `8a6be6bb`
+
+**Change:** two schema indexes and migration `20261223010000_blueprint-category-sort-indexes.js`: `{deletedAt, isPublished, category, hotScore:-1, createdAt:-1}` and `{deletedAt, isPublished, category, ratingAverage:-1, ratingCount:-1, createdAt:-1}`. The "metrics-gated TODO" comment in the model is replaced by what the metrics showed.
+**Measured (own measure, query-probe.js, page size 24, runs/E015/before.txt and after.txt):**
+- category + trending, page 1: power 1,232 -> 101 documents examined, rooms 1,743 -> 98, ranching 1,000 -> 100, food 312 -> 99. Pages 2-4 of power: 1,232 -> 149. About 100 rather than 48 because `isPublished` is `$in [true, null]`: the plan merges two index ranges and reads a page from each, plus the owners.
+- category + popular, page 1: 291 -> 103.
+- related shelf (5 details pages): 156 -> 75 documents per request; the category pool now reads from the rating index.
+- Unchanged, as intended: category + mostForked / mostViewed / mostDownloaded (253-273: they walk their sort index and filter), dlc + trending (239-350), rooms + trending (206-483), base-game-only (136). None fetches a whole filter's worth; on this corpus an index each would save a factor of 2-5 on already small reads, so none was added. Production's one 2,354 ms DLC query is not explained by these plans and wants a look at the log line itself.
+**Caveat:** this corpus's categories are large and its documents are in cache. The planner chooses by trial, so production may have been on a different plan for the related shelf than this corpus was (the report says its pool sorted 886 documents). The new indexes give both queries an exact order either way.
+**Charter metric:** 22,087 KB, unchanged. Kept on its own measure.
+**Gate:** backend 1,784 / 2 known; lint ok; frontend 1,719. The app boots with autoIndex against the migrated database without an options conflict.
+**To deploy:** `npm run migrate:up` after deploy; no documents change.
+**Queue:** E005 (canvas art) next: the largest number left, 14.8 MB of the 22.1.
