@@ -1,14 +1,5 @@
 [
   {
-    "id": "E002",
-    "title": "Report #4: details hero takes the 480 px card on 1x screens (srcset)",
-    "hypothesis": "hero.webp is the largest response on details (previews 1,442 KB in 7 requests locally) and the LCP element; the box is about 458 CSS px. srcset with card.webp 480w should cut details by the hero minus its card, at least 690 KB in the report's estimate.",
-    "plan": "srcset/sizes on the hero img in blueprint-details-page.component.html; keep the (error) fallback; confirm the chosen source at DPR 1 and DPR 2 and compare screenshots at DPR 1.",
-    "cost": "45 min",
-    "status": "queued",
-    "notes": "Report item 4. Own measure: details KB and LCP."
-  },
-  {
     "id": "E014",
     "title": "Report #1, second part: more than one preview in flight",
     "hypothesis": "With one request in flight, the 6 previews in view arrive one after another: over a real network that is 6 round trips before the first screen is full. Stored previews are a file read (p50 8 ms on production) and the server queues up to 8 renders, so 4 in flight should cut \"previews in view\" by about 4x over a network and change no byte count.",

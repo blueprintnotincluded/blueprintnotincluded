@@ -27,3 +27,16 @@
 **Margin choice:** one viewport each way. Smaller would show empty cards on an ordinary scroll while only one request is in flight; larger gives bytes back.
 **Next:** concurrency above 1 is a separate idea (report item 1's constraint paragraph): queued as E014. Page 2's previews here were unrendered and took ~0.5 s each one at a time, which is what a visitor to a rarely-seen page gets.
 **Queue:** added E014 (several previews in flight) after E002. The tsc build emits research/ tools into build/research (root tsconfig excludes only frontend and build); harmless locally, noted for the end report.
+
+## 2026-12-23 16:31 · E002 · Report #4: details hero takes the 480 px card on 1x screens (srcset) · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 22089 · best before 22737 · baseline 31752 · target ≤ 15900 · commit `b8b78d8a`
+
+**Change:** `FittedImageDirective` (`img[appFittedImage]`) measures the img's box with ResizeObserver, sets `sizes` to its longer side, then `srcset` ("card.webp 480w, hero.webp 1200w") and `src`. The details hero uses it; on error the set is withdrawn and the stored thumbnail shows, as before.
+**Why not plain `sizes`:** the report suggested `sizes="... 458px"`. The box crops with `object-fit: cover` and stretches to the height of the text column: at a 740 px viewport it is 348x453, taller than wide, and a long description makes it taller still. `sizes` can only state a width, so a fixed value would upscale the card on such pages. Measuring the longer side never upscales.
+**Measured:** 3 cold runs, identical. Details 2,548 -> 1,899 KB (-649), LCP 416 -> 352 ms (local). Discover and editor unchanged. Metric 22,737 -> 22,089 KB.
+**Which file is chosen (runs/E002, 3 blueprints x 7 screens):** card at DPR 1 on 1440x900, 1920x1080, 1024x768, 740x900, 390x844; hero at DPR 2 and 3.
+**Visible change:** at DPR 2 and 3 screenshots of the hero box are byte-identical before and after. At DPR 1 they are not identical: the same render, resampled by the server (480 px) rather than by the browser from 1200 px. Mean absolute difference 4.4-5.7 of 255 per channel, max 57-78 on single pixels; side by side I cannot tell them apart (runs/E002/shots/before-* and after-*). This is the report's own direction, kept on that basis; flagged for Kevin's eye.
+**Gate:** backend 1,784 / 2 known; lint ok; frontend 1,716 passing (7 new).
+**Reading:** the saving is the hero minus its card for this blueprint (about 700 KB here; the report estimated at least 690 KB of 2,862 on production).
+**Queue:** unchanged; E014 next.
