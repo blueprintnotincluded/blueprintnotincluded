@@ -7,7 +7,7 @@
     "direction": "min",
     "target": 15900.0,
     "measure": "research/perf-bottlenecks/tools/serve.sh (after npm run build) then research/perf-bottlenecks/tools/measure.sh <id>: scripts/perf/measure-pages.mjs --cdp against the local production build behind a gzip proxy, local headless Chrome 1440x900, 3 cold runs per case, median per case, summed",
-    "noise": null
+    "noise": 2.0
   },
   "constraints": [
     "Backend and frontend test suites pass (tools/gate.sh; the two host-only vector-config failures excepted)",
@@ -20,6 +20,14 @@
   "stop_rule": null,
   "status": "active",
   "created": "2026-12-23 16:14",
-  "baseline": null,
-  "best": null
+  "baseline": {
+    "value": 31752.0,
+    "id": "E000",
+    "commit": "2e9a899b"
+  },
+  "best": {
+    "value": 31752.0,
+    "id": "E000",
+    "commit": "2e9a899b"
+  }
 }
