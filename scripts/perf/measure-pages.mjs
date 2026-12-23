@@ -9,7 +9,8 @@
 //
 //   BROWSERBASE_API_KEY=… node scripts/perf/measure-pages.mjs \
 //     [--runs 3] [--region us-east-1] [--cases discover,editor-empty] \
-//     [--out perf-results/…json] [--compare previous.json] [--base https://…]
+//     [--out perf-results/…json] [--compare previous.json] [--base https://…] \
+//     [--cdp ws://127.0.0.1:…  (a local browser, no Browserbase)]
 //
 // Results are per-run data and stay out of git: without --out they go to
 // perf-results/<date>-<region>.json (gitignored). Procedure, case list and how
@@ -66,6 +67,7 @@ function parseArgs(argv) {
     compare: null,
     base: BASE_DEFAULT,
     coverage: true,
+    cdp: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
@@ -85,6 +87,12 @@ function parseArgs(argv) {
     else if (k === '--no-coverage') a.coverage = false;
     else if (k === '--sample-ms') a.sampleMs = Number(v());
     else if (k === '--summarize') a.summarize = v();
+    else if (k === '--cdp') {
+      // A browser that is already running (its DevTools websocket url), in
+      // place of a Browserbase session: for a build served on this machine.
+      a.cdp = v();
+      a.region = 'local';
+    }
     else throw new Error(`unknown argument ${k}`);
   }
   if (!Number.isSafeInteger(a.runs) || a.runs < 1)
@@ -733,11 +741,11 @@ const round = x => (typeof x === 'number' && isFinite(x) ? Math.round(x) : null)
 async function runCase(name, args, loads) {
   const caseDef = CASES[name];
   const url = args.base + caseDef.path;
-  const session = await bbCreateSession(args.region);
-  console.error(`[${name}] session ${session.id} (${args.region})`);
+  const session = args.cdp ? null : await bbCreateSession(args.region);
+  console.error(`[${name}] ${session ? `session ${session.id}` : 'local browser'} (${args.region})`);
   let cdp = null;
   try {
-    cdp = await Cdp.connect(session.connectUrl);
+    cdp = await Cdp.connect(session ? session.connectUrl : args.cdp);
     const { product, userAgent } = await cdp.send('Browser.getVersion');
     // Headless Chrome announces itself, and the server answers bots with a
     // meta-only page (isbot), so present as the desktop Chrome it is.
@@ -809,7 +817,7 @@ async function runCase(name, args, loads) {
     }
   } finally {
     if (cdp) cdp.close();
-    await bbRelease(session);
+    if (session) await bbRelease(session);
   }
 }
 
@@ -1243,7 +1251,8 @@ async function main() {
   if (args.summarize) {
     data = JSON.parse(fs.readFileSync(args.summarize, 'utf8'));
   } else {
-    if (!process.env.BROWSERBASE_API_KEY) throw new Error('BROWSERBASE_API_KEY is not set');
+    if (!args.cdp && !process.env.BROWSERBASE_API_KEY)
+      throw new Error('BROWSERBASE_API_KEY is not set');
     const measuredAt = new Date().toISOString();
     // An explicit --out is relative to the working directory; the default is
     // named by the UTC start time under the repository's perf-results/.
@@ -1278,7 +1287,7 @@ async function main() {
     console.error(`wrote ${written}${failure ? ' (partial: the run failed, see below)' : ''}`);
   }
   console.log(
-    `Measured ${data.measuredAt} against ${data.base}, Browserbase region ${data.region}, ${data.runs} runs per case`
+    `Measured ${data.measuredAt} against ${data.base}, ${data.region === 'local' ? 'a local browser' : `Browserbase region ${data.region}`}, ${data.runs} runs per case`
   );
   if (data.partial) console.log(`\n**Partial run:** it stopped early (${data.partial.error}).`);
   if (compare) {

@@ -53,6 +53,13 @@ given, except that it is refused when it names the `--compare` file. With
 `--compare`, the output says when and where the other run was measured, and
 flags one from another region or another `--base` as not like for like.
 
+`--cdp <DevTools websocket url>` uses a browser that is already running in
+place of a Browserbase session, and with `--base` measures a build served on
+the same machine before it deploys. Such a run records its region as `local`.
+Its byte counts compare with production only when something in front of the
+app compresses as Cloudflare does, and its timings include no network, so
+compare a local run only with another local run.
+
 A probe injected before any page script records:
 
 - **Paint timings:** FCP and LCP.

@@ -229,6 +229,7 @@ describe('measure-pages.mjs', () => {
         // An unset shell variable must not turn a re-print into a live run.
         [['--summarize', ''], '--summarize needs a value'],
         [['--sample-ms', '5000'], '--sample-ms must be a positive number, at most 1000'],
+        [['--cdp'], '--cdp needs a value'],
         [['--base', 'bpni.example'], '--base must be an http(s) URL'],
         [['--base', 'https://bpni.example?variant=test'], '--base must be an http(s) URL'],
       ];
