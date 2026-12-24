@@ -26,19 +26,22 @@ interface PreparedMarker {
   alpha: number;
 }
 
-// The five marker textures never change at runtime, so they're resolved once
-// per DrawPixi instance (module-level, keyed by marker name) rather than
-// per-overlay-instance or per-note.
-const textureCache = new WeakMap<DrawPixi, Record<MarkerName, any>>();
-function getMarkerTextures(drawPixi: DrawPixi): Record<MarkerName, any> {
+// A marker's texture never changes at runtime, so each is resolved once per
+// DrawPixi instance (module-level, keyed by marker name) rather than
+// per-overlay-instance or per-note: the live overlay and the export snapshots
+// share them. Created the first time a note draws as that marker, not up
+// front: there are 25 (the note, three element states, 21 symbols), 256 px
+// each and about 400 KB together, and most blueprints show none or one.
+const textureCache = new WeakMap<DrawPixi, Partial<Record<MarkerName, any>>>();
+function markerTexture(drawPixi: DrawPixi, name: MarkerName): any {
   let textures = textureCache.get(drawPixi);
   if (textures == null) {
-    textures = {} as Record<MarkerName, any>;
-    for (const name of Object.keys(MARKER_URLS) as MarkerName[])
-      textures[name] = drawPixi.getNewBaseTexture(MARKER_URLS[name]);
+    textures = {};
     textureCache.set(drawPixi, textures);
   }
-  return textures;
+  return (textures[name] ??= drawPixi.getNewBaseTexture(
+    MARKER_URLS[name] ?? MARKER_URLS.note,
+  ));
 }
 
 // Renders world-note marker sprites above buildings: a single Graphics for
@@ -49,8 +52,6 @@ export class DrawNotesOverlay {
   private container: any;
   private graphics: any;
   private sprites: any[] = [];
-  private textures: Record<MarkerName, any>;
-
   private lastNotes: BniWorldNote[] | null = null;
   private prepared: PreparedMarker[] = [];
 
@@ -69,7 +70,6 @@ export class DrawNotesOverlay {
     // Added after the room overlay/blueprint items, so notes sit on top of
     // everything (the game's front-most layer — in front of buildings).
     parent.addChild(this.container);
-    this.textures = getMarkerTextures(drawPixi);
   }
 
   clear() {
@@ -137,7 +137,7 @@ export class DrawNotesOverlay {
           camera.overlay,
           resolve,
         );
-        sprite.texture = this.textures[note.marker];
+        sprite.texture = markerTexture(this.drawPixi, note.marker);
         sprite.tint = note.color;
         sprite.alpha = note.alpha * overlayAlpha;
         sprite.width = size;
@@ -157,7 +157,7 @@ export class DrawNotesOverlay {
       let sprite = this.sprites[i];
       if (sprite == null) {
         sprite = this.drawPixi.getSpriteFrom(
-          this.textures[this.prepared[i].marker],
+          markerTexture(this.drawPixi, this.prepared[i].marker),
         );
         sprite.anchor.set(0.5, 0.5);
         this.container.addChild(sprite);

@@ -309,4 +309,60 @@ describe("DrawNotesOverlay overlay-aware alpha", () => {
       .value;
     expect(layer.visible).toBe(false);
   });
+
+  // There are 25 marker images, 256 px each. Fetching them all when the canvas
+  // starts cost every editor load about 400 KB, notes or no notes.
+  describe("marker textures", () => {
+    const requested = (made: ReturnType<typeof makeDrawPixi>) =>
+      vi.mocked(made.drawPixi.getNewBaseTexture).mock.calls.map((c) => c[0]);
+
+    it("asks for none until a note is drawn", () => {
+      const made = makeDrawPixi();
+      const overlay = new DrawNotesOverlay(made.drawPixi);
+      overlay.draw([], cameraWithOverlay(Overlay.Base), null);
+      overlay.draw(null, cameraWithOverlay(Overlay.Base), null);
+      expect(requested(made)).toEqual([]);
+    });
+
+    it("asks only for the markers the notes show, once each", () => {
+      const made = makeDrawPixi();
+      const overlay = new DrawNotesOverlay(made.drawPixi);
+      const notes: BniWorldNote[] = [
+        { x: 0, y: 0, type: 0, title: "a", symbol: "note_warn" },
+        { x: 1, y: 0, type: 0, title: "b", symbol: "note_warn" },
+        { x: 2, y: 0, type: 0, title: "c", symbol: "note_num_3" },
+      ];
+      overlay.draw(notes, cameraWithOverlay(Overlay.Base), null);
+      overlay.draw(notes, cameraWithOverlay(Overlay.Base), null);
+      expect(requested(made).sort()).toEqual([
+        "assets/images/notes/symbols/note_num_3.png",
+        "assets/images/notes/symbols/note_warn.png",
+      ]);
+      expect(made.sprites[0].texture).toBe(
+        "texture:assets/images/notes/symbols/note_warn.png",
+      );
+      expect(made.sprites[2].texture).toBe(
+        "texture:assets/images/notes/symbols/note_num_3.png",
+      );
+    });
+
+    // The export snapshots build their own overlay on the same DrawPixi: a
+    // marker the live canvas has shown is already loaded when they draw.
+    it("shares them between overlays on the same renderer", () => {
+      const made = makeDrawPixi();
+      const notes: BniWorldNote[] = [{ x: 0, y: 0, type: 0, title: "a" }];
+      new DrawNotesOverlay(made.drawPixi).draw(
+        notes,
+        cameraWithOverlay(Overlay.Base),
+        null,
+      );
+      new DrawNotesOverlay(made.drawPixi).draw(
+        notes,
+        cameraWithOverlay(Overlay.Base),
+        null,
+      );
+      expect(requested(made)).toEqual(["assets/images/notes/note.png"]);
+      expect(made.sprites[1].texture).toBe(made.sprites[0].texture);
+    });
+  });
 });
