@@ -1,14 +1,5 @@
 [
   {
-    "id": "E010",
-    "title": "Report #8: create only the visible sprite of a connectable (probe first)",
-    "hypothesis": "16 sprites per wire, pipe or tile, 15 hidden: 102,863 sprites for 7,661 buildings. Creating only the visible one should cut sprites to about 7,700 and bring first blueprint frame forward; mask PNGs no cell uses are never fetched (bytes unknown).",
-    "plan": "First change the probe to count visible sprites and take a before run (an info experiment). Then lazy creation in blueprint-item.ts with prefetch of other masks after art completes. Server preview output must stay byte-identical: render the three case blueprints before and after and compare.",
-    "cost": "4 h",
-    "status": "queued",
-    "notes": "Report item 8. Shared lib with the server preview. After E016: connection sprites are about 2,400 KB of the large load, all 16 masks of each type fetched."
-  },
-  {
     "id": "E008",
     "title": "Report #9: load PIXI only in the editor",
     "hypothesis": "pixi-legacy is a global script on every route: 117 KB on the wire on Discover and details, which never draw with it. Importing it when the canvas initialises should cut the metric by about 234 KB (two social pages).",
