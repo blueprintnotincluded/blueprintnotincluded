@@ -1,15 +1,5 @@
 [
   {
-    "id": "E012",
-    "title": "Report #12: ship only the CSS that is used",
-    "hypothesis": "primeflex, primeicons and Font Awesome ship globally: 54 KB on the wire here, 423 KB decoded, render-blocking. Removing unused rules should cut about 35-40 KB per page (about 110 KB on the metric) and bring FCP forward.",
-    "plan": "Inventory the classes used (dynamic bindings included); purge or replace; inline the three Font Awesome icons. Screenshots of every page before and after.",
-    "cost": "4 h",
-    "status": "running",
-    "notes": "Report item 12. Highest risk of a visible change for the smallest byte gain.",
-    "started": "2026-12-23 19:40"
-  },
-  {
     "id": "E013",
     "title": "Report #13: Sentry trace sampling below 1.0",
     "hypothesis": "tracesSampleRate 1.0 traces every page load: one envelope POST per view. No effect on the metric (the ingest host is unreachable in the measurement).",
