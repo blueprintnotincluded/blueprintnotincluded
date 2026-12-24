@@ -1,5 +1,6 @@
 // From a blueprint's page into the editor without a page load: PIXI must arrive on the way.
-import { chromium } from 'playwright-core';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(process.cwd() + '/')('playwright-core');
 const [base, id, out] = process.argv.slice(2);
 import fs from 'node:fs'; import path from 'node:path';
 const dir = path.join(process.env.HOME, '.cache/ms-playwright');
