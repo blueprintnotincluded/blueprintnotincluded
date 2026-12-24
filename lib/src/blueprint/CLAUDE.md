@@ -1117,6 +1117,40 @@ Two things worth knowing before touching this:
   `switchedOn` is suppressed by `suppressesStowawaySwitch` alongside the threshold sensors
   and the critter sensor; for the filters that check is a harmless no-op.
 
+### Overlapping buildings (two occupants of one cell)
+
+The game gives every building one object layer (ordinary buildings, backwalls, each kind of
+pipe, wire and bridge have their own; `OniItem.objectLayer` is the game's own `ObjectLayer`
+number from the export) and refuses a placement when any cell of the footprint is taken on
+it. So a save never holds two liquid pipes on one cell or a pump standing in a battery, and
+a blueprint that does is broken: the second building is drawn over the first, counted in the
+material totals, listed twice in the hover card and written to the exported file.
+
+- **Where the rule is applied today** - the Build tool only
+  (`BuildTool.updateBuildCandidateResult`), and it is the one way the editor adds a building.
+  Two exceptions there: element cells, which are annotations and replace each other, and
+  bridges, which skip the cell check and are judged on their ports alone, so two bridges can
+  cross on their middle cell.
+- **Where it is not** - every import (`importFromOni`, `importFromBni`, `importFromMdb`, the
+  binary share string) adds what the file or the stored document holds, and the save endpoint
+  stores what it is sent.
+- **`findOverlaps(items)`** (`overlap.ts`, pure) is the detector: it walks the items in
+  blueprint order and reports each one that finds a cell of its layer taken, with what took
+  it, as `duplicate` (same prefab, origin and orientation), `samePrefab`, `differentPrefab`
+  or `elementCell`. A reported item claims no cells, as a refused placement would not, so
+  removing every reported item leaves a blueprint with no overlap: the order a repair would
+  use is already the detector's. Cells are keyed by coordinate, because
+  `DrawHelpers.getTileIndex` repeats outside +-500 cells.
+- **`npm run report-overlaps`** runs it over the stored blueprints, read-only. Nothing
+  repairs or refuses an overlap yet; what to do with them waits on that report's numbers
+  from production (`agent/TODO.md`).
+- **Footprints are whole cells.** `prepareBoundingBox` snaps its corners: a rotation goes
+  through sin and cos and left 6e-17 where 0 was meant, which survives only on row or column
+  0 and made the cell loop stop short. Eleven buildings (the 2x2 logic gates, the
+  multiplexers, the overflow and priority valves, the Robo-Miner) turned 180 degrees at
+  y = 0, or 270 at x = 0, registered half of their cells, so the Build tool let another
+  building stand in the rest.
+
 ### Replace every X with Y (material swap)
 
 `replace-element.ts` is the pure half of the Select Tool's "Replace [X] with [Y]" strip: it

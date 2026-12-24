@@ -26,6 +26,7 @@
     "fixHtmlLabels": "ts-node-dev --expose_gc --max_old_space_size=4096 --transpile-only ./app/api/batch/fix-html-labels.ts",
     "derive-metadata": "./scripts/batch.sh derive-blueprint-metadata",
     "derive-metadata:dry-run": "./scripts/batch.sh derive-blueprint-metadata --dry-run",
+    "report-overlaps": "./scripts/batch.sh report-overlaps",
     "derive-rooms": "./scripts/batch.sh derive-rooms",
     "derive-rooms:dry-run": "./scripts/batch.sh derive-rooms --dry-run",
     "derive-facets": "./scripts/batch.sh derive-facets",

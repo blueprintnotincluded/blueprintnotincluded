@@ -9,6 +9,21 @@
 - **Tests**: 1319 backend (Mocha + Chai, ~18 s) · 1455 frontend (Vitest, none skipped) — all green
 - **Enforcement**: zero-warning flags enabled backend, lib, and frontend (`strict` + `strictTemplates`); CI improvements all complete (mongo:8.0.23 + mongosh health check)
 
+## Overlapping buildings (2026-12-23) - detector shipped, repair undecided
+
+A report said some blueprints hold "doubles" (two pipes on one cell). Shipped:
+`findOverlaps` in lib, `npm run report-overlaps` (read-only), and a footprint fix for rotated
+buildings on row or column 0. `lib/src/blueprint/CLAUDE.md`, "Overlapping buildings".
+
+- **Run `npm run report-overlaps` in production** and read the split by kind and origin
+  before choosing a repair.
+- **Not done**: nothing removes or refuses an overlap. Candidates, in the order they look
+  safe: drop exact `duplicate`s when a file is imported and in a one-off pass over stored
+  documents; then decide on the other kinds from the report (a wrong object layer in the
+  export would show up there as one prefab pair repeated everywhere).
+- **Bridges** still cross on their middle cell in the Build tool. They share an object
+  layer there, so the game should refuse it; not checked in a game.
+
 ## UX polish (2026-10-24) — shipped on `ux-polish`, follow-ups in `specs/`
 
 Shipped: the details page spec sheet ("What's inside": footprint, per-building counts,
