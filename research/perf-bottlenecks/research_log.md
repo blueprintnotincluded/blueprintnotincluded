@@ -137,3 +137,16 @@ Target met at E005 (15,415 KB against 15,900) and the campaign continues. The go
 **Constraints:** gate ok (backend 1,801 / 2 known; lint ok; frontend 1,731). New tests: every `"STRINGS."` literal in the frontend is covered by a family, no family is dead, the zip name follows both entries, the early request (reuse, one use, other id, discard, 404 reported once).
 **Left in place:** `assets/strings/strings.json` still ships in the build (2.6 MB on disk, fetched by nothing). It is the committed source of the zip entry.
 **Queue:** added E017 at the front: inflate the database zip in one go instead of through JSZip's chunked reader. Expected first blueprint frame about 500 ms earlier, which is what report item 5 is after.
+
+## 2026-12-23 17:46 · E017 · Report #5, second part: inflate the database zip in one go, not through JSZip chunks · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 14949 · best before 14947 · baseline 31752 · target ≤ 15900 · commit `33cf8f6a`
+
+**Change:** `common/zip-text.ts` reads the zip's central directory itself and inflates each entry with `DecompressionStream("deflate-raw")`; `fetchDatabase` uses it for `database.json` and `strings.json`. JSZip (already in the bundle for the repack tools) is the fallback when the browser has no `DecompressionStream` (Safari before 16.4, Firefox before 113) or the native read fails for any reason.
+**Measured (3 cold runs, median and range):** first blueprint frame 1,494 (1,491-1,550) -> **1,149 ms (1,115-1,194)**; art complete 2,142 -> 1,680 ms. Against E005, before either part of report item 5: 1,460 -> 1,149 ms. Timeline (runs/E017/timeline-after.txt): first canvas art asked for at 1,234 ms, was 1,567; build menu thumbnails at 430 ms as before.
+**Bytes:** 14,949 KB (14,947 before; the 2 KB is the reader's code, inside the noise). No KB gain was expected: kept on the report's own measure.
+**Reading:** the hypothesis held, at about 345 ms instead of the 500 I guessed: part of the old wait overlapped with work that still has to happen. What is left before the frame is CPU: a 350 ms task at start (framework and bundle), about 140 ms loading the database, and one 500 ms task that imports the blueprint and builds its sprites (8,335 items).
+**Long tasks** on the large load read 6,418 ms here against 4,743 in E006. The window is a fixed length and the canvas redraws every frame at about 65 ms each once the blueprint is up (report item 7), so a blueprint that appears 345 ms sooner collects about five more of those. It is not a cost of this change.
+**Visible change:** none; canvas screenshots byte-identical to E005/E006.
+**Constraints:** gate ok (backend 1,801 / 2 known; lint ok; frontend 1,739). Specs: deflated and stored entries, a zip comment, a missing entry, a non-zip, the JSZip fallback with `DecompressionStream` removed.
+**Next:** E016 (connection sprites as WebP).
