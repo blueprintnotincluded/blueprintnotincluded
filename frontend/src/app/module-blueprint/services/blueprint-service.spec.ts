@@ -1207,6 +1207,26 @@ describe("BlueprintService", () => {
       expect(service.rawSourceFormat).toBe("bpv2-json");
     });
 
+    it("does not keep a file the import had to repair", async () => {
+      // The file holds a building twice; the import leaves the copy out, so
+      // the file no longer matches what is open and must not be sent back.
+      const original = Blueprint.prototype.importFromBni;
+      const spy = vi
+        .spyOn(Blueprint.prototype, "importFromBni")
+        .mockImplementation(function (this: Blueprint, bni) {
+          original.call(this, bni);
+          this.removedDuplicates = 1;
+        });
+      try {
+        await service.openBlueprintFromShareString(BNI_JSON);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(service.rawSource).toBeNull();
+      expect(service.rawSourceFormat).toBeNull();
+      expect(service.getValidRawSource()).toBeNull();
+    });
+
     it("prefills metadata.description from userdesc", async () => {
       await service.openBlueprintFromShareString(BNI_JSON);
       expect(service.metadata.description).toBe("a description from the mod");

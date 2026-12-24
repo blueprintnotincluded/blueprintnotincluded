@@ -9,22 +9,30 @@
 - **Tests**: 1319 backend (Mocha + Chai, ~18 s) · 1455 frontend (Vitest, none skipped) — all green
 - **Enforcement**: zero-warning flags enabled backend, lib, and frontend (`strict` + `strictTemplates`); CI improvements all complete (mongo:8.0.23 + mongosh health check)
 
-## Overlapping buildings (2026-12-24) - detector shipped, repair undecided
+## Overlapping buildings (2026-12-24) - duplicates repaired on read, the rest open
 
 A report said some blueprints hold "doubles" (two pipes on one cell). Shipped:
 `findOverlaps` in lib (cells and ports; bridges on ports alone, as the Build tool judges
-them), `npm run report-overlaps` (read-only), and a footprint fix for rotated buildings on
-row or column 0. `lib/src/blueprint/CLAUDE.md`, "Overlapping buildings".
+them), `npm run report-overlaps` (read-only), a footprint fix for rotated buildings on row
+or column 0, and every import dropping exact duplicates as it reads.
+`lib/src/blueprint/CLAUDE.md`, "Overlapping buildings".
 
-- **First production run (2026-12-24, before bridges were excepted)**: 1,507 of 5,356
-  blueprints; 3,931 exact duplicates in 791 of them, 1,395 overlapping bridges (not broken),
-  about 940 different buildings sharing a cell. Likely cause of the duplicates: the Build
+- **Production, 2026-12-24**: 951 of 5,356 blueprints with an overlap; 3,931 exact
+  duplicates in 791 of them (now dropped on read), 796 buildings on another building's cell
+  or port in 176, 72 stacked element cells in 60. Likely cause of the duplicates: the Build
   tool trusted a stale hover verdict until 2026-10-03.
-- **Run it again** for numbers without the bridges, and for the "created since the fix"
-  line, which says whether the editor still makes them.
-- **Not done**: nothing removes or refuses an overlap. Exact duplicates are safe to drop
-  (keep the first; a wire keeps the union of the two connection masks). A different building
-  on the same cell is the author's to resolve.
+- **Stored documents still hold their duplicates** until re-saved; the report counts them
+  as stored, so its `duplicate` line falls only as blueprints are saved. A one-off rewrite
+  (data, current version, `modifiedAt` for the previews) is possible and was not needed for
+  anything a visitor sees.
+- **Is the editor still making them?** 18 of the 464 blueprints created since 2026-10-05
+  that are not forks have an overlap (39 duplicates). Lower than before, not zero; some are
+  re-uploads of older work. Not settled.
+- **Different buildings on one cell** (Wire on Conductive Wire, an Insulated Tile on a
+  door or a ladder, a rocket tank on a Liquid Vent): untouched, the author's to resolve. A
+  quiet warning in the editor is the candidate.
+- **The server's raw-file download** still serves an uploaded file with its duplicates (8
+  stored imports).
 - **Bridges overlapping bridges** is taken from the editor's original rule and from the
   stored blueprints, not from a game we ran.
 

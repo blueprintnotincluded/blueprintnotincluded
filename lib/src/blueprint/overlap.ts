@@ -2,6 +2,7 @@ import { BuildLocationRule } from '../enums/build-location-rule';
 import { OniItem } from '../oni-item';
 import { ConnectionHelper } from '../utility-connection';
 import { BlueprintItem } from './blueprint-item';
+import { BlueprintItemWire } from './blueprint-item-wire';
 
 // Buildings a blueprint holds that the game could not. Two rules, the ones the
 // Build tool applies when a building is placed:
@@ -157,4 +158,29 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
   }
 
   return overlaps;
+}
+
+// The items without their exact duplicates: where a building is in a
+// blueprint twice (same prefab, origin cell and orientation), the first stays
+// and the later ones go. A pipe or wire keeps the connections of both, since
+// the later copy is often the one a run was drawn through. Nothing else about
+// the later copy is kept: the game would hold one building there, and the
+// first is the one every later placement was refused against.
+//
+// Only duplicates. Another building on the same cell is left for the author:
+// which of the two was meant is not something the data says.
+export function withoutDuplicates(items: readonly BlueprintItem[]): {
+  kept: BlueprintItem[];
+  removed: number;
+} {
+  const duplicates = new Set<BlueprintItem>();
+  for (const overlap of findOverlaps(items)) {
+    if (overlap.kind != 'duplicate') continue;
+    duplicates.add(overlap.item);
+    const original = decidingBlocker(overlap);
+    if (original instanceof BlueprintItemWire && overlap.item instanceof BlueprintItemWire)
+      original.connections = original.connections | overlap.item.connections;
+  }
+  if (duplicates.size == 0) return { kept: items.slice(), removed: 0 };
+  return { kept: items.filter(item => !duplicates.has(item)), removed: duplicates.size };
 }

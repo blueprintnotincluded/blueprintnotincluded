@@ -6,12 +6,7 @@ import { BlueprintItemElement } from './blueprint-item-element';
 import { Vector2 } from '../vector2';
 import { OniTemplate } from '../io/oni/oni-template';
 import { OniItem } from '../oni-item';
-import {
-  BniBlueprint,
-  BniDigCommand,
-  BniPlanShape,
-  BniWorldNote,
-} from '../io/bni/bni-blueprint';
+import { BniBlueprint, BniDigCommand, BniPlanShape, BniWorldNote } from '../io/bni/bni-blueprint';
 import { MdbBlueprint } from '../io/mdb/mdb-blueprint';
 import { BniBuilding } from '../io/bni/bni-building';
 import { Overlay } from '../enums/overlay';
@@ -24,6 +19,7 @@ import {
   TERRAIN_METADATA_KEY,
 } from './terrain-metadata';
 import { applySanitizeOffset, modSanitizeOffset } from './bpv2-sanitize';
+import { withoutDuplicates } from './overlap';
 import { TerrainFeature } from '../b-export/b-terrain-feature';
 import { infoBuildingToWorldNote } from './note-conversion';
 
@@ -33,6 +29,8 @@ export class Blueprint {
   // Set to true when any building ID was not found in OniItem.oniItemsMap during
   // import. Indicates the blueprint was created with mods installed.
   hadUnknownBuildings: boolean = false;
+  // How many exact duplicates the last import left out (see addImported).
+  removedDuplicates: number = 0;
   // Distinct building defs that were skipped during import because they are
   // not in our database (modded prefabs, e.g. 'PAirlockDoor') — surfaced as a
   // "contains N unrecognized buildings" hint. The entries themselves survive
@@ -87,14 +85,16 @@ export class Blueprint {
     this.foreignMetadata = {};
 
     // Copy the buildings
+    const imported: BlueprintItem[] = [];
     for (let building of oniBlueprint.buildings) {
       let newTemplateItem = BlueprintHelpers.createInstance(building.id);
       if (newTemplateItem == null) continue;
 
       newTemplateItem.importOniBuilding(building);
 
-      this.addBlueprintItem(newTemplateItem);
+      imported.push(newTemplateItem);
     }
+    this.addImported(imported);
 
     // Copy the cells
     for (let cell of oniBlueprint.cells) {
@@ -145,6 +145,7 @@ export class Blueprint {
     this.digCommands = Blueprint.realDigCommands(bniBlueprint);
     this.importTerrainMetadata(bniBlueprint);
 
+    const imported: BlueprintItem[] = [];
     for (let building of bniBlueprint.buildings ?? []) {
       try {
         let newTemplateItem = BlueprintHelpers.createInstance(building.buildingdef);
@@ -157,11 +158,12 @@ export class Blueprint {
 
         newTemplateItem.importBniBuilding(building);
 
-        this.addBlueprintItem(newTemplateItem);
+        imported.push(newTemplateItem);
       } catch (error) {
         console.log(error);
       }
     }
+    this.addImported(imported);
   }
 
   // The dig commands of a file that are really dig commands. The Planning Tool
@@ -207,7 +209,9 @@ export class Blueprint {
         this.foreignMetadata[key] = value;
   }
 
-  public importFromMdb(mdbBlueprint: MdbBlueprint) {
+  // `keepDuplicates` reads the document as stored, exact duplicates included:
+  // for the overlap report, which counts them.
+  public importFromMdb(mdbBlueprint: MdbBlueprint, options?: { keepDuplicates?: boolean }) {
     this.blueprintItems = [];
     this.hadUnknownBuildings = false;
     this.unknownBuildingDefs = [];
@@ -230,7 +234,7 @@ export class Blueprint {
     const added: BlueprintItem[] = [];
     this.pauseChangeEvents();
     try {
-      this.importMdbItems(mdbBlueprint, added);
+      this.importMdbItems(mdbBlueprint, added, options?.keepDuplicates === true);
     } finally {
       if (!wasPaused) {
         this.pauseChangeEvents_ = false;
@@ -241,7 +245,28 @@ export class Blueprint {
     }
   }
 
-  private importMdbItems(mdbBlueprint: MdbBlueprint, added: BlueprintItem[]) {
+  // Adds what an import read, without its exact duplicates. A stored document
+  // or a file can hold the same building twice on one cell, which the game
+  // cannot (overlap.ts): the Build tool placed on a stale verdict until
+  // 2026-10, and 791 stored blueprints carried 3,931 such copies. Dropped on
+  // read, like the Info conversion below, so every reader (editor, preview,
+  // material totals, export) sees one building, and a blueprint converges the
+  // next time it is saved. Stored documents are not rewritten.
+  private addImported(items: BlueprintItem[], keepDuplicates: boolean = false): BlueprintItem[] {
+    const { kept, removed } = keepDuplicates
+      ? { kept: items, removed: 0 }
+      : withoutDuplicates(items);
+    this.removedDuplicates = removed;
+    for (const item of kept) this.addBlueprintItem(item);
+    return kept;
+  }
+
+  private importMdbItems(
+    mdbBlueprint: MdbBlueprint,
+    added: BlueprintItem[],
+    keepDuplicates: boolean
+  ) {
+    const imported: BlueprintItem[] = [];
     for (let originalTemplateItem of mdbBlueprint.blueprintItems) {
       // Legacy website annotations, stored as pseudo-buildings before world
       // notes existed. Converted on read and never written back, so a stored
@@ -263,9 +288,9 @@ export class Blueprint {
       }
 
       newTemplateItem.importMdbBuilding(originalTemplateItem);
-      this.addBlueprintItem(newTemplateItem);
-      added.push(newTemplateItem);
+      imported.push(newTemplateItem);
     }
+    added.push(...this.addImported(imported, keepDuplicates));
   }
 
   public importFromBinary(template: ArrayBuffer) {

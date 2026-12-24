@@ -233,13 +233,22 @@ export class BlueprintService implements IObsBlueprintChange {
     this.name = templateJson.friendlyname;
     newBlueprint.importFromBni(templateJson);
 
-    this.rawSource = template;
-    this.rawSourceFormat = format;
-    // Canonical serialization of the imported content: the raw text is only
-    // sent with a save while the blueprint still serializes to exactly this
-    // (edits invalidate the original file, which must never disagree with
-    // the stored data).
-    this.rawSourceMdbJson = JSON.stringify(newBlueprint.toMdbBlueprint());
+    if (newBlueprint.removedDuplicates > 0) {
+      // The import left out buildings the file holds twice, so the file no
+      // longer says what the editor shows: it is not kept, and downloads and
+      // saves are generated from the repaired blueprint.
+      this.rawSource = null;
+      this.rawSourceFormat = null;
+      this.rawSourceMdbJson = null;
+    } else {
+      this.rawSource = template;
+      this.rawSourceFormat = format;
+      // Canonical serialization of the imported content: the raw text is only
+      // sent with a save while the blueprint still serializes to exactly this
+      // (edits invalidate the original file, which must never disagree with
+      // the stored data).
+      this.rawSourceMdbJson = JSON.stringify(newBlueprint.toMdbBlueprint());
+    }
 
     // The mod's user description maps onto our description metadata
     if (templateJson.userdesc && !this.metadata.description)
@@ -607,6 +616,9 @@ export class BlueprintService implements IObsBlueprintChange {
           // Serialize the opened content through the same serializer the
           // editor uses, so the Download menu can tell "unedited since
           // open" and serve the server's byte-exact raw copy
+          // A stored file that holds a building twice is not what was
+          // opened (the import left the copies out), so it is not offered.
+          if (blueprint.removedDuplicates > 0) this.serverHasRawSource = false;
           if (this.serverHasRawSource)
             this.serverRawSourceMdbJson = JSON.stringify(
               blueprint.toMdbBlueprint(),

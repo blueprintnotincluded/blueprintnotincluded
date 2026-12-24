@@ -2,8 +2,10 @@ import { describe, it, before } from 'mocha';
 import { expect } from 'chai';
 import {
   Blueprint,
+  BlueprintItemWire,
   MdbBlueprint,
   Orientation,
+  Vector2,
   decidingBlocker,
   findOverlaps,
 } from '../../lib/index';
@@ -13,9 +15,10 @@ import { loadGameDatabase } from '../helpers/roomFixtures';
 // lib/src/blueprint/overlap.ts — buildings that share a cell on one object
 // layer, which the game never allows and an import does not check.
 
+// As stored: an import drops exact duplicates, which is what these tests look for.
 function blueprintOf(items: MdbBlueprint['blueprintItems']): Blueprint {
   const blueprint = new Blueprint();
-  blueprint.importFromMdb({ blueprintItems: items } as MdbBlueprint);
+  blueprint.importFromMdb({ blueprintItems: items } as MdbBlueprint, { keepDuplicates: true });
   return blueprint;
 }
 
@@ -62,7 +65,7 @@ describe('BlueprintItem footprint under rotation', () => {
 describe('findOverlaps', () => {
   before(() => loadGameDatabase());
 
-  it('an import keeps two pipes on one cell, and they are reported', () => {
+  it('two pipes on one cell are reported', () => {
     const blueprint = blueprintOf([
       { id: 'LiquidConduit', position: at(3, 4) },
       { id: 'LiquidConduit', position: at(3, 4) },
@@ -233,6 +236,104 @@ describe('findOverlaps', () => {
       { id: 'Wire', position: at(-500, 1) },
     ]);
     expect(describeOverlaps(blueprint)).to.deep.equal([]);
+  });
+});
+
+describe('imports drop exact duplicates', () => {
+  before(() => loadGameDatabase());
+
+  const stored = [
+    { id: 'Tile', position: at(0, 0) },
+    { id: 'LiquidConduit', position: at(3, 4), connections: 1 },
+    { id: 'Tile', position: at(0, 0), elements: ['Granite'] },
+    { id: 'LiquidConduit', position: at(3, 4), connections: 8 },
+    { id: 'LiquidConduit', position: at(3, 4) },
+    // Not duplicates: another pipe, another building, the same one elsewhere.
+    { id: 'InsulatedLiquidConduit', position: at(3, 4) },
+    { id: 'Battery', position: at(0, 0) },
+    { id: 'Tile', position: at(1, 0) },
+  ] as MdbBlueprint['blueprintItems'];
+
+  function describeItems(blueprint: Blueprint): string[] {
+    return blueprint.blueprintItems.map(
+      item => `${item.oniItem.id}@${item.position.x},${item.position.y}`
+    );
+  }
+
+  it('a stored document: the first of each stays, and only duplicates go', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: stored } as MdbBlueprint);
+    expect(blueprint.removedDuplicates).to.equal(3);
+    expect(describeItems(blueprint)).to.deep.equal([
+      'Tile@0,0',
+      'LiquidConduit@3,4',
+      'InsulatedLiquidConduit@3,4',
+      'Battery@0,0',
+      'Tile@1,0',
+    ]);
+    // The first Tile's material, not the duplicate's.
+    expect(blueprint.blueprintItems[0].buildableElements[0].id).to.not.equal('Granite');
+    // Still on the cell, once.
+    expect(
+      blueprint.getBlueprintItemsAt(new Vector2(3, 4)).map(item => item.oniItem.id)
+    ).to.deep.equal(['LiquidConduit', 'InsulatedLiquidConduit']);
+  });
+
+  it('a pipe keeps the connections of every copy', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: stored } as MdbBlueprint);
+    expect((blueprint.blueprintItems[1] as BlueprintItemWire).connections).to.equal(9);
+  });
+
+  it('saving what was read stores no duplicate, and reading that removes nothing', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: stored } as MdbBlueprint);
+    const saved = blueprint.toMdbBlueprint();
+    expect(saved.blueprintItems).to.have.length(5);
+
+    const again = new Blueprint();
+    again.importFromMdb(saved);
+    expect(again.removedDuplicates).to.equal(0);
+    expect(again.toMdbBlueprint()).to.deep.equal(saved);
+  });
+
+  it('a blueprint with none is read as it was', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: stored.slice(0, 2) } as MdbBlueprint);
+    expect(blueprint.removedDuplicates).to.equal(0);
+    expect(blueprint.blueprintItems).to.have.length(2);
+  });
+
+  it('a .blueprint file', () => {
+    const building = (buildingdef: string, x: number, y: number, flags = 0) => ({
+      buildingdef,
+      offset: { x, y },
+      orientation: 0,
+      flags,
+      selected_elements: [],
+    });
+    const blueprint = new Blueprint();
+    blueprint.importFromBni({
+      friendlyname: 'doubles',
+      buildings: [
+        building('Wire', 0, 0, 1),
+        building('Wire', 0, 0, 2),
+        building('Wire', 1, 0),
+        building('Tile', 0, 0),
+        building('Tile', 0, 0),
+      ],
+      digcommands: [],
+    } as any);
+    expect(blueprint.removedDuplicates).to.equal(2);
+    expect(describeItems(blueprint)).to.deep.equal(['Wire@0,0', 'Wire@1,0', 'Tile@0,0']);
+    expect((blueprint.blueprintItems[0] as BlueprintItemWire).connections).to.equal(3);
+  });
+
+  it('the count is of the last import', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: stored } as MdbBlueprint);
+    blueprint.importFromMdb({ blueprintItems: stored.slice(0, 2) } as MdbBlueprint);
+    expect(blueprint.removedDuplicates).to.equal(0);
   });
 });
 

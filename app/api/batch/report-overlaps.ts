@@ -9,7 +9,8 @@
 // --list N prints the N blueprints with the most overlaps (default 20).
 //
 // The detector is lib's findOverlaps, over the same parse the editor and the
-// preview worker use, so what is counted is what a visitor is shown. Buildings
+// preview worker use, with one difference: an import drops exact duplicates as
+// it reads, and the report asks for the document as stored, to count them. Buildings
 // the database does not know (mods) are dropped by that parse and not judged.
 // In the deploy image run the compiled output instead:
 //   cd /bpni/build && node app/api/batch/report-overlaps.js [--limit N]
@@ -132,7 +133,9 @@ async function run(limit: number | null, list: number) {
       blueprint = new Blueprint();
       // What a visitor is shown: after a version restore that is the current
       // version's data, not the copy cached on the blueprint.
-      blueprint.importFromMdb((await resolveCurrentData(doc)) as MdbBlueprint);
+      blueprint.importFromMdb((await resolveCurrentData(doc)) as MdbBlueprint, {
+        keepDuplicates: true,
+      });
     } catch {
       unreadable++;
       continue;
