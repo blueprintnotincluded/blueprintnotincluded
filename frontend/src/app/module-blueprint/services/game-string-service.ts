@@ -1,4 +1,3 @@
-import { HttpClient } from "@angular/common/http";
 import { Injectable } from "@angular/core";
 
 // English game strings, generated from the export's po_string.json by
@@ -6,7 +5,13 @@ import { Injectable } from "@angular/core";
 // Klei string id under a "STRINGS." prefix (e.g. "STRINGS.ELEMENTS.MOLTENZINC.NAME") and
 // values still carry Klei rich-text markup, which is stripped on load. The site is
 // English-only; the legacy per-locale .po files have been retired.
-const STRINGS_FILE = "assets/strings/strings.json";
+//
+// The service holds the strings the editor reads, not the game's whole map: the
+// families listed in frontend/scripts/editor-strings.js, which the build puts in
+// the database zip as "strings.json". The editor hands them over with `load` once
+// it has the zip (ComponentBlueprintParentComponent.fetchDatabase). A key from a
+// new family must be added to that list, or it resolves to nothing here; a
+// backend test reads the frontend's "STRINGS." literals to catch one that is not.
 
 // Klei's strings are TextMeshPro rich text. Display keeps the words and drops
 // the tags: every opening or closing tag below, with or without a `=value`,
@@ -61,19 +66,23 @@ function stripMarkup(value: string): string {
 
 @Injectable({ providedIn: "root" })
 export class GameStringService {
-  private stringData: Promise<Record<string, string>>;
+  private resolveStringData!: (dict: Record<string, string>) => void;
+  private stringData = new Promise<Record<string, string>>((resolve) => {
+    this.resolveStringData = resolve;
+  });
   public dict!: Record<string, string>;
 
-  constructor(private http: HttpClient) {
-    this.stringData = new Promise((resolve) => {
-      this.http.get<Record<string, string>>(STRINGS_FILE).subscribe((data) => {
-        const dict: Record<string, string> = {};
-        for (const [key, value] of Object.entries(data))
-          dict[key] = stripMarkup(value);
-        this.dict = dict;
-        resolve(dict);
-      });
-    });
+  /**
+   * Take the string map out of the database zip. `getStr` and `getStrOr` wait
+   * for the first call; a later one (the editor opened again in the same tab)
+   * replaces `dict` with the same strings.
+   */
+  load(data: Record<string, string>) {
+    const dict: Record<string, string> = {};
+    for (const [key, value] of Object.entries(data))
+      dict[key] = stripMarkup(value);
+    this.dict = dict;
+    this.resolveStringData(dict);
   }
 
   async getStr(msgctxt: string) {

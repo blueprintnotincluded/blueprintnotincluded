@@ -564,6 +564,74 @@ describe("BlueprintService", () => {
     });
   });
 
+  // The editor asks for its route's blueprint while the game database is
+  // still downloading, and opens it once the database is there.
+  describe("requestBlueprintEarly()", () => {
+    const response = {
+      id: "bp-1",
+      name: "Early",
+      nbRatings: 0,
+      rating: 0,
+      myRating: null,
+      data: { blueprintItems: [] },
+    };
+    const opened = (id: string) =>
+      new Promise<Blueprint | undefined>((resolve, reject) =>
+        service.getBlueprint(id).subscribe({ next: resolve, error: reject }),
+      );
+
+    it("sends the request at once and opens from its response", async () => {
+      mockHttp.get.mockReturnValue(of(response));
+      service.requestBlueprintEarly("bp-1");
+      expect(mockHttp.get).toHaveBeenCalledTimes(1);
+      expect(mockHttp.get.mock.calls[0][0]).toBe("/api/getblueprint/bp-1");
+      // Nothing is read into the service until the editor opens it
+      expect(service.name).not.toBe("Early");
+
+      expect(await opened("bp-1")).toBeInstanceOf(Blueprint);
+      expect(service.name).toBe("Early");
+      expect(mockHttp.get).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers one open only", async () => {
+      mockHttp.get.mockReturnValue(of(response));
+      service.requestBlueprintEarly("bp-1");
+      await opened("bp-1");
+      await opened("bp-1");
+      expect(mockHttp.get).toHaveBeenCalledTimes(2);
+    });
+
+    it("is not used for another blueprint, and does not outlive that open", async () => {
+      mockHttp.get.mockReturnValue(of(response));
+      service.requestBlueprintEarly("bp-1");
+      await opened("bp-2");
+      expect(mockHttp.get.mock.calls[1][0]).toBe("/api/getblueprint/bp-2");
+      await opened("bp-1");
+      expect(mockHttp.get).toHaveBeenCalledTimes(3);
+    });
+
+    it("is not used once discarded", async () => {
+      mockHttp.get.mockReturnValue(of(response));
+      service.requestBlueprintEarly("bp-1");
+      service.discardEarlyBlueprintRequest();
+      await opened("bp-1");
+      expect(mockHttp.get).toHaveBeenCalledTimes(2);
+    });
+
+    it("reports a missing blueprint when it is opened, without asking again", async () => {
+      const notFound = vi.fn();
+      service.subscribeNotFound(notFound);
+      mockHttp.get.mockReturnValue(throwError(() => ({ status: 404 })));
+      service.requestBlueprintEarly("gone");
+      expect(notFound).not.toHaveBeenCalled();
+
+      service.openBlueprintFromId("gone");
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(notFound).toHaveBeenCalledTimes(1);
+      expect(mockHttp.get).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("openBlueprintFromId()", () => {
     it("calls replaceState with /b/<id>", () => {
       mockHttp.get.mockReturnValue(

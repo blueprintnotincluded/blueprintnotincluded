@@ -1,53 +1,37 @@
-import { TestBed } from "@angular/core/testing";
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-} from "@angular/common/http/testing";
-import {
-  provideHttpClient,
-  withInterceptorsFromDi,
-} from "@angular/common/http";
-
 import { GameStringService } from "./game-string-service";
 
-const STRINGS_FILE = "assets/strings/strings.json";
-
 describe("GameStringService", () => {
-  let httpMock: HttpTestingController;
-
-  function setup() {
-    TestBed.configureTestingModule({
-      providers: [
-        GameStringService,
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting(),
-      ],
-    });
-    const service = TestBed.inject(GameStringService);
-    httpMock = TestBed.inject(HttpTestingController);
-    return service;
-  }
-
-  afterEach(() => {
-    httpMock?.verify();
-  });
+  const setup = () => new GameStringService();
 
   describe("getStr", () => {
     it("returns the value for a known key", async () => {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({ GREETING: "Hi" });
+      service.load({ GREETING: "Hi" });
       expect(await service.getStr("GREETING")).toBe("Hi");
     });
 
     it("returns undefined for an unknown key", async () => {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({ KNOWN: "Hi" });
+      service.load({ KNOWN: "Hi" });
       expect(await service.getStr("MISSING")).toBeUndefined();
     });
 
-    it("populates the public dict after the file loads", async () => {
+    it("waits for the strings to be loaded", async () => {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({ KEY: "Hi" });
+      let answered = false;
+      const answer = service.getStr("KEY").then((value) => {
+        answered = true;
+        return value;
+      });
+      await Promise.resolve();
+      expect(answered).toBe(false);
+      service.load({ KEY: "Hi" });
+      expect(await answer).toBe("Hi");
+    });
+
+    it("populates the public dict when the strings are loaded", async () => {
+      const service = setup();
+      service.load({ KEY: "Hi" });
       await service.getStr("KEY");
       expect(service.dict["KEY"]).toBe("Hi");
     });
@@ -56,7 +40,7 @@ describe("GameStringService", () => {
   describe("getStrOr", () => {
     it("prefers the game string when the key resolves", async () => {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({ GREETING: "Hi" });
+      service.load({ GREETING: "Hi" });
       expect(await service.getStrOr("GREETING", "fallback")).toBe("Hi");
     });
 
@@ -65,7 +49,7 @@ describe("GameStringService", () => {
     // caller assigned `undefined` over a perfectly good catalogue name.
     it("falls back to the catalogue name when the key is missing", async () => {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({ KNOWN: "Hi" });
+      service.load({ KNOWN: "Hi" });
       expect(await service.getStrOr("ABSENT", "SolidSplitter Mk.II")).toBe(
         "SolidSplitter Mk.II",
       );
@@ -75,7 +59,7 @@ describe("GameStringService", () => {
     // would put the raw markup on screen.
     it("strips markup from the fallback", async () => {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({});
+      service.load({});
       expect(
         await service.getStrOr(
           "STRINGS.BUILDINGS.PREFABS.MJSPLITTERMKIISOLID.NAME",
@@ -86,7 +70,7 @@ describe("GameStringService", () => {
 
     it("falls back when the key resolves to an empty string", async () => {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({ EMPTY: "" });
+      service.load({ EMPTY: "" });
       expect(await service.getStrOr("EMPTY", "Drain")).toBe("Drain");
     });
   });
@@ -94,7 +78,7 @@ describe("GameStringService", () => {
   describe("markup stripping", () => {
     async function strip(rawValue: string): Promise<string> {
       const service = setup();
-      httpMock.expectOne(STRINGS_FILE).flush({ K: rawValue });
+      service.load({ K: rawValue });
       return service.getStr("K");
     }
 

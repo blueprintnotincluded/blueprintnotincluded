@@ -141,11 +141,19 @@ run the single repeatable step:
 - The committed runtime DB artifact is the loose `database-2024.json` (readable diffs).
   The `database-2024-<hash>.zip` is a **gitignored** build derivative: the backend reads
   the JSON directly, the frontend regenerates the zip from it via `prebuild`/`prestart`
-  (`frontend/scripts/build-database-zip.js`). The name carries the JSON's SHA-256 so the
-  origin can serve it immutable for a year; the script writes that name into the
+  (`frontend/scripts/build-database-zip.js`). The name carries the SHA-256 of its contents
+  so the origin can serve it immutable for a year; the script writes that name into the
   **committed** `frontend/src/app/generated/database-zip.ts`, the import runs the script,
-  and a backend test fails when the constant and the JSON disagree. The converter emits
-  no `.zip` itself.
+  and a backend test fails when the constant and the contents disagree. The converter
+  emits no `.zip` itself.
+- **The editor's game strings travel in that zip**, as its `strings.json` entry: the
+  families of keys listed in `frontend/scripts/editor-strings.js` (about 2,200 of the
+  20,700 in `frontend/src/assets/strings/strings.json`, which stays the committed source
+  and is no longer fetched). The editor used to download the whole map, 525 KB, on every
+  load and wait for it. Code that reads a key from a new family through
+  `GameStringService` must add the family there, then run `npm run build:database-zip`
+  from `frontend/` and commit the new constant; `__tests__/asset-processing/editor-strings.test.ts`
+  fails on a `"STRINGS."` literal no family covers.
 - **Records leave their defaults out.** `buildings`, `uiSprites`, `elements` and
   `terrainFeatures` write a field only where it differs from a default fixed in lib
   (`BUILDING_DEFAULTS` etc.; `textureName`/`uiImage`/`kanimPrefix` derive from the id). The

@@ -202,6 +202,8 @@ export class ComponentBlueprintParentComponent
     this.blueprintService.subscribeImportError(this.onImportError);
     this.blueprintService.subscribeNotFound(this.onNotFound);
 
+    this.requestRouteBlueprintEarly();
+
     this.fetchDatabase().then(() => {
       if (!this.forceSize) {
         this.buildTool.oniItemsLoaded();
@@ -315,6 +317,37 @@ export class ComponentBlueprintParentComponent
   // A slot that cannot be resumed here is offered back, never silently
   // dropped: see offerUnsavedWork.
   private startEditor(routeId: string | null) {
+    try {
+      this.chooseStartingContent(routeId);
+    } finally {
+      // An early request nothing opened (the route changed while the database
+      // loaded) must not answer a later open with what the server said then.
+      this.blueprintService.discardEarlyBlueprintRequest();
+    }
+  }
+
+  // Ask for the route's blueprint while the game database downloads: the two
+  // are independent requests, and the blueprint used to wait for the database
+  // (and, before that, the string map) before it was even asked for. Skipped
+  // in the one case startEditor opens something else for a route id, the tab's
+  // own unsaved edits to the same blueprint. openBlueprintFromId picks the
+  // response up.
+  private requestRouteBlueprintEarly() {
+    const routeId: string | null = this.route.snapshot.params["id"] ?? null;
+    if (routeId == null) return;
+    if (!this.forceSize) {
+      const snapshot = this.unsavedWork.peek();
+      if (
+        snapshot != null &&
+        this.unsavedWork.owns(snapshot) &&
+        snapshot.id === routeId
+      )
+        return;
+    }
+    this.blueprintService.requestBlueprintEarly(routeId);
+  }
+
+  private chooseStartingContent(routeId: string | null) {
     if (this.forceSize) {
       if (routeId != null) this.blueprintService.openBlueprintFromId(routeId);
       return;
@@ -473,6 +506,13 @@ export class ComponentBlueprintParentComponent
           JSZip.loadAsync(data)
             .then((zipped) => {
               zipped.files["database.json"].async("text").then(async (text) => {
+                // The names for what the database lists travel in the same
+                // zip (frontend/scripts/editor-strings.js). They were a
+                // separate 525 KB download that start-up waited on.
+                this.gameStringService.load(
+                  JSON.parse(await zipped.files["strings.json"].async("text")),
+                );
+
                 // The file leaves default values out of its records; unpacked
                 // once here so this.database (the repack tools read it) holds
                 // full records too. The loaders below would fill them either way.

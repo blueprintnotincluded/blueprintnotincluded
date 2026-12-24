@@ -823,6 +823,14 @@ function writeEnglishStrings(strings: Record<string, string>, outBase: string): 
   console.log('---', changed ? 'wrote' : 'unchanged', path.normalize(stringsTarget), '---');
 }
 
+// The zip the editor fetches (frontend/scripts/build-database-zip.js): the
+// database JSON and the editor's game strings, under a name made from both.
+function regenerateDatabaseZip(): void {
+  execFileSync(process.execPath, [path.join(__dirname, '../../../frontend/scripts/build-database-zip.js')], {
+    stdio: 'inherit',
+  });
+}
+
 // Build-menu tab icons. OniExtract2024 #27 writes one PNG per buildMenuCategories entry
 // to export/category_icons/<categoryIcon>.png (its own folder: every file in ui_image/ is
 // checked against uiSpriteInfo.json). The site resolves a tab's icon as
@@ -898,6 +906,9 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
       return;
     }
     writeEnglishStrings(englishStrings, opts.out);
+    // The editor's share of the strings travels in the database zip, named by
+    // content: new strings are a new zip.
+    regenerateDatabaseZip();
     return;
   }
 
@@ -1943,14 +1954,13 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     console.log('---', changed ? 'wrote' : 'unchanged', path.normalize(target), '---');
   }
 
-  // The hashed zip name the frontend fetches lives in a committed generated file;
-  // regenerate it here so it lands in the same commit as the JSON it names.
-  execFileSync(process.execPath, [path.join(__dirname, '../../../frontend/scripts/build-database-zip.js')], {
-    stdio: 'inherit',
-  });
-
   // English game strings -> frontend only. Skipped when po_string.json is absent.
+  // Before the zip: the editor's share of them goes into it.
   if (hasPoStrings) writeEnglishStrings(englishStrings, opts.out);
+
+  // The hashed zip name the frontend fetches lives in a committed generated file;
+  // regenerate it here so it lands in the same commit as the files it names.
+  regenerateDatabaseZip();
 
   // Utility-overlay indicator PNGs -> the SpriteInfo image root (frontend/src/assets/images/).
   // SpriteInfo resolves textureName under assets/images/, not ui_image/, so the indicator
