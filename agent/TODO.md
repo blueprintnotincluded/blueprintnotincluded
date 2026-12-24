@@ -239,6 +239,52 @@ limiting is Cloudflare's job — do not add express-rate-limit.)
   a signed-in visitor's public requests `no-store`. Both need an audit of what reads the
   viewer (`myRating`, `ownedByMe` on the list) before changing.
 
+## Page weight (2026-12-23) — shipped on `research/perf-bottlenecks`
+
+A first visit to Discover, a blueprint's page and a 7,000-building blueprint in the editor,
+cold, summed: 31,752 KB before, 12,380 KB after, measured against a local production build
+(`scripts/perf/measure-pages.mjs`; method and every result in
+`research/perf-bottlenecks/research_log.md`). Server previews are byte-identical throughout.
+
+Shipped:
+
+- Previews load for the cards in view, and the details page hero is sized to its box.
+- Discover asks for 24 blueprints a page (`BROWSE_INCREMENT`); the fork list and category
+  sorts have indexes.
+- The editor draws from 128 px-per-cell lossless WebP renditions (`ui_canvas/`,
+  `connection_canvas/`, written by the import and `npm run icons:canvas`); the server
+  preview still reads `ui_image/`. Build-menu tabs use `category_thumb/`.
+- The editor's game strings travel inside the database zip, read with the browser's own
+  inflate; the blueprint is requested while the database loads; note markers are made when
+  first drawn.
+- A wire, pipe or tile gets a sprite only for the part it shows.
+- PIXI loads on the editor routes only; Google Analytics loads 2 s after the page; the
+  production build ships only the PrimeFlex and Font Awesome rules in use.
+
+At deploy:
+
+- **Run `npm run migrate:up`** (two index migrations, `20261223*`).
+- **Set `BROWSE_INCREMENT=24`** in production's and staging's `app.env` (the example file and
+  the local compose file carry it).
+- Analytics: a visit that ends within about 2 s of load is no longer counted.
+
+Open:
+
+- **The editor draws every frame** whether or not anything changed: 10.5 ms of script a
+  frame on the 7,000-building blueprint. The low frame rates in the December reports were
+  software WebGL in the test browser. Wants a five-second idle trace on a real GPU first;
+  `research/perf-bottlenecks/tools/idle-frames.mjs` is the measure, and the log's E011 entry
+  proposes an idle throttle before any draw-on-change work.
+- **Edge caching of API responses** (the entry under "Discover facet counts" above).
+- **A lazy editor route**, which needs the builder move and standalone components.
+- **Sentry `tracesSampleRate` is 1.0.** Read the page-load data it has collected before
+  lowering it.
+- `assets/strings/strings.json` still ships but nothing fetches it; the hand-kept editor art
+  (`icon-select.png` 43 KB, `gravitas_display1_manual.png` 32 KB, fetched at start for the
+  About dialog) was left alone.
+- The root `tsc -b` compiles `research/` into `build/research`; exclude it if the campaign
+  directory is merged.
+
 ## Future Technical Debt
 
 Code-review plans (2026-08-28, `spec/code-review-2026-08.md`, local). Items 1/2/8 shipped
