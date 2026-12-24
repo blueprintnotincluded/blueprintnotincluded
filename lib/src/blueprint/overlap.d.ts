@@ -5,5 +5,6 @@ export interface BlueprintOverlap {
     item: BlueprintItem;
     blockers: BlueprintItem[];
 }
+export declare function decidingBlocker(overlap: BlueprintOverlap): BlueprintItem;
 export declare function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[];
 //# sourceMappingURL=overlap.d.ts.map

@@ -29,9 +29,12 @@ import {
   OverlapKind,
   SpriteInfo,
   SpriteModifier,
+  decidingBlocker,
   findOverlaps,
 } from '../../../lib/index';
 import { BlueprintModel } from '../models/blueprint';
+import { BlueprintVersionModel } from '../models/blueprint-version';
+import { resolveCurrentData } from '../services/blueprint-version-service';
 import { parseBatchArgs, sampledCursor, describeScope } from './batch-sampling';
 
 dotenv.config();
@@ -54,6 +57,8 @@ function loadGameDatabase() {
   OniItem.init();
   OniItem.load(json.buildings);
 }
+
+const NO_SOURCE_FILE = 'none kept';
 
 const KINDS: OverlapKind[] = ['duplicate', 'samePrefab', 'differentPrefab', 'elementCell'];
 
@@ -86,6 +91,7 @@ async function run(limit: number | null, list: number) {
 
   await mongoose.connect(mongoUri);
   BlueprintModel.init();
+  BlueprintVersionModel.init();
 
   let processed = 0;
   let unreadable = 0;
@@ -93,8 +99,9 @@ async function run(limit: number | null, list: number) {
   const blueprintsByKind = new Map<string, number>();
   const itemsByKind = new Map<string, number>();
   const pairs = new Map<string, number>();
-  // Where the blueprint came from says where to look for the cause: a file
-  // carries what a game or a mod wrote, a site-built one what the editor let through.
+  // The format of the uploaded file the document still serves. A blueprint
+  // edited after its import loses it on the next save, so "none kept" is
+  // site-built blueprints and edited imports together, not proof of either.
   const bySource = new Map<string, number>();
   const totalBySource = new Map<string, number>();
   const byYear = new Map<string, number>();
@@ -103,7 +110,7 @@ async function run(limit: number | null, list: number) {
 
   for await (const doc of sampledCursor(BlueprintModel.model, { deletedAt: null }, limit)) {
     processed++;
-    const source = doc.rawSourceFormat ?? 'built on the site';
+    const source = doc.rawSourceFormat ?? NO_SOURCE_FILE;
     const year = doc.createdAt instanceof Date ? String(doc.createdAt.getUTCFullYear()) : 'unknown';
     bump(totalBySource, source);
     bump(totalByYear, year);
@@ -111,7 +118,9 @@ async function run(limit: number | null, list: number) {
     let blueprint: Blueprint;
     try {
       blueprint = new Blueprint();
-      blueprint.importFromMdb(doc.data as MdbBlueprint);
+      // What a visitor is shown: after a version restore that is the current
+      // version's data, not the copy cached on the blueprint.
+      blueprint.importFromMdb((await resolveCurrentData(doc)) as MdbBlueprint);
     } catch {
       unreadable++;
       continue;
@@ -131,7 +140,7 @@ async function run(limit: number | null, list: number) {
         pairs,
         overlap.kind == 'duplicate' || overlap.kind == 'elementCell'
           ? `${overlap.kind}: ${overlap.item.oniItem.id}`
-          : `${overlap.kind}: ${overlap.item.oniItem.id} on ${overlap.blockers[0].oniItem.id}`
+          : `${overlap.kind}: ${overlap.item.oniItem.id} on ${decidingBlocker(overlap).oniItem.id}`
       );
     }
     for (const kind of kinds.keys()) bump(blueprintsByKind, kind);
@@ -158,9 +167,9 @@ async function run(limit: number | null, list: number) {
     console.log(
       `  ${kind.padEnd(16)} ${String(blueprintsByKind.get(kind) ?? 0).padStart(6)} / ${itemsByKind.get(kind) ?? 0}`
     );
-  console.log('\nBy origin (with an overlap / all):');
+  console.log('\nBy source file kept (with an overlap / all):');
   for (const [source, total] of totalBySource)
-    console.log(`  ${source.padEnd(20)} ${bySource.get(source) ?? 0} / ${total}`);
+    console.log(`  ${source.padEnd(12)} ${bySource.get(source) ?? 0} / ${total}`);
   console.log('\nBy year created (with an overlap / all):');
   for (const [year, total] of [...totalByYear.entries()].sort())
     console.log(`  ${year}  ${byYear.get(year) ?? 0} / ${total}`);
