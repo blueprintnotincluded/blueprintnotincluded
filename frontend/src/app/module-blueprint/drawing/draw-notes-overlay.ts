@@ -78,6 +78,19 @@ export class DrawNotesOverlay {
     this.graphics.clear();
   }
 
+  // Ask for the marker images these notes use without drawing them. For the
+  // editor while its note layer is hidden: an export draws the notes all the
+  // same, and captures its picture at once, so a marker first asked for then
+  // would be missing from it.
+  private requestedFor: BniWorldNote[] | null = null;
+  requestMarkers(notes: BniWorldNote[] | null | undefined) {
+    if (notes == null || notes === this.requestedFor) return;
+    this.requestedFor = notes;
+    const resolve = (tag: number) => BuildableElement.getElementByTag(tag);
+    for (const note of notes)
+      markerTexture(this.drawPixi, noteMarkerSprite(note, resolve));
+  }
+
   draw(
     notes: BniWorldNote[] | null | undefined,
     camera: CameraService,

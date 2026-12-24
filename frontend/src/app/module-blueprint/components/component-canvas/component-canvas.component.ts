@@ -1639,9 +1639,10 @@ export class ComponentCanvasComponent
       // than anywhere near what gets stored or exported — and only in the
       // live editor, so a hidden layer never silently omits itself from an
       // export.
-      if (!this.forceSize && !this.worldNoteService.visible)
+      if (!this.forceSize && !this.worldNoteService.visible) {
         this.drawNotesOverlay.clear();
-      else
+        this.drawNotesOverlay.requestMarkers(this.blueprint.worldNotes);
+      } else
         this.drawNotesOverlay.draw(
           this.blueprint.worldNotes,
           this.cameraService,

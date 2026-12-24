@@ -531,17 +531,24 @@ export class BlueprintService implements IObsBlueprintChange {
   // building ids against the database, so that still happens in getBlueprint,
   // when the editor opens it. Held as a promise so that a failure (a 404) is
   // kept and reported at that point too, not asked for twice.
+  // The url is kept because it carries the content locale, which the account's
+  // preference can change while the database loads: a response asked for in
+  // another locale has the wrong title and is not reused.
   private earlyBlueprintRequest: {
-    id: string;
+    url: string;
     response: Promise<BlueprintResponse>;
   } | null = null;
+
+  private blueprintUrl(id: string) {
+    return this.contentLocale.appendToUrl(`/api/getblueprint/${id}`);
+  }
 
   requestBlueprintEarly(id: string) {
     const response = firstValueFrom(this.requestBlueprint(id));
     // Whoever opens it handles the failure; this only keeps an unopened one
     // from being reported as an unhandled rejection.
     response.catch(() => undefined);
-    this.earlyBlueprintRequest = { id, response };
+    this.earlyBlueprintRequest = { url: this.blueprintUrl(id), response };
   }
 
   discardEarlyBlueprintRequest() {
@@ -552,7 +559,7 @@ export class BlueprintService implements IObsBlueprintChange {
     // Token is optional but required to open your own drafts — the backend
     // 404s draft blueprints for anonymous viewers
     return this.http.get<BlueprintResponse>(
-      this.contentLocale.appendToUrl(`/api/getblueprint/${id}`),
+      this.blueprintUrl(id),
       this.authService.isLoggedIn()
         ? {
             headers: {
@@ -567,7 +574,9 @@ export class BlueprintService implements IObsBlueprintChange {
     const early = this.earlyBlueprintRequest;
     this.earlyBlueprintRequest = null;
     const response$ =
-      early?.id === id ? from(early.response) : this.requestBlueprint(id);
+      early?.url === this.blueprintUrl(id)
+        ? from(early.response)
+        : this.requestBlueprint(id);
     const request = response$.pipe(
       map((response: BlueprintResponse) => {
         if (response.data) {

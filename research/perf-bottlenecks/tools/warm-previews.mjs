@@ -11,8 +11,11 @@ const get = async p => {
 const ids = new Set([LARGE]);
 // Discover's default list, first two pages at any page size up to 100, and the
 // details page's related list.
-const list = await (await get('/api/getblueprints?sort=trending')).json();
-for (const b of list.blueprints) ids.add(b.id);
+// The endpoint answers one page a request; the second starts where the first ended.
+const first = (await (await get('/api/getblueprints?sort=trending')).json()).blueprints;
+const second = (await (await get(`/api/getblueprints?sort=trending&skip=${first.length}`)).json())
+  .blueprints;
+for (const b of [...first, ...second]) ids.add(b.id);
 const related = await (await get(`/api/blueprints/${LARGE}/related`)).json();
 for (const b of related.blueprints || related.related || related) if (b && b.id) ids.add(b.id);
 let rendered = 0;

@@ -30,6 +30,8 @@ export declare class DrawPart {
     get visible(): boolean;
     set visible(value: boolean);
     private standingIn;
+    get isStandingIn(): boolean;
+    private releaseStandIn;
     /**
      * Keep this part's sprite on screen, though the part is no longer the one
      * shown, until `baseTexture` has loaded. For the editor: a wire whose
@@ -37,8 +39,14 @@ export declare class DrawPart {
      * the image for that is fetched then. Without this the wire would vanish
      * for the length of the request. A texture that is already loaded, as every
      * texture is in the server's renderer, changes nothing.
+     *
+     * One texture at a time: a second call stops waiting for the first, so an
+     * image that was superseded cannot end the stand-in for the one that
+     * replaced it. Returns whether the part is standing in.
      */
-    standInUntilLoaded(baseTexture: any): void;
+    standInUntilLoaded(baseTexture: any): boolean;
+    /** Back to showing only when it is the shown part. */
+    stopStandingIn(): void;
     onShown: (() => void) | null;
     isReady: boolean;
     constructor();

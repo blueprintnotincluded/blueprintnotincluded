@@ -70,7 +70,9 @@ export class GameStringService {
   private stringData = new Promise<Record<string, string>>((resolve) => {
     this.resolveStringData = resolve;
   });
-  public dict!: Record<string, string>;
+  // Empty until the database zip has been read: the temperature legend reads
+  // it from a template that can render before then.
+  public dict: Record<string, string> = {};
 
   /**
    * Take the string map out of the database zip. `getStr` and `getStrOr` wait

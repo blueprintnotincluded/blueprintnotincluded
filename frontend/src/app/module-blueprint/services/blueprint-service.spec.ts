@@ -610,6 +610,24 @@ describe("BlueprintService", () => {
       expect(mockHttp.get).toHaveBeenCalledTimes(3);
     });
 
+    it("is not used when the content locale changed since it was sent", async () => {
+      mockHttp.get.mockReturnValue(of(response));
+      service.requestBlueprintEarly("bp-1");
+      // The account's preference arrived while the database was loading
+      mockContentLocale.appendToUrl.mockImplementation(
+        (url: string) => url + "?contentLocale=ru",
+      );
+      try {
+        await opened("bp-1");
+        expect(mockHttp.get).toHaveBeenCalledTimes(2);
+        expect(mockHttp.get.mock.calls[1][0]).toBe(
+          "/api/getblueprint/bp-1?contentLocale=ru",
+        );
+      } finally {
+        mockContentLocale.appendToUrl.mockImplementation((url: string) => url);
+      }
+    });
+
     it("is not used once discarded", async () => {
       mockHttp.get.mockReturnValue(of(response));
       service.requestBlueprintEarly("bp-1");

@@ -5,12 +5,34 @@ import fs from 'node:fs';
 const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const median = a => {
   const s = [...a].sort((x, y) => x - y);
-  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null;
+  return s.length
+    ? s.length % 2
+      ? s[(s.length - 1) / 2]
+      : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
+    : null;
 };
-const cold = c => data.loads.filter(l => l.case === c && l.cache === 'cold' && !l.timedOut && !l.failedDocument);
+// An editor load whose blueprint never drew, or whose art never all arrived,
+// downloaded less than a working one: it must not count as an improvement.
+const drew = l =>
+  l.case !== 'editor-large' ||
+  (l.timings?.firstBlueprintFrame != null && l.timings?.artComplete != null);
+const cold = c =>
+  data.loads.filter(
+    l => l.case === c && l.cache === 'cold' && !l.timedOut && !l.failedDocument && drew(l)
+  );
 const kb = c => median(cold(c).map(l => l.transfer / 1024));
-const t = (c, k) => median(cold(c).map(l => l.timings?.[k]).filter(x => x != null));
-const pick = (c, f) => median(cold(c).map(f).filter(x => x != null));
+const t = (c, k) =>
+  median(
+    cold(c)
+      .map(l => l.timings?.[k])
+      .filter(x => x != null)
+  );
+const pick = (c, f) =>
+  median(
+    cold(c)
+      .map(f)
+      .filter(x => x != null)
+  );
 const cases = ['discover', 'details', 'editor-large'];
 const per = Object.fromEntries(cases.map(c => [c, kb(c)]));
 if (cases.some(c => per[c] == null)) {
@@ -20,7 +42,12 @@ if (cases.some(c => per[c] == null)) {
 const r = x => (x == null ? null : Math.round(x));
 const out = {
   metric_kb: r(cases.reduce((s, c) => s + per[c], 0)),
-  discover: { kb: r(per.discover), requests: pick('discover', l => l.requests.total), lcp: t('discover', 'lcp'), load: t('discover', 'load') },
+  discover: {
+    kb: r(per.discover),
+    requests: pick('discover', l => l.requests.total),
+    lcp: t('discover', 'lcp'),
+    load: t('discover', 'load'),
+  },
   details: { kb: r(per.details), lcp: t('details', 'lcp') },
   'editor-large': {
     kb: r(per['editor-large']),
