@@ -1,5 +1,5 @@
 {
-  "exclude": ["frontend", "build"],
+  "exclude": ["frontend", "build", "research"],
   "compilerOptions": {
     /* Basic Options */
     // "incremental": true,                   /* Enable incremental compilation */

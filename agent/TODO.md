@@ -282,8 +282,6 @@ Open:
 - `assets/strings/strings.json` still ships but nothing fetches it; the hand-kept editor art
   (`icon-select.png` 43 KB, `gravitas_display1_manual.png` 32 KB, fetched at start for the
   About dialog) was left alone.
-- The root `tsc -b` compiles `research/` into `build/research`; exclude it if the campaign
-  directory is merged.
 
 ## Future Technical Debt
 
