@@ -164,3 +164,15 @@ Target met at E005 (15,415 KB against 15,900) and the campaign continues. The go
 **Constraints:** gate ok (backend 1,803 / 2 known; lint ok; frontend 1,739).
 **Reading:** of the large load's 9,762 KB, 7,308 is still canvas art. About 2,400 KB of that is connection sprites, 16 masks a type whether drawn or not: E010 is now the largest item left for bytes. The empty editor's 915 KB of "other images" in 50 files is E007's subject.
 **Queue:** moved E010 ahead of E008/E009 (it is worth more bytes than both).
+
+## 2026-12-23 18:08 · E007 · Report #13: category icons at display size · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 13831 · best before 14103 · baseline 31752 · target ≤ 15900 · commit `2ca285ae`
+
+**Change:** `icon-thumbnails.ts` writes `frontend/src/assets/category_thumb/<categoryIcon>.webp` (longest side 128 px, the same renderer as `ui_thumb`) for the build menu's 16 tab icons, named from the database. `BuildMenuCategory.categoryThumbUrl` is what the tabs bind; `DrawHelpers.getOverlayUrl` (only the export dialog's overlay list uses it, 20 px high) returns the same thumbnails. In the import, `icons:thumbs`, the asset-version table, tests, CLAUDE.md.
+**Measured:** 3 cold runs, identical bytes. Editor-large 9,762 -> 9,490 KB, empty editor 2,400 -> 2,127 KB (-272 each; the report's estimate was about -300). The 16 thumbnails are 66 KB against 345 KB. Metric 14,103 -> **13,831 KB**.
+**First attempt** (tabs only) saved 133 KB and added 6 requests: the export dialog's overlay list fetched six of the same PNGs at start-up through a second helper. Both now use the thumbnails.
+**Visible change:** full-window screenshots of the empty editor at pixel ratio 1 and 2, before and after (runs/E007/shots; the tool is deterministic). Pixels differ only inside the tab column (x 24-53, y 124-844 at ratio 1): 0.4% of values, mean difference 7 of 255 where they differ. At 5x magnification (pair-tabs-dpr1.png) the icons read the same; the new ones are slightly smoother, because the browser was shrinking 272 px to 33 in one step. Lossy WebP at quality 85, as the building thumbnails beside them already are. Kept; one for Kevin's eye.
+**Constraints:** gate ok (backend 1,808 / 2 known; lint ok; frontend 1,739).
+**Found on the way:** the empty editor still loads 643 KB of "other images" in 50 files. About 400 KB of it is the 25 note-marker textures (256 px PNGs), which `DrawNotesOverlay` requests when the canvas starts, notes or no notes. Queued as E018. The rest: `icon-select.png` 43 KB shown at 30 px, `gravitas_display1_manual.png` 32 KB (About dialog, fetched at start), `icon-scissors.png` 16 KB, `logo.png` 13 KB shown at 32 px. Hand-kept site art; left alone, listed for the report.
+**Also:** `measure-pages.mjs` counts `category_thumb/` and `skin_thumb/` as thumbnails in its by-type table (labels only).
