@@ -4,14 +4,14 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { ASSET_VERSIONS } from '../../lib/src/generated/asset-versions';
-import { assetVersionFor, versionedAssetUrl } from '../../lib/src/asset-url';
+import { assetVersionFor, canvasArtUrl, versionedAssetUrl } from '../../lib/src/asset-url';
 
 // frontend/scripts/build-asset-versions.js hashes each art directory and commits
 // the table in lib/src/generated/asset-versions.ts; the editor puts the hash in
 // its art urls and the server serves a url whose hash matches immutable for a
 // year. The table must move with the art, or a changed icon keeps its old url
-// and the old file stays in every cache. `npm run import:2024`, `icons:thumbs`
-// and `icons:parts` regenerate it; so does `npm run build:asset-versions` from
+// and the old file stays in every cache. `npm run import:2024`, `icons:thumbs`,
+// `icons:canvas` and `icons:parts` regenerate it; so does `npm run build:asset-versions` from
 // frontend/ after any hand edit under frontend/src/assets.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const generator = require('../../frontend/scripts/build-asset-versions.js');
@@ -80,6 +80,12 @@ describe('Asset versions', () => {
       );
     });
 
+    it('versions the editor renditions of the flat icons', () => {
+      expect(versionedAssetUrl(canvasArtUrl('assets/ui_image/Tile.png'))).to.equal(
+        `assets/ui_canvas/Tile.webp?v=${ASSET_VERSIONS.ui_canvas}`
+      );
+    });
+
     it('leaves every other url alone', () => {
       for (const url of [
         'assets/strings/strings.json',
@@ -94,6 +100,30 @@ describe('Asset versions', () => {
         expect(versionedAssetUrl(url), url).to.equal(url);
       expect(versionedAssetUrl(null)).to.equal(null);
       expect(versionedAssetUrl(undefined)).to.equal(undefined);
+    });
+  });
+
+  describe('canvasArtUrl', () => {
+    it('swaps a flat icon for its editor rendition', () => {
+      expect(canvasArtUrl('assets/ui_image/Tile.png')).to.equal('assets/ui_canvas/Tile.webp');
+      expect(canvasArtUrl('/assets/ui_image/Algae Terrarium.png')).to.equal(
+        '/assets/ui_canvas/Algae Terrarium.webp'
+      );
+    });
+
+    it('leaves every other url alone', () => {
+      for (const url of [
+        'assets/ui_thumb/Tile.webp',
+        'assets/connection_sprites/Wire/15.png',
+        'assets/icon_parts/FirePole/top.png',
+        'assets/images/ui/icon_category_farm.png',
+        'assets/ui_image/Tile.png?v=already',
+        'assets/ui_image/sub/Tile.png',
+        'https://example.com/assets/ui_image/Tile.png',
+        'data:image/png;base64,AAAA',
+        '',
+      ])
+        expect(canvasArtUrl(url), url).to.equal(url);
     });
   });
 });

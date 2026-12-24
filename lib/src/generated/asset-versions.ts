@@ -8,6 +8,7 @@ export const ASSET_VERSIONS: Readonly<Record<string, string>> = {
   images: '815e3f8983',
   skin_image: '996c31c574',
   skin_thumb: 'a60bdb99de',
+  ui_canvas: '6c05f95722',
   ui_image: '09e2e23050',
   ui_thumb: '2a90f2e2b7',
 };
