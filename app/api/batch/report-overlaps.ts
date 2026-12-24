@@ -1,0 +1,184 @@
+// Report: which stored blueprints hold buildings the game could not, i.e. two
+// occupants of one cell on one object layer (two liquid pipes on a cell, a
+// pump standing in a battery). Read-only; there is no write mode.
+//
+// Usage:
+//   ts-node app/api/batch/report-overlaps.ts [--limit N] [--list N]
+//
+// --limit N reads a random sample of N documents (see batch-sampling.ts).
+// --list N prints the N blueprints with the most overlaps (default 20).
+//
+// The detector is lib's findOverlaps, over the same parse the editor and the
+// preview worker use, so what is counted is what a visitor is shown. Buildings
+// the database does not know (mods) are dropped by that parse and not judged.
+// In the deploy image run the compiled output instead:
+//   cd /bpni/build && node app/api/batch/report-overlaps.js [--limit N]
+
+import * as fs from 'fs';
+import * as path from 'path';
+import * as mongoose from 'mongoose';
+import * as dotenv from 'dotenv';
+import {
+  Blueprint,
+  BuildableElement,
+  BuildMenuCategory,
+  BuildMenuItem,
+  ImageSource,
+  MdbBlueprint,
+  OniItem,
+  OverlapKind,
+  SpriteInfo,
+  SpriteModifier,
+  findOverlaps,
+} from '../../../lib/index';
+import { BlueprintModel } from '../models/blueprint';
+import { parseBatchArgs, sampledCursor, describeScope } from './batch-sampling';
+
+dotenv.config();
+
+// Same bootstrap as app.ts: OniItem.load needs the static tables populated.
+function loadGameDatabase() {
+  const dbPath = path.resolve(__dirname, '../../../assets/database/database-2024.json');
+  const json = JSON.parse(fs.readFileSync(dbPath, 'utf8'));
+  ImageSource.init();
+  BuildableElement.init();
+  BuildableElement.load(json.elements);
+  BuildMenuCategory.init();
+  BuildMenuCategory.load(json.buildMenuCategories);
+  BuildMenuItem.init();
+  BuildMenuItem.load(json.buildMenuItems);
+  SpriteInfo.init();
+  SpriteInfo.load(json.uiSprites);
+  SpriteModifier.init();
+  SpriteModifier.load(json.spriteModifiers);
+  OniItem.init();
+  OniItem.load(json.buildings);
+}
+
+const KINDS: OverlapKind[] = ['duplicate', 'samePrefab', 'differentPrefab', 'elementCell'];
+
+function bump(map: Map<string, number>, key: string, by: number = 1) {
+  map.set(key, (map.get(key) ?? 0) + by);
+}
+
+function top(map: Map<string, number>, count: number): string {
+  const lines = [...map.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, count)
+    .map(([key, value]) => `  ${String(value).padStart(7)}  ${key}`);
+  return lines.length > 0 ? lines.join('\n') : '  none';
+}
+
+function listSize(argv: string[]): number {
+  const index = argv.indexOf('--list');
+  if (index == -1) return 20;
+  const value = Number(argv[index + 1]);
+  if (!Number.isInteger(value) || value < 0)
+    throw new Error(`--list must be a non-negative integer (got '${argv[index + 1] ?? ''}')`);
+  return value;
+}
+
+async function run(limit: number | null, list: number) {
+  loadGameDatabase();
+
+  const mongoUri = process.env.DB_URI;
+  if (!mongoUri) throw new Error('DB_URI not set in environment');
+
+  await mongoose.connect(mongoUri);
+  BlueprintModel.init();
+
+  let processed = 0;
+  let unreadable = 0;
+  let affected = 0;
+  const blueprintsByKind = new Map<string, number>();
+  const itemsByKind = new Map<string, number>();
+  const pairs = new Map<string, number>();
+  // Where the blueprint came from says where to look for the cause: a file
+  // carries what a game or a mod wrote, a site-built one what the editor let through.
+  const bySource = new Map<string, number>();
+  const totalBySource = new Map<string, number>();
+  const byYear = new Map<string, number>();
+  const totalByYear = new Map<string, number>();
+  const worst: { id: string; name: string; items: number; overlaps: number; kinds: string }[] = [];
+
+  for await (const doc of sampledCursor(BlueprintModel.model, { deletedAt: null }, limit)) {
+    processed++;
+    const source = doc.rawSourceFormat ?? 'built on the site';
+    const year = doc.createdAt instanceof Date ? String(doc.createdAt.getUTCFullYear()) : 'unknown';
+    bump(totalBySource, source);
+    bump(totalByYear, year);
+
+    let blueprint: Blueprint;
+    try {
+      blueprint = new Blueprint();
+      blueprint.importFromMdb(doc.data as MdbBlueprint);
+    } catch {
+      unreadable++;
+      continue;
+    }
+
+    const overlaps = findOverlaps(blueprint.blueprintItems);
+    if (overlaps.length == 0) continue;
+
+    affected++;
+    bump(bySource, source);
+    bump(byYear, year);
+    const kinds = new Map<string, number>();
+    for (const overlap of overlaps) {
+      bump(kinds, overlap.kind);
+      bump(itemsByKind, overlap.kind);
+      bump(
+        pairs,
+        overlap.kind == 'duplicate' || overlap.kind == 'elementCell'
+          ? `${overlap.kind}: ${overlap.item.oniItem.id}`
+          : `${overlap.kind}: ${overlap.item.oniItem.id} on ${overlap.blockers[0].oniItem.id}`
+      );
+    }
+    for (const kind of kinds.keys()) bump(blueprintsByKind, kind);
+    worst.push({
+      id: String(doc._id),
+      name: doc.name,
+      items: blueprint.blueprintItems.length,
+      overlaps: overlaps.length,
+      kinds: KINDS.filter(kind => kinds.has(kind))
+        .map(kind => `${kind} ${kinds.get(kind)}`)
+        .join(', '),
+    });
+  }
+
+  const share = (part: number, whole: number) =>
+    whole == 0 ? '0%' : `${((100 * part) / whole).toFixed(1)}%`;
+
+  console.log(describeScope(limit, true));
+  console.log(
+    `Blueprints read: ${processed}, with an overlap: ${affected} (${share(affected, processed)}), unreadable: ${unreadable}`
+  );
+  console.log('\nBy kind (blueprints / items):');
+  for (const kind of KINDS)
+    console.log(
+      `  ${kind.padEnd(16)} ${String(blueprintsByKind.get(kind) ?? 0).padStart(6)} / ${itemsByKind.get(kind) ?? 0}`
+    );
+  console.log('\nBy origin (with an overlap / all):');
+  for (const [source, total] of totalBySource)
+    console.log(`  ${source.padEnd(20)} ${bySource.get(source) ?? 0} / ${total}`);
+  console.log('\nBy year created (with an overlap / all):');
+  for (const [year, total] of [...totalByYear.entries()].sort())
+    console.log(`  ${year}  ${byYear.get(year) ?? 0} / ${total}`);
+  console.log('\nMost common overlaps (items):');
+  console.log(top(pairs, 30));
+  if (list > 0) {
+    console.log(`\nBlueprints with the most overlaps (up to ${list}):`);
+    for (const entry of worst.sort((a, b) => b.overlaps - a.overlaps).slice(0, list))
+      console.log(
+        `  ${entry.id}  ${entry.overlaps} of ${entry.items} items  (${entry.kinds})  ${entry.name}`
+      );
+  }
+
+  await mongoose.disconnect();
+}
+
+const { limit } = parseBatchArgs(process.argv);
+run(limit, listSize(process.argv)).catch(err => {
+  console.error(err);
+  process.exit(1);
+});

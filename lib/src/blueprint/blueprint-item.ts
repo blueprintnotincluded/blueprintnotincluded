@@ -723,13 +723,20 @@ export class BlueprintItem {
       this.scale
     );
 
+    // A rotation goes through sin and cos, which leave a corner at 6e-17
+    // where 0 is meant. Next to any other coordinate that is absorbed, but on
+    // the row or column 0 it survives, and the cell loop below then stops one
+    // short: a 2x2 building turned 270 degrees at y = 0 registered two of its
+    // four cells, so the Build tool let another building stand in the rest.
+    const snap = (value: number) =>
+      Math.abs(value - Math.round(value)) < 1e-6 ? Math.round(value) : value;
     this.topLeft = new Vector2(
-      flippedTopLeft.x < flippedBottomRight.x ? flippedTopLeft.x : flippedBottomRight.x,
-      flippedTopLeft.y > flippedBottomRight.y ? flippedTopLeft.y : flippedBottomRight.y
+      snap(Math.min(flippedTopLeft.x, flippedBottomRight.x)),
+      snap(Math.max(flippedTopLeft.y, flippedBottomRight.y))
     );
     this.bottomRight = new Vector2(
-      flippedTopLeft.x > flippedBottomRight.x ? flippedTopLeft.x : flippedBottomRight.x,
-      flippedTopLeft.y < flippedBottomRight.y ? flippedTopLeft.y : flippedBottomRight.y
+      snap(Math.max(flippedTopLeft.x, flippedBottomRight.x)),
+      snap(Math.min(flippedTopLeft.y, flippedBottomRight.y))
     );
 
     this.tileIndexes = [];

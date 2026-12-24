@@ -116,6 +116,7 @@ bin/compose.sh production exec app npm run derive-search:dry-run
 bin/compose.sh production exec app npm run avatars:smoke
 bin/compose.sh production exec app npm run avatars:seed-batch -- --count 10
 bin/compose.sh production exec app npm run derive-metadata:dry-run
+bin/compose.sh production exec app npm run report-overlaps -- --limit 500
 bin/compose.sh production run --rm --no-deps app npm run backfill-previews   # own container, own memory limit
 ```
 
