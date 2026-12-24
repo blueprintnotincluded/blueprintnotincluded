@@ -8,11 +8,14 @@ import {
   CANVAS_MAX_PX_PER_CELL,
   CellSizes,
   DATABASE_PATH,
+  FRONTEND_CONNECTION_CANVAS_DIR,
+  FRONTEND_CONNECTION_SPRITES_DIR,
   FRONTEND_UI_CANVAS_DIR,
   FRONTEND_UI_IMAGE_DIR,
   canvasArtScale,
   cellSizesFromDatabase,
   syncCanvasArt,
+  syncLosslessRenditions,
 } from '../../app/api/batch/canvas-art';
 
 describe('Editor canvas art (ui_canvas)', function () {
@@ -122,6 +125,32 @@ describe('Editor canvas art (ui_canvas)', function () {
     });
   });
 
+  describe('syncLosslessRenditions', () => {
+    it('mirrors a tree of sprites pixel for pixel, and prunes with it', async () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'connection-canvas-'));
+      const src = path.join(root, 'connection_sprites');
+      const dest = path.join(root, 'connection_canvas');
+      for (const dir of ['Wire', 'Tile']) {
+        fs.mkdirSync(path.join(src, dir), { recursive: true });
+        const raw = Buffer.alloc(192 * 192 * 4);
+        for (let i = 0; i < raw.length; i++) raw[i] = (i * 40503 + dir.length) & 0xff;
+        for (let i = 3; i < raw.length; i += 4) raw[i] = Math.max(raw[i], 1);
+        await sharp(raw, { raw: { width: 192, height: 192, channels: 4 } })
+          .png()
+          .toFile(path.join(src, dir, '15.png'));
+      }
+
+      expect(await syncLosslessRenditions(src, dest, 2)).to.include({ written: 2, removed: 0, scaled: 0 });
+      const source = await sharp(path.join(src, 'Wire', '15.png')).raw().toBuffer();
+      const copy = await sharp(path.join(dest, 'Wire', '15' + CANVAS_ART_EXT)).raw().toBuffer();
+      expect(copy.equals(source), 'the same pixels').to.equal(true);
+
+      fs.rmSync(path.join(src, 'Tile'), { recursive: true });
+      expect(await syncLosslessRenditions(src, dest, 2)).to.include({ written: 0, unchanged: 1, removed: 1 });
+      expect(fs.readdirSync(dest)).to.deep.equal(['Wire']);
+    });
+  });
+
   // The committed set. The editor's canvas loads these and nothing else for a
   // flat icon, so an icon without its rendition is a building that never
   // draws: regenerate with `npm run icons:canvas` (or `import:2024`).
@@ -141,6 +170,22 @@ describe('Editor canvas art (ui_canvas)', function () {
       const stray = renditions.filter(n => !icons.includes(n));
       expect(missing, 'icons without a rendition (run npm run icons:canvas)').to.deep.equal([]);
       expect(stray, 'renditions without an icon (run npm run icons:canvas)').to.deep.equal([]);
+    });
+
+    it('cover exactly the connection sprites, at the same size', async () => {
+      const dirs = fs.readdirSync(FRONTEND_CONNECTION_SPRITES_DIR).sort();
+      expect(dirs.length).to.be.greaterThan(20);
+      expect(fs.readdirSync(FRONTEND_CONNECTION_CANVAS_DIR).sort(), 'run npm run icons:canvas').to.deep.equal(dirs);
+      for (const dir of dirs) {
+        const sprites = names(path.join(FRONTEND_CONNECTION_SPRITES_DIR, dir), '.png');
+        const copies = names(path.join(FRONTEND_CONNECTION_CANVAS_DIR, dir), CANVAS_ART_EXT);
+        expect(copies, `${dir} (run npm run icons:canvas)`).to.deep.equal(sprites);
+        // One a directory is enough to catch a copy made from other art.
+        const name = sprites[sprites.length - 1];
+        const source = await sharp(path.join(FRONTEND_CONNECTION_SPRITES_DIR, dir, name + '.png')).metadata();
+        const copy = await sharp(path.join(FRONTEND_CONNECTION_CANVAS_DIR, dir, name + CANVAS_ART_EXT)).metadata();
+        expect([copy.width, copy.height], `${dir}/${name}`).to.deep.equal([source.width, source.height]);
+      }
     });
 
     it('are the size the current database and art call for', async () => {

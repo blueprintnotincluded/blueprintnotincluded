@@ -35,15 +35,22 @@ export function versionedAssetUrl(url: string | null | undefined): string | null
 }
 
 const FLAT_ICON = /^(\/?assets\/)ui_image\/([^/?]+)\.png$/;
+const CONNECTION_SPRITE = /^(\/?assets\/)connection_sprites\/([^/?]+\/[^/?]+)\.png$/;
 
 /**
- * The editor's rendition of a flat icon: `assets/ui_image/<name>.png` becomes
- * `assets/ui_canvas/<name>.webp`, the same art capped at the 128 px per cell
- * the canvas can draw (app/api/batch/canvas-art.ts). Any other url comes back
- * unchanged. Only the browser's canvas calls it (DrawPixi): the server preview
- * draws from the full art, which is why `flatIconUrl` itself does not change.
+ * The editor's rendition of a piece of game art (app/api/batch/canvas-art.ts):
+ * `assets/ui_image/<name>.png` becomes `assets/ui_canvas/<name>.webp`, the same
+ * art capped at the 128 px per cell the canvas can draw, and
+ * `assets/connection_sprites/<id>/<mask>.png` becomes
+ * `assets/connection_canvas/<id>/<mask>.webp`, the same pixels in a smaller
+ * file. Any other url comes back unchanged. Only the browser's canvas calls it
+ * (DrawPixi): the server preview draws from the full art, which is why the
+ * helpers that build these urls do not change.
  */
 export function canvasArtUrl(url: string): string {
-  const match = FLAT_ICON.exec(url);
-  return match == null ? url : `${match[1]}ui_canvas/${match[2]}.webp`;
+  const icon = FLAT_ICON.exec(url);
+  if (icon != null) return `${icon[1]}ui_canvas/${icon[2]}.webp`;
+  const sprite = CONNECTION_SPRITE.exec(url);
+  if (sprite != null) return `${sprite[1]}connection_canvas/${sprite[2]}.webp`;
+  return url;
 }

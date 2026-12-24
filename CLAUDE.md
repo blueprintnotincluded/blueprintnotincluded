@@ -116,7 +116,10 @@ run the single repeatable step:
   14.8 MB of full-size art before. `DrawPixi` swaps the url (`canvasArtUrl`); the server
   preview still draws from `ui_image/`. `npm run icons:canvas` regenerates them alone; a test
   fails when a rendition is missing or the wrong size. Raise `CANVAS_MAX_PX_PER_CELL` before
-  letting the canvas draw denser than 128 px per cell.
+  letting the canvas draw denser than 128 px per cell. The same step writes
+  `connection_canvas/<id>/<mask>.webp` for every connection sprite: the same pixels (they
+  are already at or under 128 px per cell) as lossless WebP, about 30% smaller, and likewise
+  what the editor's canvas loads in place of `connection_sprites/`.
 - **Art urls carry a content version.** Art keeps its file names across imports, so the
   browser asks for `assets/<dir>/<file>?v=<hash>`, where `<hash>` covers the whole directory
   (`lib/src/generated/asset-versions.ts`, written by `frontend/scripts/build-asset-versions.js`).
