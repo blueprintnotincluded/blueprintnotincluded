@@ -9,7 +9,7 @@ import {
 } from "@angular/core";
 // Library imports
 import { ActivatedRoute, Params, Router, UrlSegment } from "@angular/router";
-import JSZip from "jszip";
+import { readZipText } from "../../common/zip-text";
 import { MessageService } from "primeng/api";
 import {
   BBuilding,
@@ -503,15 +503,14 @@ export class ComponentBlueprintParentComponent
           responseType: "arraybuffer",
         })
         .subscribe((data) => {
-          JSZip.loadAsync(data)
-            .then((zipped) => {
-              zipped.files["database.json"].async("text").then(async (text) => {
+          // Not JSZip: it took 500-700 ms to hand these two over (zip-text.ts)
+          readZipText(data, ["database.json", "strings.json"])
+            .then(async ([text, stringsText]) => {
+              {
                 // The names for what the database lists travel in the same
                 // zip (frontend/scripts/editor-strings.js). They were a
                 // separate 525 KB download that start-up waited on.
-                this.gameStringService.load(
-                  JSON.parse(await zipped.files["strings.json"].async("text")),
-                );
+                this.gameStringService.load(JSON.parse(stringsText));
 
                 // The file leaves default values out of its records; unpacked
                 // once here so this.database (the repack tools read it) holds
@@ -579,7 +578,7 @@ export class ComponentBlueprintParentComponent
                 BuildingSkin.load(json.skins);
 
                 resolve(0);
-              });
+              }
             })
             .catch((error) => {
               reject(error);
