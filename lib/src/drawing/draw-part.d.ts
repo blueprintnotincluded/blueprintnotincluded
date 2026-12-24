@@ -29,6 +29,17 @@ export declare class DrawPart {
     private visible_;
     get visible(): boolean;
     set visible(value: boolean);
+    private standingIn;
+    /**
+     * Keep this part's sprite on screen, though the part is no longer the one
+     * shown, until `baseTexture` has loaded. For the editor: a wire whose
+     * neighbour was just built switches to a part it may never have shown, and
+     * the image for that is fetched then. Without this the wire would vanish
+     * for the length of the request. A texture that is already loaded, as every
+     * texture is in the server's renderer, changes nothing.
+     */
+    standInUntilLoaded(baseTexture: any): void;
+    onShown: (() => void) | null;
     isReady: boolean;
     constructor();
     prepareSprite(container: any, oniItem: OniItem, pixiUtil: PixiUtil): void;

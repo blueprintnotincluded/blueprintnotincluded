@@ -80,6 +80,10 @@ export declare class BlueprintItem {
     private drawnSkinId;
     private drawPartsBuilt;
     private refreshSkin;
+    private connectionPartShown;
+    private noteConnectionPartShown;
+    private shownConnectionPart;
+    private findShownConnectionPart;
     private buildDrawParts;
     toMdbBuilding(): MdbBuilding;
     toBniBuilding(): BniBuilding;

@@ -235,8 +235,11 @@ class Cdp {
 // ---------------------------------------------------------------- in-page probe
 
 // Runs before any page script. Records paint timings, the first loaded preview
-// image, and — by wrapping PIXI's render() — how many sprites the stage holds and
-// how many have their texture loaded, sampled at most every --sample-ms. `var PIXI` in
+// image, and — by wrapping PIXI's render() — how many visible sprites the stage
+// holds and how many have their texture loaded, sampled at most every
+// --sample-ms. Hidden sprites (and everything under a hidden container) are not
+// counted: a wire once kept 15 hidden sprites for the one it showed, which made
+// "art complete" wait for images no frame drew. `var PIXI` in
 // pixi-legacy.min.js assigns through the setter below, so the patch lands before
 // the app creates its renderer.
 const probe = sampleMs => `(() => {
@@ -248,6 +251,7 @@ const probe = sampleMs => `(() => {
   obs('largest-contentful-paint', e => { m.lcp = e.startTime; m.lcpUrl = e.url || (e.element && e.element.tagName) || null; });
   obs('longtask', e => { m.longTasks++; m.longTaskMs += e.duration; });
   const count = (node, acc) => {
+    if (node.visible === false) return acc;
     if (node.texture && node.texture.baseTexture) { acc.sprites++; if (node.texture.baseTexture.valid) acc.valid++; }
     const c = node.children; if (c) for (let i = 0; i < c.length; i++) count(c[i], acc);
     return acc;
@@ -1096,7 +1100,7 @@ export function printMarkdown(summary, compareTo) {
     out.push('\n### Editor stage (cold, first run)\n');
     out.push(
       ...table(
-        ['case', 'sprites on stage', 'with art', 'fps after settling', 'PIXI renderer'],
+        ['case', 'visible sprites on stage', 'with art', 'fps after settling', 'PIXI renderer'],
         editor.map(c => {
           const p = summary[c].cold.pixi || {};
           return [
