@@ -33,3 +33,17 @@ export function versionedAssetUrl(url: string | null | undefined): string | null
   const version = assetVersionFor(url);
   return version == null ? url : `${url}?v=${version}`;
 }
+
+const FLAT_ICON = /^(\/?assets\/)ui_image\/([^/?]+)\.png$/;
+
+/**
+ * The editor's rendition of a flat icon: `assets/ui_image/<name>.png` becomes
+ * `assets/ui_canvas/<name>.webp`, the same art capped at the 128 px per cell
+ * the canvas can draw (app/api/batch/canvas-art.ts). Any other url comes back
+ * unchanged. Only the browser's canvas calls it (DrawPixi): the server preview
+ * draws from the full art, which is why `flatIconUrl` itself does not change.
+ */
+export function canvasArtUrl(url: string): string {
+  const match = FLAT_ICON.exec(url);
+  return match == null ? url : `${match[1]}ui_canvas/${match[2]}.webp`;
+}

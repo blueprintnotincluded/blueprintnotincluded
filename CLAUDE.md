@@ -99,14 +99,24 @@ run the single repeatable step:
 - The import also renders `frontend/src/assets/ui_thumb/<name>.webp` (longest side 128 px)
   for every PNG in the frontend's `ui_image/` (`app/api/batch/icon-thumbnails.ts`). Every
   `<img>` that shows a building, element or terrain icon binds `thumbUrl`, not `iconUrl`:
-  the build menu once showed the canvas art, 75 KB a file on average, at 48 px. The canvas
-  (`ImageSource` / `flatIconId`) and the server preview still draw from `ui_image/`.
+  the build menu once showed the canvas art, 75 KB a file on average, at 48 px. The server
+  preview (`ImageSource` / `flatIconId`) still draws from `ui_image/`; the editor's canvas
+  draws the `ui_canvas/` renditions below.
   `frontend/src/assets/images/` holds the site's own art and the overlay/indicator sprites;
   `__tests__/asset-processing/image-assets.test.ts` fails on a file there that no code or
   database entry references, and on a reference with no file.
   `npm run icons:thumbs` regenerates the thumbnails alone; a test fails when the two sets
   disagree. Committed, like `ui_image/` — not a build step, so the frontend build needs no
   image library.
+- The import also renders `frontend/src/assets/ui_canvas/<name>.webp` for every PNG in the
+  frontend's `ui_image/` (`app/api/batch/canvas-art.ts`): the art the **editor's canvas**
+  loads. The export is 200 px per cell and the canvas never draws above 128
+  (`CameraService.zoomLevels`), so each file is scaled to 128 px per cell where the database
+  says how many cells it covers, and stored as lossless WebP; a large blueprint fetched
+  14.8 MB of full-size art before. `DrawPixi` swaps the url (`canvasArtUrl`); the server
+  preview still draws from `ui_image/`. `npm run icons:canvas` regenerates them alone; a test
+  fails when a rendition is missing or the wrong size. Raise `CANVAS_MAX_PX_PER_CELL` before
+  letting the canvas draw denser than 128 px per cell.
 - **Art urls carry a content version.** Art keeps its file names across imports, so the
   browser asks for `assets/<dir>/<file>?v=<hash>`, where `<hash>` covers the whole directory
   (`lib/src/generated/asset-versions.ts`, written by `frontend/scripts/build-asset-versions.js`).
@@ -117,7 +127,7 @@ run the single repeatable step:
   from `DrawPixi`; CSS urls built in code call `versionedAssetUrl`. Bind art rather than
   writing a static `src="assets/..."`, which loads the bare url first. The lib helpers
   (`iconUrl`, `thumbUrl`, ...) stay bare because the server reads the same paths from disk.
-  The import, `icons:thumbs` and `icons:parts` regenerate the table, as do the frontend's
+  The import, `icons:thumbs`, `icons:canvas` and `icons:parts` regenerate the table, as do the frontend's
   `prebuild`/`prestart`. After any other edit under `frontend/src/assets`, run
   `npm run build:asset-versions` from `frontend/`; a test fails when the table and the art
   disagree.

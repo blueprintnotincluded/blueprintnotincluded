@@ -17,7 +17,7 @@
 // urls alone.
 //
 // Wired like build-database-zip.js: the frontend `prebuild` and `prestart`, and
-// `npm run import:2024` (plus `icons:thumbs` / `icons:parts`) so the committed file
+// `npm run import:2024` (plus `icons:thumbs` / `icons:parts` / `icons:canvas`) so the committed file
 // moves with the art in the same commit. A backend test
 // (__tests__/asset-processing/asset-versions.test.ts) fails when the two disagree.
 // It lives in lib, not frontend/src/app/generated, because the server reads it too.
@@ -46,6 +46,7 @@ const VERSIONED_ASSET_DIRS = [
   "images",
   "skin_image",
   "skin_thumb",
+  "ui_canvas",
   "ui_image",
   "ui_thumb",
 ];

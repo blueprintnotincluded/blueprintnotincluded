@@ -696,8 +696,20 @@ Rendering uses the 2024 flat-icon model, not the retired multi-sprite atlas.
   pruned like the sprites. `OniItem.thumbUrl`, `BuildableElement.thumbUrl` and
   `TerrainFeature.thumbUrl` (`StringHelpers.iconThumbUrl`) point at them, and every `<img>`
   of an icon binds those; `iconUrl` stays the full art for the canvas and the preview worker.
+- **Editor renditions**: `canvas-art.ts` renders `frontend/src/assets/ui_canvas/<name>.webp`
+  for every frontend `ui_image/*.png`, after the sync, content-aware and pruned like the
+  thumbnails. The export's art is 200 px per cell and the editor never draws a cell above
+  128 px (`CameraService.zoomLevels`; image export has the same cap; the canvas ignores
+  `devicePixelRatio`), so each file is scaled until its densest use is 128 px per cell and
+  stored as lossless WebP. The scale is read from the database (a building's `uiImageRect`
+  or footprint, a terrain feature's `uiImageRect`); a file nothing sizes keeps its pixels.
+  The editor's canvas swaps the url in `DrawPixi` (`canvasArtUrl` in `lib/src/asset-url.ts`);
+  `flatIconUrl`, the preview worker and the Open Graph image stay on `ui_image/`. If the
+  canvas ever draws denser (a higher top zoom, or `resolution: devicePixelRatio`), raise
+  `CANVAS_MAX_PX_PER_CELL` and run `npm run icons:canvas`: the top zoom would be soft
+  otherwise. A large blueprint's art went from 14.8 MB to 8.2 MB.
 - **Canvas textures**: the editor enables PIXI mipmaps (`MIPMAP_MODES.ON`, WebGL2) since the
-  icons are drawn at 16–128 px per cell from ~200 px-per-cell art, and skips the render
+  icons are drawn at 16–128 px per cell from 128 px-per-cell art, and skips the render
   pass for items whose cell rectangle (plus a 4-cell margin for overhanging art) is outside
   `CameraService.viewportSize` (`BlueprintItem.drawPixi` → `container.renderable`). A camera
   with no viewport — the preview worker, export cameras — culls nothing.

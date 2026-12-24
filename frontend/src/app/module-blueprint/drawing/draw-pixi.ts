@@ -7,6 +7,7 @@ import {
   PixiUtil,
   ZIndex,
   stableSortChildren,
+  canvasArtUrl,
   versionedAssetUrl,
 } from "../../../../../lib/index";
 import { ComponentMenuComponent } from "../components/component-menu/component-menu.component";
@@ -28,18 +29,22 @@ export class DrawPixi implements PixiUtil {
   getNewGraphics() {
     return new PIXI.Graphics();
   }
-  // The canvas's way in for art urls: each gets its directory's content
-  // version (lib/src/asset-url.ts), so a redrawn sprite is never drawn stale.
+  // The canvas's way in for art urls: a flat icon is swapped for its editor
+  // rendition (canvasArtUrl: the art at the most the canvas can draw), and
+  // each url gets its directory's content version (lib/src/asset-url.ts), so
+  // a redrawn sprite is never drawn stale.
   getSpriteFrom(ressource: any) {
     return PIXI.Sprite.from(
-      typeof ressource === "string" ? versionedAssetUrl(ressource) : ressource,
+      typeof ressource === "string"
+        ? versionedAssetUrl(canvasArtUrl(ressource))
+        : ressource,
     );
   }
   getNewText(text: string, style?: any) {
     return new PIXI.Text(text, style);
   }
   getNewBaseTexture(url: string) {
-    return PIXI.Texture.from(versionedAssetUrl(url));
+    return PIXI.Texture.from(versionedAssetUrl(canvasArtUrl(url)));
   }
   getNewTexture(baseTex: any, rectangle: any) {
     return new PIXI.Texture(baseTex, rectangle);
@@ -84,8 +89,8 @@ export class DrawPixi implements PixiUtil {
     //options.forceCanvas = true;
 
     PIXI.utils.skipHello();
-    // The flat icons are drawn at 16-128 px per cell from art at ~200 px per
-    // cell. Without mipmaps that minification samples a handful of texels and
+    // The flat icons are drawn at 16-128 px per cell from art at 128 px per
+    // cell (the editor renditions, canvasArtUrl). Without mipmaps that minification samples a handful of texels and
     // shimmers as the camera moves; PIXI only mipmaps power-of-two textures
     // by default, which none of the icons are. ON generates them for every
     // texture on WebGL2 (and leaves WebGL1, which cannot, alone).
