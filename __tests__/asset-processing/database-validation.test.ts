@@ -1,5 +1,4 @@
 import { expect } from 'chai';
-import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -45,22 +44,39 @@ describe('Database Asset Validation', () => {
   // afterwards -- the failure they exist to catch is a future import quietly putting
   // unbuildable buildings back in the menu.
   // frontend/scripts/build-database-zip.js names the zip the editor fetches after the
-  // frontend JSON's SHA-256 and commits that name in src/app/generated/database-zip.ts.
-  // The two must move together, or a deploy serves a bundle asking for a zip that
-  // the build never produced. `npm run import:2024` regenerates the constant.
+  // SHA-256 of its two entries (the frontend JSON and the editor's game strings) and
+  // commits that name in src/app/generated/database-zip.ts. They must move together,
+  // or a deploy serves a bundle asking for a zip that the build never produced.
+  // `npm run import:2024` regenerates the constant; after a hand edit to either
+  // file, or to editor-strings.js, `npm run build:database-zip` from frontend/ does.
   describe('Hashed database zip', () => {
-    it('names the zip after the committed frontend JSON', () => {
+    it('names the zip after the committed frontend JSON and the editor strings', () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const zipScript = require('../../frontend/scripts/build-database-zip.js');
       const frontendJson = fs.readFileSync(
         path.join(__dirname, '../../frontend/src/assets/database/database-2024.json')
       );
-      const hash = crypto.createHash('sha256').update(frontendJson).digest('hex').slice(0, 16);
+      const strings = zipScript.editorStringsBytes(
+        fs.readFileSync(path.join(__dirname, '../../frontend/src/assets/strings/strings.json'))
+      );
+      const zipName: string = zipScript.zipNameFor(frontendJson, strings);
+      expect(zipName).to.match(/^database-2024-[0-9a-f]{16}\.zip$/);
       const generated = fs.readFileSync(
         path.join(__dirname, '../../frontend/src/app/generated/database-zip.ts'),
         'utf8'
       );
       expect(generated).to.include(
-        `export const DATABASE_ZIP_PATH =\n  "assets/database/database-2024-${hash}.zip";`
+        `export const DATABASE_ZIP_PATH =\n  "assets/database/${zipName}";`
       );
+    });
+
+    it('gives a different name when either entry changes', () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { zipNameFor } = require('../../frontend/scripts/build-database-zip.js');
+      const name = zipNameFor(Buffer.from('{"a":1}'), Buffer.from('{"s":1}'));
+      expect(zipNameFor(Buffer.from('{"a":2}'), Buffer.from('{"s":1}'))).to.not.equal(name);
+      expect(zipNameFor(Buffer.from('{"a":1}'), Buffer.from('{"s":2}'))).to.not.equal(name);
+      expect(zipNameFor(Buffer.from('{"a":1}{'), Buffer.from('"s":1}'))).to.not.equal(name);
     });
 
     it('keeps both asset roots on the same JSON', () => {

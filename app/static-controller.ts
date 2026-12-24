@@ -53,11 +53,14 @@ const plural = (n: number, word: string) =>
 //     a redrawn icon showed stale for up to a day after the deploy that changed
 //     it, in browsers and at the edge alike: the Farming tab kept Food's icon.
 //   - The database zip: frontend/scripts/build-database-zip.js names it after
-//     the JSON's SHA-256 and bakes that name into the bundle.
+//     the SHA-256 of what it holds (the database JSON and the game strings the
+//     editor reads) and bakes that name into the bundle.
 // fonts/ keeps a day: the stylesheet now reaches the fonts through hashed copies
 // the build emits, so these are only asked for by a bundle from before that.
-// The string map and index.html stay on the default: a cached stale file under
-// a new bundle is not something to risk for one request.
+// index.html stays on the default: a cached stale file under a new bundle is
+// not something to risk for one request. So does the full string map
+// (assets/strings/strings.json), which the editor no longer fetches: its
+// strings come in the database zip.
 const HASHED_BUNDLE = /[-.][0-9A-Za-z]{8,}\.(?:js|css|woff2?|ttf|otf|eot|svg)$/;
 const HASHED_DATABASE_ZIP = /^\/assets\/database\/database-2024-[0-9a-f]{16}\.zip$/;
 const DAY_LONG_ASSET_DIRS = ['/assets/fonts/'];

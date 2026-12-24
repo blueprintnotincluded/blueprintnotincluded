@@ -8,7 +8,7 @@ import {
   UnsavedWorkService,
   UnsavedWorkSnapshot,
 } from "./unsaved-work.service";
-import { firstValueFrom, Subject } from "rxjs";
+import { firstValueFrom, from, Subject } from "rxjs";
 import { catchError, map, switchMap, tap } from "rxjs/operators";
 import {
   decodeBniShareString,
@@ -525,59 +525,88 @@ export class BlueprintService implements IObsBlueprintChange {
     console.error(error);
   }
 
-  getBlueprint(id: string) {
+  // The editor asks for the blueprint its route names before the game database
+  // has loaded (ComponentBlueprintParentComponent.requestRouteBlueprintEarly).
+  // Only the request is early: turning the response into a Blueprint resolves
+  // building ids against the database, so that still happens in getBlueprint,
+  // when the editor opens it. Held as a promise so that a failure (a 404) is
+  // kept and reported at that point too, not asked for twice.
+  private earlyBlueprintRequest: {
+    id: string;
+    response: Promise<BlueprintResponse>;
+  } | null = null;
+
+  requestBlueprintEarly(id: string) {
+    const response = firstValueFrom(this.requestBlueprint(id));
+    // Whoever opens it handles the failure; this only keeps an unopened one
+    // from being reported as an unhandled rejection.
+    response.catch(() => undefined);
+    this.earlyBlueprintRequest = { id, response };
+  }
+
+  discardEarlyBlueprintRequest() {
+    this.earlyBlueprintRequest = null;
+  }
+
+  private requestBlueprint(id: string) {
     // Token is optional but required to open your own drafts — the backend
     // 404s draft blueprints for anonymous viewers
-    const request = this.http
-      .get<BlueprintResponse>(
-        this.contentLocale.appendToUrl(`/api/getblueprint/${id}`),
-        this.authService.isLoggedIn()
-          ? {
-              headers: {
-                Authorization: `Bearer ${this.authService.getToken()}`,
-              },
-            }
-          : {},
-      )
-      .pipe(
-        map((response: BlueprintResponse) => {
-          if (response.data) {
-            const blueprint = new Blueprint();
-
-            this.id = response.id;
-            this.name = response.name;
-            this.resolvedTitle = response.displayName ?? null;
-            this.nbRatings = response.nbRatings;
-            this.rating = response.rating;
-            this.myRating = response.myRating;
-            this.isPublished = response.isPublished;
-            this.clearRawSource();
-            this.serverHasRawSource = response.hasRawSource === true;
-            this.serverRawSourceFormat = response.rawSourceFormat ?? null;
-            this.metadata = {
-              category: response.category ?? null,
-              subcategory: response.subcategory ?? null,
-              description: response.description ?? null,
-              modded: response.modded ?? null,
-              rocketInterior: response.rocketInterior ?? null,
-              rocketInteriorOrigin: response.rocketInteriorOrigin ?? null,
-            };
-            // Measured afresh against this blueprint on its first change event
-            this.stationOrigin = null;
-            this.requiredDlcs = response.requiredDlcs ?? [];
-            blueprint.importFromMdb(response.data);
-            // Serialize the opened content through the same serializer the
-            // editor uses, so the Download menu can tell "unedited since
-            // open" and serve the server's byte-exact raw copy
-            if (this.serverHasRawSource)
-              this.serverRawSourceMdbJson = JSON.stringify(
-                blueprint.toMdbBlueprint(),
-              );
-            return blueprint;
+    return this.http.get<BlueprintResponse>(
+      this.contentLocale.appendToUrl(`/api/getblueprint/${id}`),
+      this.authService.isLoggedIn()
+        ? {
+            headers: {
+              Authorization: `Bearer ${this.authService.getToken()}`,
+            },
           }
-          return undefined;
-        }),
-      );
+        : {},
+    );
+  }
+
+  getBlueprint(id: string) {
+    const early = this.earlyBlueprintRequest;
+    this.earlyBlueprintRequest = null;
+    const response$ =
+      early?.id === id ? from(early.response) : this.requestBlueprint(id);
+    const request = response$.pipe(
+      map((response: BlueprintResponse) => {
+        if (response.data) {
+          const blueprint = new Blueprint();
+
+          this.id = response.id;
+          this.name = response.name;
+          this.resolvedTitle = response.displayName ?? null;
+          this.nbRatings = response.nbRatings;
+          this.rating = response.rating;
+          this.myRating = response.myRating;
+          this.isPublished = response.isPublished;
+          this.clearRawSource();
+          this.serverHasRawSource = response.hasRawSource === true;
+          this.serverRawSourceFormat = response.rawSourceFormat ?? null;
+          this.metadata = {
+            category: response.category ?? null,
+            subcategory: response.subcategory ?? null,
+            description: response.description ?? null,
+            modded: response.modded ?? null,
+            rocketInterior: response.rocketInterior ?? null,
+            rocketInteriorOrigin: response.rocketInteriorOrigin ?? null,
+          };
+          // Measured afresh against this blueprint on its first change event
+          this.stationOrigin = null;
+          this.requiredDlcs = response.requiredDlcs ?? [];
+          blueprint.importFromMdb(response.data);
+          // Serialize the opened content through the same serializer the
+          // editor uses, so the Download menu can tell "unedited since
+          // open" and serve the server's byte-exact raw copy
+          if (this.serverHasRawSource)
+            this.serverRawSourceMdbJson = JSON.stringify(
+              blueprint.toMdbBlueprint(),
+            );
+          return blueprint;
+        }
+        return undefined;
+      }),
+    );
 
     return request;
   }

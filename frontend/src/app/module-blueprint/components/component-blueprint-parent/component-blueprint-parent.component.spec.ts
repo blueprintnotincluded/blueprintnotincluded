@@ -29,7 +29,7 @@ async function createParent(
         useValue: {
           params: of({}),
           url: of([]),
-          snapshot: { queryParams: {} },
+          snapshot: { queryParams: {}, params: {} },
         },
       },
       { provide: AuthenticationService, useValue: {} },
@@ -325,6 +325,8 @@ describe("ComponentBlueprintParentComponent unsaved work", () => {
       requiredDlcs: null,
       blueprint: { blueprintItems: [] as unknown[], clone: vi.fn() },
       openBlueprintFromId: vi.fn(),
+      requestBlueprintEarly: vi.fn(),
+      discardEarlyBlueprintRequest: vi.fn(),
       resumeUnsavedWork: vi.fn(),
       stashForLogin: vi.fn(),
       unsubscribeBlueprintChanged: vi.fn(),
@@ -356,6 +358,12 @@ describe("ComponentBlueprintParentComponent unsaved work", () => {
 
   const start = (routeId: string | null) =>
     (component as any).startEditor(routeId);
+
+  // An early response nothing opened must not answer a later open
+  it("drops the early blueprint request once the start is decided", () => {
+    start(null);
+    expect(blueprintService.discardEarlyBlueprintRequest).toHaveBeenCalled();
+  });
 
   it("opens a blank editor when there is nothing to recover", () => {
     start(null);
@@ -536,6 +544,78 @@ describe("ComponentBlueprintParentComponent lifecycle", () => {
       summary: "Blueprint not found.",
     });
     fixture.destroy();
+  });
+
+  // The blueprint request used to wait for the game database; the two are
+  // independent, so the route's blueprint is asked for as ngOnInit runs.
+  describe("the route's blueprint, asked for before the database arrives", () => {
+    const init = async (routeId: string | null, unsavedWork: unknown) => {
+      const blueprintService = {
+        subscribeBlueprintChanged: vi.fn(),
+        unsubscribeBlueprintChanged: vi.fn(),
+        subscribeImportError: vi.fn(),
+        unsubscribeImportError: vi.fn(),
+        subscribeNotFound: vi.fn(),
+        unsubscribeNotFound: vi.fn(),
+        requestBlueprintEarly: vi.fn(),
+      };
+      const fixture = await createParent({ add: vi.fn() }, [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            params: of(routeId == null ? {} : { id: routeId }),
+            url: of([]),
+            snapshot: {
+              queryParams: {},
+              params: routeId == null ? {} : { id: routeId },
+            },
+          },
+        },
+        { provide: BlueprintService, useValue: blueprintService },
+        // The database never arrives: whatever is asked for, is asked early
+        { provide: HttpClient, useValue: { get: () => NEVER } },
+        {
+          provide: KeyboardShortcutService,
+          useValue: { register: vi.fn(() => () => {}) },
+        },
+        { provide: UnsavedWorkService, useValue: unsavedWork },
+      ]);
+      vi.spyOn(fixture.componentInstance, "resizeTools").mockImplementation(
+        () => {},
+      );
+      fixture.componentInstance.ngOnInit();
+      fixture.destroy();
+      return blueprintService.requestBlueprintEarly;
+    };
+    const nothingUnsaved = { peek: () => null, owns: () => false };
+
+    it("asks for it at once", async () => {
+      const requested = await init("bp-7", nothingUnsaved);
+      expect(requested).toHaveBeenCalledWith("bp-7");
+    });
+
+    it("asks for nothing on a route with no blueprint", async () => {
+      expect(await init(null, nothingUnsaved)).not.toHaveBeenCalled();
+    });
+
+    it("asks for it when the unsaved work is another tab's", async () => {
+      expect(
+        await init("bp-7", { peek: () => ({ id: "bp-7" }), owns: () => false }),
+      ).toHaveBeenCalledWith("bp-7");
+    });
+
+    it("asks for it when the unsaved work is on another blueprint", async () => {
+      expect(
+        await init("bp-7", { peek: () => ({ id: "bp-8" }), owns: () => true }),
+      ).toHaveBeenCalledWith("bp-7");
+    });
+
+    // startEditor resumes the edits and never opens the saved copy
+    it("does not ask when this tab holds unsaved edits to that blueprint", async () => {
+      expect(
+        await init("bp-7", { peek: () => ({ id: "bp-7" }), owns: () => true }),
+      ).not.toHaveBeenCalled();
+    });
   });
 
   it("releases everything it registered when destroyed", async () => {
