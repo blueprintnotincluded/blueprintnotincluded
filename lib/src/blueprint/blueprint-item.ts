@@ -546,8 +546,24 @@ export class BlueprintItem {
     this.reloadCamera = true;
   }
 
+  // A connection part gets its sprite when it is first shown, not with the
+  // container (DrawPart.prepareSprite). A part going from hidden to shown sets
+  // this, and the next drawPixi gives every shown part that lacks a sprite its own.
+  private connectionPartShown: boolean = false;
+  private noteConnectionPartShown = () => {
+    this.connectionPartShown = true;
+  };
+  // The connection part whose sprite is on screen, to stand in for the next one.
+  private shownConnectionPart: DrawPart | null = null;
+  private findShownConnectionPart(): DrawPart | null {
+    for (const part of this.drawParts)
+      if (part.connectionTag != null && part.visible && part.sprite != null) return part;
+    return null;
+  }
+
   private buildDrawParts() {
     this.drawParts = [];
+    this.shownConnectionPart = null;
     this.drawnSkinId = undefined;
     this.drawPartsBuilt = true;
     let drawPartIndex = 0;
@@ -575,6 +591,7 @@ export class BlueprintItem {
         part.connectionTag = DrawHelpers.connectionTag[bitmask];
         part.zIndex = 1.0;
         part.visible = false;
+        part.onShown = this.noteConnectionPartShown;
         this.drawParts.push(part);
       }
     } else if (this.drawParts.length === 0 && this.oniItem.iconParts?.length) {
@@ -999,7 +1016,21 @@ export class BlueprintItem {
 
       for (let drawPart of this.drawParts)
         drawPart.prepareSprite(this.container, this.oniItem, pixiUtil);
+      this.shownConnectionPart = this.findShownConnectionPart();
+    } else if (this.connectionPartShown) {
+      // Its connections changed (a neighbour was built or removed), or the
+      // camera did: the part now shown may never have been shown before.
+      for (let drawPart of this.drawParts)
+        if (drawPart.sprite == null) drawPart.prepareSprite(this.container, this.oniItem, pixiUtil);
+      // The part shown until now stays on screen until the new one's image is
+      // in, which for a part that has been shown before is at once.
+      const shown = this.findShownConnectionPart();
+      if (shown != null && shown !== this.shownConnectionPart) {
+        this.shownConnectionPart?.standInUntilLoaded(shown.sprite.texture?.baseTexture);
+        this.shownConnectionPart = shown;
+      }
     }
+    this.connectionPartShown = false;
 
     let sizeCorrected = new Vector2((camera.currentZoom / 100) * 1, (camera.currentZoom / 100) * 1);
 

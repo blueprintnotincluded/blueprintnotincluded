@@ -55,9 +55,40 @@ export class DrawPart {
     return this.visible_;
   }
   set visible(value: boolean) {
-    if (this.sprite != null) this.sprite.visible = value;
+    if (value && !this.visible_ && this.onShown != null) this.onShown();
+    if (this.sprite != null) this.sprite.visible = value || this.standingIn;
     this.visible_ = value;
   }
+
+  // True while this part's sprite is drawn in place of another part's, whose
+  // image has not arrived yet (standInUntilLoaded).
+  private standingIn: boolean = false;
+
+  /**
+   * Keep this part's sprite on screen, though the part is no longer the one
+   * shown, until `baseTexture` has loaded. For the editor: a wire whose
+   * neighbour was just built switches to a part it may never have shown, and
+   * the image for that is fetched then. Without this the wire would vanish
+   * for the length of the request. A texture that is already loaded, as every
+   * texture is in the server's renderer, changes nothing.
+   */
+  public standInUntilLoaded(baseTexture: any) {
+    if (this.sprite == null || baseTexture == null) return;
+    if (baseTexture.valid !== false || typeof baseTexture.once !== 'function') return;
+    this.standingIn = true;
+    this.sprite.visible = true;
+    const done = () => {
+      this.standingIn = false;
+      if (this.sprite != null) this.sprite.visible = this.visible_;
+    };
+    baseTexture.once('loaded', done);
+    baseTexture.once('error', done);
+  }
+
+  // Set on a connection part (below), which gets its sprite only once it is
+  // shown: called when the part goes from hidden to shown, so that its item
+  // gives it a sprite, if it has none, before the next frame.
+  onShown: (() => void) | null = null;
 
   isReady: boolean;
 
@@ -69,6 +100,12 @@ export class DrawPart {
 
   public prepareSprite(container: any /*PIXI.Container*/, oniItem: OniItem, pixiUtil: PixiUtil) {
     if (!this.isReady) {
+      // A wire, pipe or tile has one part per neighbour combination, 16 of
+      // them, and shows one. The other 15 get no sprite until they are shown:
+      // a sprite each made 100,000 for a large blueprint's 7,000 buildings, and
+      // in the browser a sprite is what fetches its image.
+      if (this.connectionTag != null && !this.visible) return;
+
       if (this.flatIconId) {
         // Shared, not one per draw part: a Texture listens to its BaseTexture,
         // so a fresh one per part is retained for the life of the process.

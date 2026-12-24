@@ -66,8 +66,9 @@ A probe injected before any page script records:
 - **Previews in the first viewport:** on the social pages, when the last
   preview image in view had arrived.
 - **Editor sprites:** it wraps PIXI's `render()` and samples the stage every
-  100 ms (every 2 s once the counts settle), counting sprites whose texture
-  has loaded. `firstBlueprintFrame` is the first frame holding 90% of the
+  100 ms (every 2 s once the counts settle), counting the visible sprites and
+  those of them whose texture has loaded. Hidden sprites, and everything
+  under a hidden container, are left out. `firstBlueprintFrame` is the first frame holding 90% of the
   final sprites; `artComplete` is the first where 99% of them have their art.
   The sampling costs main-thread time on a large blueprint and is reported as
   `probeMs`.
