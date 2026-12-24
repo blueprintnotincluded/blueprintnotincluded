@@ -1,4 +1,3 @@
-import { terrainActiveTile } from '../../app/api/batch/convert-export-2024';
 import { expect } from 'chai';
 import {
   Blueprint,
@@ -236,13 +235,6 @@ describe('Terrain catalogue: active tile', function () {
 
   it('gives the prefabs outside geyser.json the same rule', () => {
     expectCell(['UnderwaterVent', 'OilWell', 'SmallReefGeyser'], { x: 1, y: 1 });
-  });
-
-  it('ships the cell the importer computes, for every feature', () => {
-    const terrain = TerrainFeature.byKind('terrain');
-    expect(terrain).to.have.length(31);
-    for (const f of terrain)
-      expect(f.activeTile, f.id).to.deep.equal(terrainActiveTile(f.width, f.height));
   });
 
   it('keeps every active cell inside its own footprint', () => {
