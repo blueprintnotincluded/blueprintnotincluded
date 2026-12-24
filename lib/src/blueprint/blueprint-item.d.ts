@@ -83,6 +83,7 @@ export declare class BlueprintItem {
     private connectionPartShown;
     private noteConnectionPartShown;
     private shownConnectionPart;
+    private connectionStandIn;
     private findShownConnectionPart;
     private buildDrawParts;
     toMdbBuilding(): MdbBuilding;

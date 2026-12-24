@@ -243,4 +243,103 @@ describe('Connection sprites are created when first shown', function () {
     expect(sprites[1].visible).to.equal(false);
     expect(sprites[2].visible).to.equal(true);
   });
+  // Connections can change again before an image arrives. One part at most
+  // stands in, for the part shown now, and nothing is left listening.
+  describe('when the shown part changes again before its image arrives', function () {
+    const texture = (valid: boolean) => {
+      const listeners: Record<string, Set<() => void>> = { loaded: new Set(), error: new Set() };
+      return {
+        valid,
+        once: (event: string, fn: () => void) => listeners[event].add(fn),
+        off: (event: string, fn: () => void) => listeners[event].delete(fn),
+        emit(event: string) {
+          for (const fn of [...listeners[event]]) fn();
+        },
+        listening: () => listeners.loaded.size + listeners.error.size,
+      };
+    };
+
+    // An item on its own textures: `next` is what the next new part gets.
+    const drawn = (id: string) => {
+      loadGameDatabase();
+      const item = BlueprintHelpers.createInstance(id)!;
+      item.cleanUp();
+      const { sprites, pixiUtil } = fakes();
+      const state = { next: texture(true) };
+      pixiUtil.getNewTextureWhole = () => ({ baseTexture: state.next });
+      pixiUtil.getNewContainer = () => {
+        const c: any = { children: [], scale: {}, addChild: (x: any) => c.children.push(x) };
+        return c;
+      };
+      const camera: any = {
+        overlay: 0,
+        display: 0,
+        sinWave: 0,
+        cameraOffset: { x: 0, y: 0 },
+        currentZoom: 32,
+        addToContainer() {},
+        isCellRectVisible: () => true,
+      };
+      (item as any).drawPixiUtility = () => {};
+      const connect = (mask: number, next: ReturnType<typeof texture>) => {
+        state.next = next;
+        (item as any).connections = mask;
+        item.cameraChanged(camera);
+        item.drawPixi(camera, pixiUtil);
+      };
+      return { sprites, connect, item };
+    };
+    const visible = (sprites: any[]) => sprites.map(s => s.visible);
+
+    it('retires the stand-in when the next part is already loaded', function () {
+      const { sprites, connect } = drawn('LiquidConduit');
+      connect(1, texture(true));
+      const pending = texture(false);
+      connect(2, pending);
+      expect(visible(sprites), 'the first part stands in for the second').to.deep.equal([
+        true,
+        true,
+      ]);
+
+      connect(4, texture(true));
+      expect(visible(sprites), 'only the third part').to.deep.equal([false, false, true]);
+      expect(pending.listening(), 'nothing waits for the superseded image').to.equal(0);
+    });
+
+    it('keeps standing in when a superseded image arrives first', function () {
+      const { sprites, connect } = drawn('GasConduit');
+      connect(1, texture(true));
+      const second = texture(false);
+      connect(2, second);
+      connect(1, texture(true));
+      expect(visible(sprites), 'back to the first part, as itself').to.deep.equal([true, false]);
+      expect(second.listening()).to.equal(0);
+
+      const third = texture(false);
+      connect(4, third);
+      expect(visible(sprites)).to.deep.equal([true, false, true]);
+      second.emit('loaded');
+      expect(sprites[0].visible, 'still standing in for the third').to.equal(true);
+
+      third.emit('loaded');
+      expect(visible(sprites)).to.deep.equal([false, false, true]);
+      expect(third.listening(), 'both listeners gone after one fired').to.equal(0);
+    });
+
+    it('moves the stand-in to the newest image, and lets go when destroyed', function () {
+      const { sprites, connect, item } = drawn('LogicWire');
+      connect(1, texture(true));
+      const second = texture(false);
+      connect(2, second);
+      const third = texture(false);
+      connect(4, third);
+      expect(second.listening()).to.equal(0);
+      expect(third.listening()).to.equal(2);
+      expect(sprites[0].visible).to.equal(true);
+
+      (item as any).container.destroy = () => {};
+      item.destroy();
+      expect(third.listening()).to.equal(0);
+    });
+  });
 });

@@ -63,6 +63,11 @@ export class DrawPart {
   // True while this part's sprite is drawn in place of another part's, whose
   // image has not arrived yet (standInUntilLoaded).
   private standingIn: boolean = false;
+  get isStandingIn() {
+    return this.standingIn;
+  }
+  // Takes the listeners of the stand-in in progress off the texture it waits for.
+  private releaseStandIn: (() => void) | null = null;
 
   /**
    * Keep this part's sprite on screen, though the part is no longer the one
@@ -71,18 +76,37 @@ export class DrawPart {
    * the image for that is fetched then. Without this the wire would vanish
    * for the length of the request. A texture that is already loaded, as every
    * texture is in the server's renderer, changes nothing.
+   *
+   * One texture at a time: a second call stops waiting for the first, so an
+   * image that was superseded cannot end the stand-in for the one that
+   * replaced it. Returns whether the part is standing in.
    */
-  public standInUntilLoaded(baseTexture: any) {
-    if (this.sprite == null || baseTexture == null) return;
-    if (baseTexture.valid !== false || typeof baseTexture.once !== 'function') return;
+  public standInUntilLoaded(baseTexture: any): boolean {
+    this.stopStandingIn();
+    if (this.sprite == null || baseTexture == null) return false;
+    if (baseTexture.valid !== false || typeof baseTexture.once !== 'function') return false;
     this.standingIn = true;
     this.sprite.visible = true;
-    const done = () => {
-      this.standingIn = false;
-      if (this.sprite != null) this.sprite.visible = this.visible_;
-    };
+    const done = () => this.stopStandingIn();
     baseTexture.once('loaded', done);
     baseTexture.once('error', done);
+    // Both, whichever fired: the texture is shared and outlives this part.
+    this.releaseStandIn = () => {
+      if (typeof baseTexture.off !== 'function') return;
+      baseTexture.off('loaded', done);
+      baseTexture.off('error', done);
+    };
+    return true;
+  }
+
+  /** Back to showing only when it is the shown part. */
+  public stopStandingIn() {
+    const release = this.releaseStandIn;
+    this.releaseStandIn = null;
+    if (release != null) release();
+    if (!this.standingIn) return;
+    this.standingIn = false;
+    if (this.sprite != null) this.sprite.visible = this.visible_;
   }
 
   // Set on a connection part (below), which gets its sprite only once it is

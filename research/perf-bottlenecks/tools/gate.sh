@@ -10,7 +10,9 @@ out="$here/../runs/$1"; mkdir -p "$out"; cd "$root"
 ok=0
 npm run test > "$out/gate-backend.log" 2>&1
 fails="$(grep -cE '^\s+[0-9]+\) ' "$out/gate-backend.log" || true)"
-other="$(grep -E '^\s+[0-9]+\) ' -A3 "$out/gate-backend.log" | grep -cE 'vector config' || true)"
+# Only the two tests that run the pinned image, by name: the group's third test
+# needs no Docker and fails the gate like any other.
+other="$(grep -cE '^\s+[0-9]+\) (passes its unit tests|validates as a whole) in the pinned image' "$out/gate-backend.log" || true)"
 pass="$(grep -E '^\s+[0-9]+ passing' "$out/gate-backend.log" | tail -1 | tr -s ' ')"
 failing="$(grep -E '^\s+[0-9]+ failing' "$out/gate-backend.log" | tail -1 | tr -dc 0-9)"
 echo "backend:$pass, ${failing:-0} failing (vector-config failures: $other)"

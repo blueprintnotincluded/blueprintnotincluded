@@ -91,10 +91,12 @@ function parseArgs(argv) {
       // A browser that is already running (its DevTools websocket url), in
       // place of a Browserbase session: for a build served on this machine.
       a.cdp = v();
-      a.region = 'local';
     }
     else throw new Error(`unknown argument ${k}`);
   }
+  // After the loop, so that a --region given as well, in either order, cannot
+  // label a run in a local browser as a Browserbase one.
+  if (a.cdp) a.region = 'local';
   if (!Number.isSafeInteger(a.runs) || a.runs < 1)
     throw new Error('--runs must be a positive integer');
   // Capped so the settle check never accepts a count older than its window.

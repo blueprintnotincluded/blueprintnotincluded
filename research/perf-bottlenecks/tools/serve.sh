@@ -13,7 +13,9 @@ for port in 3710 3711; do
 done
 [ "${1:-}" = stop ] && exit 0
 set -a; . "$root/.env"; set +a
-(cd "$root/build" && setsid nohup node ./app/server.js > "$log/app.log" 2>&1 &)
+# After .env, whose PORT (or none: the app's default is 3000) is not the port
+# the proxy below forwards to.
+(cd "$root/build" && PORT=3710 setsid nohup node ./app/server.js > "$log/app.log" 2>&1 &)
 setsid nohup node "$here/gzip-proxy.mjs" 3711 3710 > "$log/proxy.log" 2>&1 &
 for _ in $(seq 1 120); do
   curl -fsS -o /dev/null http://127.0.0.1:3711/api/health 2>/dev/null && { echo "serving on http://127.0.0.1:3711"; exit 0; }

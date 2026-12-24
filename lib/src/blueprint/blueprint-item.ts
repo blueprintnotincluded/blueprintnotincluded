@@ -555,6 +555,8 @@ export class BlueprintItem {
   };
   // The connection part whose sprite is on screen, to stand in for the next one.
   private shownConnectionPart: DrawPart | null = null;
+  // The part standing in for it while its image loads, if any. At most one.
+  private connectionStandIn: DrawPart | null = null;
   private findShownConnectionPart(): DrawPart | null {
     for (const part of this.drawParts)
       if (part.connectionTag != null && part.visible && part.sprite != null) return part;
@@ -564,6 +566,8 @@ export class BlueprintItem {
   private buildDrawParts() {
     this.drawParts = [];
     this.shownConnectionPart = null;
+    this.connectionStandIn?.stopStandingIn();
+    this.connectionStandIn = null;
     this.drawnSkinId = undefined;
     this.drawPartsBuilt = true;
     let drawPartIndex = 0;
@@ -1026,7 +1030,16 @@ export class BlueprintItem {
       // in, which for a part that has been shown before is at once.
       const shown = this.findShownConnectionPart();
       if (shown != null && shown !== this.shownConnectionPart) {
-        this.shownConnectionPart?.standInUntilLoaded(shown.sprite.texture?.baseTexture);
+        // What is on screen now: the part still standing in for an image that
+        // has not arrived, or else the part shown until this frame.
+        const onScreen = this.connectionStandIn?.isStandingIn
+          ? this.connectionStandIn
+          : this.shownConnectionPart;
+        if (this.connectionStandIn !== onScreen) this.connectionStandIn?.stopStandingIn();
+        this.connectionStandIn = null;
+        if (onScreen === shown) onScreen.stopStandingIn();
+        else if (onScreen?.standInUntilLoaded(shown.sprite.texture?.baseTexture))
+          this.connectionStandIn = onScreen;
         this.shownConnectionPart = shown;
       }
     }
@@ -1273,6 +1286,10 @@ export class BlueprintItem {
     if (this.destroyed) {
       return;
     }
+
+    // Its listeners sit on a texture that is shared and outlives this item.
+    this.connectionStandIn?.stopStandingIn();
+    this.connectionStandIn = null;
 
     // Destroy the main sprite
     if (this.container != null)
