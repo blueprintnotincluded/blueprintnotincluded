@@ -1,12 +1,12 @@
 [
   {
-    "id": "E006",
-    "title": "Report #5: editor names in the hashed database zip; start the blueprint request at once",
-    "hypothesis": "strings.json is 525 KB on the wire for every editor load, and the blueprint is requested only after it (945 ms locally). A slim map (about 2,600 of 20,700 keys, 62 KB gzip in the report) inside the database zip should cut editor-large by about 460 KB and bring \"blueprint requested\" forward.",
-    "plan": "Import writes the slim map; build-database-zip.js puts it in the zip; GameStringService reads it; fetchDatabase no longer awaits the full map; blueprint GET starts in ngOnInit. A test that scans for string families outside the allowlist.",
-    "cost": "4 h",
+    "id": "E017",
+    "title": "Report #5, second part: inflate the database zip in one go, not through JSZip chunks",
+    "hypothesis": "E006 timeline: the zip is in at 240 ms and the blueprint at 262 ms, but the database is not ready until about 980 ms, with the main thread mostly idle in between. JSZip inflates 16 KB at a time and yields after each chunk (about 73 yields for 1.19 MB). Inflating both entries in one synchronous pass (tens of ms) should bring the first blueprint frame forward by about 500 ms on the large blueprint, and the empty editor too. No KB change.",
+    "plan": "Read the zip with the browser DecompressionStream (deflate-raw) over a small central-directory reader, or fflate unzipSync if a dependency is the cleaner choice; keep JSZip for the blueprint export that uses it. Measure first blueprint frame and the timeline tool before and after.",
+    "cost": "1.5 h",
     "status": "queued",
-    "notes": "Report item 5; analysis items 3 and 6. Own measure: editor KB, blueprintRequested, firstBlueprintFrame."
+    "notes": "From E006. Own measure: first blueprint frame, database-ready time."
   },
   {
     "id": "E016",
