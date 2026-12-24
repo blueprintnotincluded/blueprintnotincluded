@@ -1,14 +1,5 @@
 [
   {
-    "id": "E011",
-    "title": "Report #7: draw the editor only when something changed",
-    "hypothesis": "drawAll runs every tick and rebuilds the grid. Empty editor 13.5 fps on the report's 2-core browser. Rendering on change should take idle long tasks to about zero.",
-    "plan": "The report wants a real-GPU idle trace first, which this machine cannot give; measure idle long tasks and fps in the local headless browser as the proxy and say so. Dirty-flag rendering with a short tail; the risk is a stale frame, which would break \"nothing changes visibly\".",
-    "cost": "6 h",
-    "status": "queued",
-    "notes": "Report item 7. Decide after E010 whether the stale-frame risk can be covered by tests."
-  },
-  {
     "id": "E012",
     "title": "Report #12: ship only the CSS that is used",
     "hypothesis": "primeflex, primeicons and Font Awesome ship globally: 54 KB on the wire here, 423 KB decoded, render-blocking. Removing unused rules should cut about 35-40 KB per page (about 110 KB on the metric) and bring FCP forward.",

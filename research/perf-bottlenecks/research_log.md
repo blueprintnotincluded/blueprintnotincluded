@@ -222,3 +222,18 @@ Target met at E005 (15,415 KB against 15,900) and the campaign continues. The go
 **Cost, for Kevin to weigh:** a visit that ends within about 2 s of load (4 s in the editor) is no longer counted, so bounce counts will dip slightly from the deploy on.
 **Constraints:** nothing on the page changes. Gate: backend 1,817 passing with the 2 known host-only failures; lint ok; frontend 1,753 passing (5 new).
 **Next:** E011 (draw only on change).
+
+## 2026-12-23 19:40 · E011 · Report #7: draw the editor only when something changed · info
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 12513 · best before 12513 · baseline 31752 · target ≤ 15900 · commit `efdf0883`
+
+**What ran:** a diagnostic, no product change. tools/idle-frames.mjs wraps PIXI's ticker and renderer, lets the editor settle for 6 s, then samples 5 s with no input (runs/E011/idle-before.txt, build of de0eb0d7).
+**Measured (idle, per frame):**
+- empty editor: 46.6 frames/s; 0.2 ms of script; main thread 1% busy; no long tasks.
+- small blueprint (1,440 items): 29.4 frames/s; 2.3 ms of script (PIXI render 1.7, the app's walk 0.7); 7% busy; no long tasks.
+- large blueprint (7,073 items): 18.8 frames/s; 10.5 ms of script (PIXI render 6.6, the app's walk of every item 4.5); script accounts for 20% of the time, yet long tasks cover the whole 5 s (84 tasks, 5,009 ms).
+- The browser's WebGL is SwiftShader (software) in all three.
+**Reading:** the report's question for this item ("how bad is this on a real GPU; the test browser may use software WebGL") is answered for the test browser: yes, software. On the large blueprint four fifths of each frame is the rasteriser, on the main thread, and that is what makes the 4.6 / 13.5 / 16 frames/s figures and the long-task totals. They say little about a visitor's machine. What does carry over is the script: 10.5 ms a frame on this (fast) CPU for 7,000 buildings whether or not anything changed, which at 60 frames/s is about 0.6 s of main thread every second while the tab is visible. That is a real cost (battery, fan, input latency on slow machines) but it is not a frame-rate failure.
+**Why no change was made:** a frame reads the camera, the blueprint, six tools, the selection of notes, terrain and digs, room detection results, the rocket interior, texture arrival and three running animations (selection pulse, zoom easing, the build candidate). Drawing only on change means a dirty flag at every one of those; one missed and the canvas shows a stale frame, which breaks "nothing changes visibly", and no test here would catch it. The report gates this work on a five-second idle trace on a real machine, which this host cannot take.
+**Proposal for when that trace exists:** not dirty flags first, but an idle throttle: keep 60 frames/s while there is input, a texture or blueprint load, a selection, a build candidate or zoom easing, and drop the ticker to about 5 frames/s after 1.5 s without any of them. A missed source then shows up to 200 ms late instead of never, and the idle cost falls by about 90%. idle-frames.mjs is the before/after measure.
+**Queue:** nothing added. E012 (unused CSS) next.
