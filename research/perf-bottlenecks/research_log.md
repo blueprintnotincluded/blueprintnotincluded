@@ -252,3 +252,12 @@ The E009 entry says the local build has no tracking code and that the metric nev
 **What the screenshots do not cover:** signed-in pages and dialogs. The name rule covers those statically: a class written anywhere in the sources is kept. A class name assembled at run time would be dropped; a search found none, and `ALWAYS_KEEP` in the script is where one would go.
 **Could not do:** declare postcss as a dependency of its own. `npm install` failed here resolving nanoid from the registry, so the script uses the copy Angular's build tooling installs (8.5.12 in the lockfile), and says so in its header.
 **Next:** E013 (Sentry sample rate), a proposal only.
+
+## 2026-12-23 19:53 · E013 · Report #13: Sentry trace sampling below 1.0 · info
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 12380 · best before 12380 · baseline 31752 · target ≤ 15900 · commit `bfddd7e4`
+
+**What ran:** nothing was changed or measured. `frontend/src/main.ts` still sets `tracesSampleRate: 1.0`.
+**Why:** the rate decides what Kevin sees in Sentry, and the report lists Sentry's page-load data among the real-visitor sources nobody has read yet. Lowering it first would thin the one production data set that could check this campaign's local numbers. It has no effect on first_visit_kb (the ingest host is unreachable in the measurement) and nothing on the page depends on it.
+**Proposal:** read the page-load data that 1.0 has collected, then set 0.1 to 0.2. The cost being saved is one envelope POST a page view, sent after load.
+**Queue:** empty. Every item of the report has been run or left with its reason: 1-6, 8, 9 (first half), 10 and 12 changed; 7 measured and left for a real-GPU trace; 13 a proposal; 11 (Cloudflare edge cache) and the lazy editor route never queued.
