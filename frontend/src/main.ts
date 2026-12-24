@@ -4,6 +4,10 @@ import * as Sentry from "@sentry/angular";
 
 import { AppModule } from "./app/app.module";
 import { environment } from "./environments/environment";
+import {
+  isEditorPath,
+  loadPixi,
+} from "./app/module-blueprint/drawing/pixi-loader";
 
 if (environment.production) {
   enableProdMode();
@@ -26,6 +30,11 @@ window.addEventListener("unhandledrejection", (event) => {
   // Prevent the default behavior (console error)
   event.preventDefault();
 });
+
+// An editor address needs PIXI before its first frame: start the download now,
+// alongside the app's own start, not when the router reaches the route's guard.
+// A failure here is the guard's to report.
+if (isEditorPath(window.location.pathname)) loadPixi().catch(() => {});
 
 platformBrowserDynamic()
   .bootstrapModule(AppModule)

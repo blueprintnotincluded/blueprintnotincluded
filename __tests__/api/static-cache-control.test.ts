@@ -63,6 +63,8 @@ describe('staticCacheControl', () => {
       'chunk-ABCD1234.js',
       'styles-5F2C6V7Q.css',
       'main.9c480f4be061ac23.js',
+      // PIXI, which the editor routes load on their own (build-pixi-script.js).
+      'pixi-legacy.bfdf14dfb165e299.js',
       // What the stylesheets pull in, under the names the build gives them.
       'ibm-plex-sans-latin.4b1e3f0a9c2d7e65.woff2',
       'primeicons.0f2a9d61c8b3e4f5.ttf',

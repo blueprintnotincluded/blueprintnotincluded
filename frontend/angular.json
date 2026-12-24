@@ -38,7 +38,13 @@
               "node_modules/primeflex/primeflex.css",
               "node_modules/@fortawesome/fontawesome-free/css/all.min.css"
             ],
-            "scripts": ["node_modules/pixi.js-legacy/dist/pixi-legacy.min.js"]
+            "scripts": [
+              {
+                "input": "node_modules/pixi.js-legacy/dist/pixi-legacy.min.js",
+                "inject": false,
+                "bundleName": "pixi-legacy.bfdf14dfb165e299"
+              }
+            ]
           },
           "configurations": {
             "production": {

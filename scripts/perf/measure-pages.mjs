@@ -1127,7 +1127,7 @@ export function printMarkdown(summary, compareTo) {
           'case',
           'executed / parsed, K source chars',
           'main.js',
-          'scripts.js (pixi)',
+          'pixi-legacy.js',
           'polyfills.js',
         ],
         cov.map(c => {
@@ -1140,7 +1140,8 @@ export function printMarkdown(summary, compareTo) {
             summary[c].coverageTimedOut ? `${c} (timed out, partial)` : c,
             tot ? `${kb(used)} / ${kb(tot)} (${Math.round((100 * used) / tot)}%)` : '–',
             f('main.js'),
-            f('scripts.js'),
+            // Until PIXI got a name of its own it was the global `scripts.js`.
+            f(v['pixi-legacy.js'] ? 'pixi-legacy.js' : 'scripts.js'),
             f('polyfills.js'),
           ];
         })
