@@ -8,6 +8,7 @@ import {
   connectionScaleFromCells,
   convertBuildMenuItems,
   plantIconRect,
+  terrainActiveTile,
   utilitiesRecord,
 } from '../../app/api/batch/convert-export-2024';
 import {
@@ -898,6 +899,11 @@ describe('Database Asset Validation', () => {
 
       const terrainWithoutActive = terrain.filter((f) => f.activeTile == null).map((f) => f.id);
       expect(terrainWithoutActive, 'terrain with no activeTile').to.be.empty;
+      // The stored value, not TerrainFeature's: its loader clamps and defaults.
+      for (const f of terrain)
+        expect(f.activeTile, `${f.id} activeTile`).to.deep.equal(
+          terrainActiveTile(f.width, f.height)
+        );
       const plantsWithActive = plants.filter((f) => f.activeTile != null).map((f) => f.id);
       expect(plantsWithActive, 'plants carrying an activeTile').to.be.empty;
       const unnamed = features.filter((f) => !f.name).map((f) => f.id);
