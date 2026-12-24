@@ -71,7 +71,7 @@ import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
 import { ElementState } from '../../../lib/src/enums/element-state';
 import { regenerateAssetVersions } from './asset-versions';
 import { syncSiteIconThumbnails } from './icon-thumbnails';
-import { syncSiteCanvasArt } from './canvas-art';
+import { syncSiteCanvasArt, syncSiteConnectionCanvasArt } from './canvas-art';
 import { syncSiteSkinImages } from './skin-images';
 import { iconPartSizeProblems, iconPartsRecord, syncSiteIconParts } from './icon-parts';
 import { optimizePng } from './png-optimize';
@@ -2021,6 +2021,11 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     path.join(frontendAssets, 'database/database-2024.json')
   );
   await syncAssetDir(connectionDir, path.join(frontendAssets, 'connection_sprites'), 'connection_sprites');
+  // The editor's copies of the connection sprites: same pixels, smaller files.
+  await syncSiteConnectionCanvasArt(
+    path.join(frontendAssets, 'connection_sprites'),
+    path.join(frontendAssets, 'connection_canvas')
+  );
   // The pieces cut from the icons of buildings that join to their own kind
   // (icon-parts.ts), from the icons just synced.
   await syncSiteIconParts(

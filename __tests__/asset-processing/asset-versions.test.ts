@@ -109,12 +109,19 @@ describe('Asset versions', () => {
       expect(canvasArtUrl('/assets/ui_image/Algae Terrarium.png')).to.equal(
         '/assets/ui_canvas/Algae Terrarium.webp'
       );
+      expect(canvasArtUrl('assets/connection_sprites/Wire/15.png')).to.equal(
+        'assets/connection_canvas/Wire/15.webp'
+      );
+      expect(versionedAssetUrl(canvasArtUrl('assets/connection_sprites/Wire/15.png'))).to.equal(
+        `assets/connection_canvas/Wire/15.webp?v=${ASSET_VERSIONS.connection_canvas}`
+      );
     });
 
     it('leaves every other url alone', () => {
       for (const url of [
         'assets/ui_thumb/Tile.webp',
-        'assets/connection_sprites/Wire/15.png',
+        'assets/connection_sprites/15.png',
+        'assets/connection_sprites/Wire/sub/15.png',
         'assets/icon_parts/FirePole/top.png',
         'assets/images/ui/icon_category_farm.png',
         'assets/ui_image/Tile.png?v=already',

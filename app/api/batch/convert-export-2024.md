@@ -709,7 +709,10 @@ Rendering uses the 2024 flat-icon model, not the retired multi-sprite atlas.
   `flatIconUrl`, the preview worker and the Open Graph image stay on `ui_image/`. If the
   canvas ever draws denser (a higher top zoom, or `resolution: devicePixelRatio`), raise
   `CANVAS_MAX_PX_PER_CELL` and run `npm run icons:canvas`: the top zoom would be soft
-  otherwise. A large blueprint's art went from 14.8 MB to 8.2 MB.
+  otherwise. A large blueprint's art went from 14.8 MB to 8.2 MB. The same step writes
+  `connection_canvas/<id>/<mask>.webp` for every connection sprite, unscaled (they are
+  already at or under 128 px per cell): the same pixels as lossless WebP, 6.8 MB to 4.7 MB
+  over the set, and what the editor's canvas loads in place of `connection_sprites/`.
 - **Canvas textures**: the editor enables PIXI mipmaps (`MIPMAP_MODES.ON`, WebGL2) since the
   icons are drawn at 16–128 px per cell from 128 px-per-cell art, and skips the render
   pass for items whose cell rectangle (plus a 4-cell margin for overhanging art) is outside

@@ -332,7 +332,7 @@ function classify(url, mimeType, resourceType, base) {
     if (/\/(preview|thumbnail)\b/.test(p) || /^image\//.test(mimeType)) return 'image:preview';
     return 'data:api';
   }
-  if (/\/assets\/(ui_image|ui_canvas|connection_sprites|icon_parts|skin_image)\//.test(p)) return 'image:art';
+  if (/\/assets\/(ui_image|ui_canvas|connection_sprites|connection_canvas|icon_parts|skin_image)\//.test(p)) return 'image:art';
   if (/\/assets\/ui_thumb\//.test(p)) return 'image:thumb';
   if (/\.(js|mjs)$/.test(p) || resourceType === 'Script') return 'js';
   if (/\.css$/.test(p) || resourceType === 'Stylesheet') return 'css';

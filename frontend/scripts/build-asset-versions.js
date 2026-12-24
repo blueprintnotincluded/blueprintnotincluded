@@ -41,6 +41,7 @@ const GENERATED_PATH = path.join(
 // them under hashed names of its own. strings/ and database/ have their own
 // handling (revalidated, and a hashed zip name).
 const VERSIONED_ASSET_DIRS = [
+  "connection_canvas",
   "connection_sprites",
   "icon_parts",
   "images",

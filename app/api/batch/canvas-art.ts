@@ -13,8 +13,14 @@
 // covers, and never below what the canvas can show. A file nothing sizes (an
 // element icon, a port indicator) keeps its pixels and only changes container.
 //
-// ui_image/ itself stays as it is: the server preview and the Open Graph image
-// draw from the full art (app/api/services/preview-image-service.ts).
+// The connection sprites (wires, pipes, tiles: 16 masks a building) are already
+// at or under 128 px per cell, so theirs are the same pixels in the smaller
+// container (connection_canvas/, about 30% less): a large blueprint fetches
+// some 240 of them.
+//
+// ui_image/ and connection_sprites/ themselves stay as they are: the server
+// preview and the Open Graph image draw from the full art
+// (app/api/services/preview-image-service.ts).
 //
 // Run by `npm run import:2024` after the ui_image sync, and on its own as
 // `npm run icons:canvas`. Content-aware like the thumbnails: a file is
@@ -156,8 +162,40 @@ export async function syncCanvasArt(
   return stats;
 }
 
+/**
+ * Bring `destRoot` to exactly one `<dir>/<name>.webp` per `<dir>/<name>.png`
+ * under `srcRoot` (one level of directories, as connection_sprites/ is laid
+ * out), each the same pixels re-encoded lossless.
+ */
+export async function syncLosslessRenditions(
+  srcRoot: string,
+  destRoot: string,
+  concurrency = 8
+): Promise<CanvasArtStats> {
+  fs.mkdirSync(destRoot, { recursive: true });
+  const total: CanvasArtStats = { written: 0, unchanged: 0, removed: 0, scaled: 0, sourceBytes: 0, bytes: 0 };
+  const dirs = fs
+    .readdirSync(srcRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name)
+    .sort();
+  for (const entry of fs.readdirSync(destRoot)) {
+    if (dirs.includes(entry)) continue;
+    fs.rmSync(path.join(destRoot, entry), { recursive: true, force: true });
+    total.removed++;
+  }
+  for (const dir of dirs) {
+    // No cell sizes: nothing is scaled, every file only changes container.
+    const stats = await syncCanvasArt(path.join(srcRoot, dir), path.join(destRoot, dir), new Map(), concurrency);
+    for (const key of Object.keys(total) as (keyof CanvasArtStats)[]) total[key] += stats[key];
+  }
+  return total;
+}
+
 export const FRONTEND_UI_IMAGE_DIR = path.join(__dirname, '../../../frontend/src/assets/ui_image');
 export const FRONTEND_UI_CANVAS_DIR = path.join(__dirname, '../../../frontend/src/assets/ui_canvas');
+export const FRONTEND_CONNECTION_SPRITES_DIR = path.join(__dirname, '../../../frontend/src/assets/connection_sprites');
+export const FRONTEND_CONNECTION_CANVAS_DIR = path.join(__dirname, '../../../frontend/src/assets/connection_canvas');
 export const DATABASE_PATH = path.join(__dirname, '../../../assets/database/database-2024.json');
 
 export async function syncSiteCanvasArt(
@@ -177,8 +215,24 @@ export async function syncSiteCanvasArt(
   return stats;
 }
 
+export async function syncSiteConnectionCanvasArt(
+  srcRoot: string = FRONTEND_CONNECTION_SPRITES_DIR,
+  destRoot: string = FRONTEND_CONNECTION_CANVAS_DIR
+): Promise<CanvasArtStats> {
+  const stats = await syncLosslessRenditions(srcRoot, destRoot);
+  const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
+  console.log(
+    '--- synced connection_canvas ->',
+    path.normalize(destRoot),
+    `(written ${stats.written}, unchanged ${stats.unchanged}, removed ${stats.removed};`,
+    `${mb(stats.sourceBytes)} MB -> ${mb(stats.bytes)} MB) ---`
+  );
+  return stats;
+}
+
 if (require.main === module) {
   syncSiteCanvasArt()
+    .then(() => syncSiteConnectionCanvasArt())
     .then(() => regenerateAssetVersions())
     .catch(error => {
       console.error(error);
