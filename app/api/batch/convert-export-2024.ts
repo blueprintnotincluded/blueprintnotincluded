@@ -70,7 +70,7 @@ import { Overlay } from '../../../lib/src/enums/overlay';
 import { PermittedRotations } from '../../../lib/src/enums/permitted-rotations';
 import { ElementState } from '../../../lib/src/enums/element-state';
 import { regenerateAssetVersions } from './asset-versions';
-import { syncSiteIconThumbnails } from './icon-thumbnails';
+import { syncSiteCategoryThumbnails, syncSiteIconThumbnails } from './icon-thumbnails';
 import { syncSiteCanvasArt, syncSiteConnectionCanvasArt } from './canvas-art';
 import { syncSiteSkinImages } from './skin-images';
 import { iconPartSizeProblems, iconPartsRecord, syncSiteIconParts } from './icon-parts';
@@ -1991,6 +1991,13 @@ export async function convertExport2024(opts: ConvertOptions): Promise<void> {
     `(updated ${categoryIconSync.copied.length}/${categoryIconsToSync.length}` +
       (categoryIconSync.copied.length ? `: ${categoryIconSync.copied.join(', ')}` : '') +
       ') ---'
+  );
+
+  // The tab-sized renditions of those icons, which the build menu binds.
+  await syncSiteCategoryThumbnails(
+    path.join(path.dirname(opts.out), '../../frontend/src/assets/database/database-2024.json'),
+    categoryIconsDest,
+    path.join(imagesDir, '../category_thumb')
   );
 
   // Sync sprites into the served asset root. The DB references these by filename,

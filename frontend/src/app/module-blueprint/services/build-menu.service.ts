@@ -218,7 +218,7 @@ export class BuildMenuService {
         )
           .replace("{Hotkey}", "")
           .trim(),
-        iconUrl: category.categoryIconUrl,
+        iconUrl: category.categoryThumbUrl,
         actionId: buildMenuCategoryAction(category.categoryName),
         groups: groupBySubcategory(
           entriesByCategory.get(category.category) ?? [],

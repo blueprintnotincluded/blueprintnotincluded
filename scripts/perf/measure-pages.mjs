@@ -333,7 +333,7 @@ function classify(url, mimeType, resourceType, base) {
     return 'data:api';
   }
   if (/\/assets\/(ui_image|ui_canvas|connection_sprites|connection_canvas|icon_parts|skin_image)\//.test(p)) return 'image:art';
-  if (/\/assets\/ui_thumb\//.test(p)) return 'image:thumb';
+  if (/\/assets\/(ui_thumb|category_thumb|skin_thumb)\//.test(p)) return 'image:thumb';
   if (/\.(js|mjs)$/.test(p) || resourceType === 'Script') return 'js';
   if (/\.css$/.test(p) || resourceType === 'Stylesheet') return 'css';
   if (/\.(woff2?|ttf|eot|otf)$/.test(p) || resourceType === 'Font') return 'font';

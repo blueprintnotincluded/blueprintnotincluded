@@ -8,6 +8,11 @@ export class StringHelpers {
     return 'assets/images/' + (ui ? 'ui/' : '') + ressource + '.png';
   }
 
+  // A build-menu tab's icon at the size the tab shows it.
+  public static categoryThumbUrl(categoryIcon: string): string {
+    return 'assets/category_thumb/' + categoryIcon + '.webp';
+  }
+
   // The flat art the canvas draws a building, element or terrain feature with,
   // at the resolution the game export ships (hundreds of px per cell).
   public static flatIconUrl(name: string): string {

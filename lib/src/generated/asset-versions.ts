@@ -3,6 +3,7 @@
 // frontend/ (the frontend build and `npm run import:2024` also run it) and
 // commit the result with the art.
 export const ASSET_VERSIONS: Readonly<Record<string, string>> = {
+  category_thumb: '70345605d1',
   connection_canvas: 'e4f73b0b47',
   connection_sprites: '9233f68db4',
   icon_parts: 'a0db3b3757',
