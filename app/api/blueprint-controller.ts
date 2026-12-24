@@ -640,14 +640,13 @@ export class BlueprintController {
         BlueprintController.viewerContentLang(req)
       );
 
-      const data = await resolveCurrentData(blueprint);
-      const hasRawSource = BlueprintController.servesRawSource(blueprint.rawSource, data);
+      const hasRawSource = BlueprintController.servesRawSource(blueprint);
 
       let response: BlueprintResponse = {
         id: (blueprint._id as any).toString(),
         name: blueprint.name,
         ...titleFields(resolvedTitle, blueprint.name),
-        data,
+        data: await resolveCurrentData(blueprint),
         nbRatings: blueprint.ratingCount ?? 0,
         rating: blueprint.ratingAverage ?? 0,
         myRating,
@@ -716,10 +715,11 @@ export class BlueprintController {
 
   // Whether the uploaded file is offered. Not when it holds a building twice on
   // one cell: the client then downloads the generated file, which does not.
-  // Judged on the stored data, because a file is only kept while the data is
-  // exactly what importing it gave.
-  private static servesRawSource(rawSource: string | null | undefined, data: unknown): boolean {
-    return rawSource != null && dropDuplicateBuildings(data).removed == 0;
+  // Judged on the document's own `data`, not the current version's: a save
+  // writes it together with the file, and whatever makes another version current
+  // clears the file, so the two always match and are read in one query.
+  private static servesRawSource(blueprint: Pick<Blueprint, 'rawSource' | 'data'>): boolean {
+    return blueprint.rawSource != null && dropDuplicateBuildings(blueprint.data).removed == 0;
   }
 
   // GET /api/blueprints/:id/raw — the verbatim BlueprintsV2 upload, served
@@ -742,16 +742,12 @@ export class BlueprintController {
     try {
       const blueprint = await BlueprintModel.model
         .findOne({ _id: id, deletedAt: null })
-        .select('name owner isPublished rawSource rawSourceFormat data currentVersionId')
+        .select('name owner isPublished rawSource rawSourceFormat data')
         .lean();
       if (
         !blueprint ||
         !canViewBlueprint(blueprint, optionalViewer(req)) ||
-        blueprint.rawSource == null ||
-        !BlueprintController.servesRawSource(
-          blueprint.rawSource,
-          await resolveCurrentData(blueprint)
-        )
+        !BlueprintController.servesRawSource(blueprint)
       ) {
         res.status(404).json(apiError(404, 'No raw blueprint source available'));
         return;
