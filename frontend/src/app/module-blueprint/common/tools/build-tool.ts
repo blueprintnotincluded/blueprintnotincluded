@@ -6,8 +6,8 @@ import {
   CameraService,
   DrawHelpers,
   Vector2,
-  BuildLocationRule,
   ConnectionHelper,
+  isBridgePlacement,
   snapRocketModulePosition,
   OniItem,
 } from "../../../../../../lib/index";
@@ -18,15 +18,6 @@ import {
   ShortcutActionId,
 } from "../../keybindings/shortcut-actions";
 import { DrawPixi } from "../../drawing/draw-pixi";
-
-// Bridges overlap other buildings freely; only their utility ports can conflict.
-const BRIDGE_LOCATION_RULES: ReadonlySet<BuildLocationRule> = new Set([
-  BuildLocationRule.Conduit,
-  BuildLocationRule.WireBridge,
-  BuildLocationRule.LogicBridge,
-  // U59: the conductive pipe bridge is a liquid bridge with an origin-cell rule
-  BuildLocationRule.NoLiquidConduitAtOrigin,
-]);
 
 // Whether `candidate` can be built over `existing`, replacing it, the way the
 // game queues a replacement instead of refusing the cell (#272). The game reads
@@ -85,9 +76,9 @@ export class BuildTool implements ITool {
 
     // First : iterate all the buildings on each tile of this building
 
-    const isBridge = BRIDGE_LOCATION_RULES.has(
-      this.templateItemToBuild.oniItem.buildLocationRule,
-    );
+    // Bridges overlap other buildings freely; only their utility ports can
+    // conflict. The rule is lib's, shared with findOverlaps.
+    const isBridge = isBridgePlacement(this.templateItemToBuild.oniItem);
     // Element cells are annotations, not construction — they coexist with
     // whatever else is on the tile (a building, or another cell) rather than
     // competing for it, so painting one is never blocked. build() below

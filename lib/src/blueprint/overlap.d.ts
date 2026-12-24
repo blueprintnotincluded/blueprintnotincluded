@@ -1,4 +1,6 @@
+import { OniItem } from '../oni-item';
 import { BlueprintItem } from './blueprint-item';
+export declare function isBridgePlacement(oniItem: OniItem): boolean;
 export type OverlapKind = 'duplicate' | 'samePrefab' | 'differentPrefab' | 'elementCell';
 export interface BlueprintOverlap {
     kind: OverlapKind;
