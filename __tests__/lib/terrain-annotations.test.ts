@@ -1,3 +1,4 @@
+import { terrainActiveTile } from '../../app/api/batch/convert-export-2024';
 import { expect } from 'chai';
 import {
   Blueprint,
@@ -199,43 +200,49 @@ describe('Terrain metadata: SanitizePositions mirror', function () {
   });
 });
 
-// The active cell is not uniform across the catalogue: a volcano erupts from
-// the middle of its 3x3, a geyser from the LEFT of its footprint. The importer
-// decides which from the game's own geyserType.shape, so this checks the real
-// generated catalogue rather than a fixture.
+// A feature acts one row up, in the left of its middle columns: the cell the
+// wiki gives as one right and two up from the bottom-left neutronium. Checks the
+// real generated catalogue rather than a fixture.
 describe('Terrain catalogue: active tile', function () {
   before(function () {
     loadGameDatabase();
   });
 
-  const VOLCANO = { x: 1, y: 1 };
-  const GEYSER = { x: 0, y: 1 };
+  const expectCell = (ids: string[], cell: { x: number; y: number }) => {
+    for (const id of ids)
+      expect(TerrainFeature.getFeature(id)?.activeTile, id).to.deep.equal(cell);
+  };
+
+  it('erupts a 2x4 gas vent from its left column', () => {
+    expectCell(['GeyserGeneric_steam', 'GeyserGeneric_chlorine_gas', 'GeyserGeneric_methane'], {
+      x: 0,
+      y: 1,
+    });
+  });
+
+  it('erupts a 4x2 liquid geyser from its second column', () => {
+    expectCell(['GeyserGeneric_hot_water', 'GeyserGeneric_salt_water', 'GeyserGeneric_oil_drip'], {
+      x: 1,
+      y: 1,
+    });
+  });
 
   it('erupts a volcano from the middle of its 3x3', () => {
-    for (const id of [
-      'GeyserGeneric_big_volcano',
-      'GeyserGeneric_small_volcano',
-      'GeyserGeneric_molten_iron',
-      'GeyserGeneric_molten_niobium',
-    ])
-      expect(TerrainFeature.getFeature(id)?.activeTile, id).to.deep.equal(VOLCANO);
+    expectCell(['GeyserGeneric_big_volcano', 'GeyserGeneric_molten_iron', 'NiobiumGeyser'], {
+      x: 1,
+      y: 1,
+    });
   });
 
-  it('erupts a gas vent and a liquid geyser from the left of the footprint', () => {
-    for (const id of [
-      'GeyserGeneric_steam', // 2x4 gas
-      'GeyserGeneric_chlorine_gas', // 2x4 gas
-      'GeyserGeneric_hot_water', // 4x2 liquid
-      'GeyserGeneric_salt_water', // 4x2 liquid
-    ])
-      expect(TerrainFeature.getFeature(id)?.activeTile, id).to.deep.equal(GEYSER);
+  it('gives the prefabs outside geyser.json the same rule', () => {
+    expectCell(['UnderwaterVent', 'OilWell', 'SmallReefGeyser'], { x: 1, y: 1 });
   });
 
-  // Prefabs outside geyser.json carry no shape and fall back to the volcano
-  // cell — the explicit instruction for the Thermal Gas Fissure.
-  it('falls back to the volcano cell for prefabs with no shape data', () => {
-    for (const id of ['UnderwaterVent', 'OilWell', 'SmallReefGeyser', 'NiobiumGeyser'])
-      expect(TerrainFeature.getFeature(id)?.activeTile, id).to.deep.equal(VOLCANO);
+  it('ships the cell the importer computes, for every feature', () => {
+    const terrain = TerrainFeature.byKind('terrain');
+    expect(terrain).to.have.length(31);
+    for (const f of terrain)
+      expect(f.activeTile, f.id).to.deep.equal(terrainActiveTile(f.width, f.height));
   });
 
   it('keeps every active cell inside its own footprint', () => {
@@ -244,19 +251,6 @@ describe('Terrain catalogue: active tile', function () {
       expect(feature.activeTile.x, feature.id).to.be.within(0, feature.width - 1);
       expect(feature.activeTile.y, feature.id).to.be.within(0, feature.height - 1);
     }
-  });
-
-  it('splits the catalogue by shape, not by name', () => {
-    const terrain = TerrainFeature.byKind('terrain');
-    const geysers = terrain.filter(f => f.activeTile.x === 0);
-    const volcanoes = terrain.filter(f => f.activeTile.x === 1);
-
-    // 9 gas vents + 9 liquid geysers; 10 volcanoes + 3 shapeless prefabs.
-    expect(geysers).to.have.length(18);
-    expect(volcanoes).to.have.length(13);
-    // Every geyser-offset feature is one of the two geyser footprints.
-    for (const f of geysers)
-      expect(`${f.width}x${f.height}`, f.id).to.be.oneOf(['2x4', '4x2']);
   });
 });
 

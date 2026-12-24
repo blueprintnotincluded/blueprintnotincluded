@@ -40429,7 +40429,7 @@
       "height": 2,
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40514,7 +40514,7 @@
       "height": 2,
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40531,7 +40531,7 @@
       "height": 2,
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40551,7 +40551,7 @@
       ],
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40719,7 +40719,7 @@
       ],
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40736,7 +40736,7 @@
       "height": 2,
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40753,7 +40753,7 @@
       "height": 2,
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40787,7 +40787,7 @@
       "height": 2,
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {
@@ -40804,7 +40804,7 @@
       "height": 2,
       "kind": "terrain",
       "activeTile": {
-        "x": 0,
+        "x": 1,
         "y": 1
       },
       "uiImageRect": {

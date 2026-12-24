@@ -3,4 +3,4 @@
 // Do not edit: run `npm run import:2024`
 // (or `npm run build:database-zip` from frontend/) and commit the result with the JSON.
 export const DATABASE_ZIP_PATH =
-  "assets/database/database-2024-f0fb4f84faeedae5.zip";
+  "assets/database/database-2024-10c97a4d5434d789.zip";
