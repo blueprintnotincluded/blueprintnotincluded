@@ -1,14 +1,5 @@
 [
   {
-    "id": "E017",
-    "title": "Report #5, second part: inflate the database zip in one go, not through JSZip chunks",
-    "hypothesis": "E006 timeline: the zip is in at 240 ms and the blueprint at 262 ms, but the database is not ready until about 980 ms, with the main thread mostly idle in between. JSZip inflates 16 KB at a time and yields after each chunk (about 73 yields for 1.19 MB). Inflating both entries in one synchronous pass (tens of ms) should bring the first blueprint frame forward by about 500 ms on the large blueprint, and the empty editor too. No KB change.",
-    "plan": "Read the zip with the browser DecompressionStream (deflate-raw) over a small central-directory reader, or fflate unzipSync if a dependency is the cleaner choice; keep JSZip for the blueprint export that uses it. Measure first blueprint frame and the timeline tool before and after.",
-    "cost": "1.5 h",
-    "status": "queued",
-    "notes": "From E006. Own measure: first blueprint frame, database-ready time."
-  },
-  {
     "id": "E016",
     "title": "Connection sprites and icon parts as lossless WebP for the editor",
     "hypothesis": "After E005 the large blueprint still fetches 3,256 KB of connection sprites and icon parts in 243 PNGs. They are already at or under 128 px per cell, so no scaling: a lossless WebP copy is pixel-identical and typically 25-30% smaller, about -0.9 MB.",
