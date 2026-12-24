@@ -1,11 +1,1 @@
-[
-  {
-    "id": "E013",
-    "title": "Report #13: Sentry trace sampling below 1.0",
-    "hypothesis": "tracesSampleRate 1.0 traces every page load: one envelope POST per view. No effect on the metric (the ingest host is unreachable in the measurement).",
-    "plan": "Lower the rate in main.ts. This changes what Kevin sees in Sentry, so the number is his call: leave as a proposal unless nothing else remains.",
-    "cost": "15 min",
-    "status": "queued",
-    "notes": "Report item 13, second bullet."
-  }
-]
+[]
