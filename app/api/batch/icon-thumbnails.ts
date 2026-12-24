@@ -15,6 +15,7 @@
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
+import { ALL_CATEGORIES_ICON } from '../../../lib/index';
 import { regenerateAssetVersions } from './asset-versions';
 
 export const THUMB_MAX_PX = 128;
@@ -87,6 +88,48 @@ export async function syncIconThumbnails(
   return stats;
 }
 
+/**
+ * Bring `destDir` to exactly one `<name>.webp` per name in `names`, each from
+ * `srcDir/<name>.png`: for art that shares its folder with files that are not
+ * thumbnailed, where the set comes from the database and not from the folder.
+ * A name with no PNG is left out and returned in `missing`.
+ */
+export async function syncNamedThumbnails(
+  names: string[],
+  srcDir: string,
+  destDir: string
+): Promise<ThumbnailStats & { missing: string[] }> {
+  fs.mkdirSync(destDir, { recursive: true });
+  const stats = { written: 0, unchanged: 0, removed: 0, missing: [] as string[] };
+  const wanted = [...new Set(names)].sort().filter((name) => {
+    if (fs.existsSync(path.join(srcDir, name + '.png'))) return true;
+    stats.missing.push(name);
+    return false;
+  });
+  const files = new Set(wanted.map((name) => name + THUMB_EXT));
+  for (const entry of fs.readdirSync(destDir)) {
+    if (files.has(entry)) continue;
+    fs.rmSync(path.join(destDir, entry), { recursive: true, force: true });
+    stats.removed++;
+  }
+  for (const name of wanted) {
+    const dest = path.join(destDir, name + THUMB_EXT);
+    const bytes = await renderIconThumbnail(path.join(srcDir, name + '.png'));
+    let same = false;
+    try {
+      same = fs.readFileSync(dest).equals(bytes);
+    } catch {
+      /* missing -> write */
+    }
+    if (same) stats.unchanged++;
+    else {
+      fs.writeFileSync(dest, bytes);
+      stats.written++;
+    }
+  }
+  return stats;
+}
+
 // Where the site keeps them. Only the frontend serves thumbnails; the backend's
 // own ui_image root feeds the preview renderer, which draws from the full art.
 export const FRONTEND_UI_IMAGE_DIR = path.join(__dirname, '../../../frontend/src/assets/ui_image');
@@ -105,8 +148,40 @@ export async function syncSiteIconThumbnails(
   return stats;
 }
 
+// The build menu's tab icons: 16 PNGs of 230-300 px in assets/images/ui/, shown
+// at 33 px. The tabs bind these (BuildMenuCategory.categoryThumbUrl).
+export const FRONTEND_CATEGORY_ICON_DIR = path.join(__dirname, '../../../frontend/src/assets/images/ui');
+export const FRONTEND_CATEGORY_THUMB_DIR = path.join(__dirname, '../../../frontend/src/assets/category_thumb');
+export const SITE_DATABASE_PATH = path.join(__dirname, '../../../assets/database/database-2024.json');
+
+/** The tab icons the build menu shows: one a category, and the "All" tab's. */
+export function categoryIconNames(databaseJson: { buildMenuCategories?: { categoryIcon?: string }[] }): string[] {
+  const names = new Set<string>([ALL_CATEGORIES_ICON]);
+  for (const category of databaseJson.buildMenuCategories ?? [])
+    if (category.categoryIcon) names.add(category.categoryIcon);
+  return [...names].sort();
+}
+
+export async function syncSiteCategoryThumbnails(
+  databasePath: string = SITE_DATABASE_PATH,
+  srcDir: string = FRONTEND_CATEGORY_ICON_DIR,
+  destDir: string = FRONTEND_CATEGORY_THUMB_DIR
+): Promise<ThumbnailStats & { missing: string[] }> {
+  const names = categoryIconNames(JSON.parse(fs.readFileSync(databasePath, 'utf8')));
+  const stats = await syncNamedThumbnails(names, srcDir, destDir);
+  console.log(
+    '--- synced category_thumb ->',
+    path.normalize(destDir),
+    `(written ${stats.written}, unchanged ${stats.unchanged}, removed ${stats.removed}` +
+      (stats.missing.length ? `; NO PNG for ${stats.missing.join(', ')}` : '') +
+      ') ---'
+  );
+  return stats;
+}
+
 if (require.main === module) {
   syncSiteIconThumbnails()
+    .then(() => syncSiteCategoryThumbnails())
     .then(() => regenerateAssetVersions())
     .catch((error) => {
       console.error(error);

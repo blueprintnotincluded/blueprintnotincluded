@@ -106,7 +106,9 @@ run the single repeatable step:
   `__tests__/asset-processing/image-assets.test.ts` fails on a file there that no code or
   database entry references, and on a reference with no file.
   `npm run icons:thumbs` regenerates the thumbnails alone; a test fails when the two sets
-  disagree. Committed, like `ui_image/` — not a build step, so the frontend build needs no
+  disagree. The same step writes `category_thumb/<categoryIcon>.webp` for the build menu's
+  16 tab icons (`assets/images/ui/icon_category_*.png`, 230-300 px, shown at 33 px), which
+  the tabs bind as `BuildMenuCategory.categoryThumbUrl`. Committed, like `ui_image/` — not a build step, so the frontend build needs no
   image library.
 - The import also renders `frontend/src/assets/ui_canvas/<name>.webp` for every PNG in the
   frontend's `ui_image/` (`app/api/batch/canvas-art.ts`): the art the **editor's canvas**

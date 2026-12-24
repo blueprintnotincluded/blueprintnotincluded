@@ -1,12 +1,18 @@
 import { StringHelpers } from '../string-helpers';
 
+/** The icon of the build menu's "All" tab, which is no category of the game's. */
+export const ALL_CATEGORIES_ICON = 'icon_category_base';
+
 // Categories for the build tool (exported from the game)
 export class BuildMenuCategory {
   category: number = 0;
   categoryName: string = '';
   categoryShowName: string = '';
   categoryIcon: string = '';
+  /** The icon as the export ships it (230-300 px). */
   categoryIconUrl: string = '';
+  /** The icon at the size a tab shows it (app/api/batch/icon-thumbnails.ts). */
+  categoryThumbUrl: string = '';
 
   public importFrom(original: BuildMenuCategory) {
     this.category = original.category;
@@ -14,6 +20,7 @@ export class BuildMenuCategory {
     this.categoryShowName = original.categoryShowName;
     this.categoryIcon = original.categoryIcon;
     this.categoryIconUrl = StringHelpers.createUrl(this.categoryIcon, true);
+    this.categoryThumbUrl = StringHelpers.categoryThumbUrl(this.categoryIcon);
   }
 
   // Static
@@ -25,10 +32,13 @@ export class BuildMenuCategory {
     BuildMenuCategory.allCategories = new BuildMenuCategory();
     BuildMenuCategory.allCategories.category = -1;
     BuildMenuCategory.allCategories.categoryName = 'All';
-    BuildMenuCategory.allCategories.categoryIcon = 'icon_category_base';
+    BuildMenuCategory.allCategories.categoryIcon = ALL_CATEGORIES_ICON;
     BuildMenuCategory.allCategories.categoryIconUrl = StringHelpers.createUrl(
       BuildMenuCategory.allCategories.categoryIcon,
       true
+    );
+    BuildMenuCategory.allCategories.categoryThumbUrl = StringHelpers.categoryThumbUrl(
+      BuildMenuCategory.allCategories.categoryIcon
     );
   }
 

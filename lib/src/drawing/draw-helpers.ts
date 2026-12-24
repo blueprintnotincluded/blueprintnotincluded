@@ -10,22 +10,26 @@ export class DrawHelpers {
     return 'assets/images/' + (ui ? 'ui/' : '') + ressource + '.png';
   }
 
+  // The icon that stands for an overlay in a list (the export dialog shows it
+  // 20 px high): the build-menu tab icon of the matching category, at tab size
+  // (app/api/batch/icon-thumbnails.ts), not the 230-300 px original.
   public static getOverlayUrl(overlay: Overlay): string {
+    const thumb = (categoryIcon: string) => 'assets/category_thumb/' + categoryIcon + '.webp';
     switch (overlay) {
       case Overlay.Base:
-        return DrawHelpers.createUrl('icon_category_base', true);
+        return thumb('icon_category_base');
       case Overlay.Power:
-        return DrawHelpers.createUrl('icon_category_electrical', true);
+        return thumb('icon_category_electrical');
       case Overlay.Liquid:
-        return DrawHelpers.createUrl('icon_category_plumbing', true);
+        return thumb('icon_category_plumbing');
       case Overlay.Gas:
-        return DrawHelpers.createUrl('icon_category_ventilation', true);
+        return thumb('icon_category_ventilation');
       case Overlay.Automation:
-        return DrawHelpers.createUrl('icon_category_automation', true);
+        return thumb('icon_category_automation');
       case Overlay.Conveyor:
-        return DrawHelpers.createUrl('icon_category_shipping', true);
+        return thumb('icon_category_shipping');
       default:
-        return DrawHelpers.createUrl('icon_category_base', true);
+        return thumb('icon_category_base');
     }
   }
 
