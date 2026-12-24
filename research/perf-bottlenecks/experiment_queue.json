@@ -1,14 +1,5 @@
 [
   {
-    "id": "E005",
-    "title": "Report #6: editor canvas art at 128 px per cell, lossless WebP",
-    "hypothesis": "Canvas art is 14,827 KB of editor-large's 17,747 KB. Art is about 200 px per cell and the canvas never draws above 128. The report measured -56% over the whole set: about -8,300 KB.",
-    "plan": "An editor copy of ui_image/ written by the import (beside icon-thumbnails.ts), client urls point at it, server preview keeps the full PNGs. Compare editor screenshots at several zooms before and after; preview output byte-identical. Weigh the cost in the repository (about 40 MB committed) and say so.",
-    "cost": "4 h",
-    "status": "queued",
-    "notes": "Report item 6. Constraint from the report: the server preview keeps full size."
-  },
-  {
     "id": "E006",
     "title": "Report #5: editor names in the hashed database zip; start the blueprint request at once",
     "hypothesis": "strings.json is 525 KB on the wire for every editor load, and the blueprint is requested only after it (945 ms locally). A slim map (about 2,600 of 20,700 keys, 62 KB gzip in the report) inside the database zip should cut editor-large by about 460 KB and bring \"blueprint requested\" forward.",
@@ -16,6 +7,15 @@
     "cost": "4 h",
     "status": "queued",
     "notes": "Report item 5; analysis items 3 and 6. Own measure: editor KB, blueprintRequested, firstBlueprintFrame."
+  },
+  {
+    "id": "E016",
+    "title": "Connection sprites and icon parts as lossless WebP for the editor",
+    "hypothesis": "After E005 the large blueprint still fetches 3,256 KB of connection sprites and icon parts in 243 PNGs. They are already at or under 128 px per cell, so no scaling: a lossless WebP copy is pixel-identical and typically 25-30% smaller, about -0.9 MB.",
+    "plan": "Extend canvas-art.ts to connection_sprites/ and icon_parts/ (re-encode only, same directory layout under a canvas rendition root), extend canvasArtUrl, tests. Compare editor screenshots: they should be byte-identical.",
+    "cost": "1.5 h",
+    "status": "queued",
+    "notes": "From E005. If E010 lands first, fewer of these files are fetched and the gain here shrinks."
   },
   {
     "id": "E007",
