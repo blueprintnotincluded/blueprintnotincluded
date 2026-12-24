@@ -1137,8 +1137,30 @@ material totals, listed twice in the hover card and written to the exported file
   the one way the editor adds a building. Element cells are annotations and replace each
   other.
 - **Where they are not** - every import (`importFromOni`, `importFromBni`, `importFromMdb`,
-  the binary share string) adds what the file or the stored document holds, and the save
-  endpoint stores what it is sent.
+  the binary share string) reads what the file or the stored document holds, and the save
+  endpoint stores what it is sent. The one repair is below.
+- **Exact duplicates are dropped on read.** Every import builds its items, passes them
+  through `withoutDuplicates` and adds what is left (`Blueprint.addImported`): where a
+  building is there twice (same prefab, origin cell, orientation) the first stays, and a pipe
+  or wire keeps the connections of every copy, since the later copy is often the one a run
+  was drawn through. `Blueprint.removedDuplicates` is the count for the last import. On
+  read and not as a migration, like the `Info` conversion: every reader (editor, preview
+  worker, material totals, export) sees one building at once, a blueprint converges the
+  next time it is saved, and no stored document is rewritten. It costs about 50 ms on a
+  16,000-item import. **Only duplicates**: another building on the same cell is left alone,
+  because which of the two the author meant is not in the data. Stacked element cells are
+  left too.
+- **Said to nobody.** No toast on open: the reader did not make the duplicate, and the
+  blueprint looks the same without it (the rocket-stack notice's reasoning). The editor does
+  stop treating the import as unedited: with `removedDuplicates > 0` it drops the held raw
+  file (`loadJsonBlueprint`) and ignores the server's (`openBlueprintFromId`), so a download
+  or a save is generated from the repaired blueprint.
+- **`importFromMdb(data, { keepDuplicates: true })`** reads a document as stored. It exists
+  for the report, which counts the duplicates; nothing that shows or exports a blueprint
+  should pass it.
+- **Known gap**: the server's own raw-file download (details page, mod endpoint) still
+  serves the uploaded file byte for byte, duplicates included, for the 8 stored imports the
+  2026-12-24 report found with an overlap.
 - **`findOverlaps(items)`** (`overlap.ts`, pure) applies the same two rules to a whole
   blueprint: it walks the items in blueprint order and reports each one that finds a cell of
   its layer or a port taken, with what took it, as `duplicate` (same prefab, origin and
@@ -1155,8 +1177,9 @@ material totals, listed twice in the hover card and written to the exported file
   item list. Forks and re-saves carry them forward, so the year a blueprint was created
   says nothing about when its duplicate was made.
 - **`npm run report-overlaps`** runs the detector over the stored blueprints, read-only, and
-  counts separately the blueprints created since that fix that are not forks. Nothing
-  repairs or refuses an overlap yet (`agent/TODO.md`).
+  counts separately the blueprints created since that fix that are not forks (18 of 464 on
+  2026-12-24; whether those are new or re-uploads of older work is not known). The other
+  kinds of overlap are still neither repaired nor refused (`agent/TODO.md`).
 - **Footprints are whole cells.** `prepareBoundingBox` snaps its corners: a rotation goes
   through sin and cos and left 6e-17 where 0 was meant, which survives only on row or column
   0 and made the cell loop stop short. Eleven buildings (the 2x2 logic gates, the

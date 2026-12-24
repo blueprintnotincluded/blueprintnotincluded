@@ -10,6 +10,7 @@ export declare class Blueprint {
     blueprintItems: BlueprintItem[];
     templateTiles: BlueprintItem[][];
     hadUnknownBuildings: boolean;
+    removedDuplicates: number;
     unknownBuildingDefs: string[];
     bniMetadata: BniBlueprint | null;
     worldNotes: BniWorldNote[];
@@ -24,7 +25,10 @@ export declare class Blueprint {
     importFromBni(bniBlueprint: BniBlueprint): void;
     private static realDigCommands;
     private importTerrainMetadata;
-    importFromMdb(mdbBlueprint: MdbBlueprint): void;
+    importFromMdb(mdbBlueprint: MdbBlueprint, options?: {
+        keepDuplicates?: boolean;
+    }): void;
+    private addImported;
     private importMdbItems;
     importFromBinary(template: ArrayBuffer): void;
     destroyAndCopyItems(source: Blueprint, emitChanges?: boolean): void;

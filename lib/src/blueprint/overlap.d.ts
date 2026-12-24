@@ -9,4 +9,8 @@ export interface BlueprintOverlap {
 }
 export declare function decidingBlocker(overlap: BlueprintOverlap): BlueprintItem;
 export declare function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[];
+export declare function withoutDuplicates(items: readonly BlueprintItem[]): {
+    kept: BlueprintItem[];
+    removed: number;
+};
 //# sourceMappingURL=overlap.d.ts.map
