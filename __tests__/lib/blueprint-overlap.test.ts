@@ -152,6 +152,23 @@ describe('findOverlaps', () => {
     ]);
   });
 
+  it('a bridge laid over a building of its layer does not hide it', () => {
+    // Logic gates and logic bridges share an object layer. The bridge's end
+    // lies on the first gate's top-right cell, where no port of the gate is;
+    // the second gate takes that cell too, and is told of both.
+    const blueprint = blueprintOf([
+      { id: 'LogicGateAND', position: at(0, 0) },
+      { id: 'LogicWireBridge', position: at(2, 1) },
+      { id: 'LogicGateAND', position: at(1, 1) },
+    ]);
+    const overlaps = findOverlaps(blueprint.blueprintItems);
+    expect(overlaps.map(o => blueprint.blueprintItems.indexOf(o.item))).to.deep.equal([2]);
+    expect(overlaps[0].kind).to.equal('samePrefab');
+    expect(overlaps[0].blockers.map(b => blueprint.blueprintItems.indexOf(b))).to.deep.equal([
+      0, 1,
+    ]);
+  });
+
   it("a building is refused where its port meets another building's", () => {
     // A vent's input on the cell of a bridge's output: no cell of one layer
     // in common, one liquid port each on the same cell.

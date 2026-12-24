@@ -115,7 +115,14 @@ function portKeys(item: BlueprintItem): string[] {
 // blocked by the first) and removing every reported item leaves a blueprint
 // with none.
 export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[] {
-  const occupied = new Map<string, BlueprintItem>();
+  // Every accepted occupant of a key: a bridge is accepted onto a cell that
+  // is already taken, and must not hide who was there first.
+  const occupied = new Map<string, BlueprintItem[]>();
+  const claim = (key: string, item: BlueprintItem) => {
+    const holders = occupied.get(key);
+    if (holders == null) occupied.set(key, [item]);
+    else holders.push(item);
+  };
   const overlaps: BlueprintOverlap[] = [];
 
   const order = new Map<BlueprintItem, number>();
@@ -135,8 +142,8 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
 
     const blockers: BlueprintItem[] = [];
     for (const key of judgedKeys) {
-      const blocker = occupied.get(key);
-      if (blocker != null && blockers.indexOf(blocker) == -1) blockers.push(blocker);
+      for (const blocker of occupied.get(key) ?? [])
+        if (blockers.indexOf(blocker) == -1) blockers.push(blocker);
     }
 
     if (blockers.length > 0) {
@@ -145,8 +152,8 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
       overlaps.push({ kind: classify(item, blockers), item, blockers });
       continue;
     }
-    for (const key of cellKeys) occupied.set(key, item);
-    if (!isElement) for (const key of portKeys(item)) occupied.set(key, item);
+    for (const key of cellKeys) claim(key, item);
+    if (!isElement) for (const key of portKeys(item)) claim(key, item);
   }
 
   return overlaps;
