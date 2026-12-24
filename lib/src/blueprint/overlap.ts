@@ -3,6 +3,8 @@ import { OniItem } from '../oni-item';
 import { ConnectionHelper } from '../utility-connection';
 import { BlueprintItem } from './blueprint-item';
 import { BlueprintItemWire } from './blueprint-item-wire';
+import { BlueprintHelpers } from './blueprint-helpers';
+import { MdbBuilding } from '../io/mdb/mdb-building';
 
 // Buildings a blueprint holds that the game could not. Two rules, the ones the
 // Build tool applies when a building is placed:
@@ -208,4 +210,50 @@ export function withoutDuplicates(items: readonly BlueprintItem[]): {
   }
   if (duplicates.size == 0) return { kept: items.slice(), removed: 0 };
   return { kept: items.filter(item => !duplicates.has(item)), removed: duplicates.size };
+}
+
+// withoutDuplicates for items as they are stored, for the server, which copies
+// and saves blueprints without importing them. Working on the stored records
+// keeps what an import would lose: a mod's building the database does not know
+// stays as it is, and so does every field of the ones that are kept. The input
+// is not modified. An item that cannot be read is kept, not judged.
+export function withoutStoredDuplicates(items: readonly MdbBuilding[]): {
+  kept: MdbBuilding[];
+  removed: number;
+} {
+  const kept: MdbBuilding[] = [];
+  const first = new Map<string, number>();
+  let removed = 0;
+
+  for (const stored of items) {
+    const item = readStored(stored);
+    if (item == null || item.oniItem.isElement) {
+      kept.push(stored);
+      continue;
+    }
+    const key = placementKey(item);
+    const index = first.get(key);
+    if (index == null) {
+      first.set(key, kept.length);
+      kept.push(stored);
+      continue;
+    }
+    removed++;
+    if (item instanceof BlueprintItemWire) {
+      const original = kept[index];
+      const connections = (original.connections ?? 0) | item.connections;
+      if (connections != (original.connections ?? 0)) kept[index] = { ...original, connections };
+    }
+  }
+  return { kept, removed };
+}
+
+function readStored(stored: MdbBuilding): BlueprintItem | null {
+  try {
+    const item = BlueprintHelpers.createInstance(stored.id);
+    item?.importMdbBuilding(stored);
+    return item;
+  } catch {
+    return null;
+  }
 }

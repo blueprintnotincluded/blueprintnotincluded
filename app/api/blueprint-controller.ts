@@ -54,6 +54,7 @@ import { runInBackground } from './services/background-tasks';
 import { deriveRooms } from './services/room-derivation-service';
 import { deriveMods } from './services/mod-derivation-service';
 import { deriveDlcs } from './services/dlc-derivation-service';
+import { dropDuplicateBuildings } from './services/duplicate-buildings-service';
 import { detectLanguage } from './services/language-detection-service';
 import { TranslationService } from './services/translation-service';
 import {
@@ -451,7 +452,9 @@ export class BlueprintController {
           blueprintRate.rating < 1 ||
           blueprintRate.rating > 5
         ) {
-          res.status(400).json(apiError(400, 'Missing or invalid blueprintId or rating (integer 1-5)'));
+          res
+            .status(400)
+            .json(apiError(400, 'Missing or invalid blueprintId or rating (integer 1-5)'));
           return;
         }
 
@@ -637,11 +640,14 @@ export class BlueprintController {
         BlueprintController.viewerContentLang(req)
       );
 
+      const data = await resolveCurrentData(blueprint);
+      const hasRawSource = BlueprintController.servesRawSource(blueprint.rawSource, data);
+
       let response: BlueprintResponse = {
         id: (blueprint._id as any).toString(),
         name: blueprint.name,
         ...titleFields(resolvedTitle, blueprint.name),
-        data: await resolveCurrentData(blueprint),
+        data,
         nbRatings: blueprint.ratingCount ?? 0,
         rating: blueprint.ratingAverage ?? 0,
         myRating,
@@ -656,8 +662,8 @@ export class BlueprintController {
         rocketInterior: blueprint.rocketInterior ?? null,
         rocketInteriorOrigin: blueprint.rocketInteriorOrigin ?? null,
         isPublished: blueprint.isPublished !== false,
-        hasRawSource: blueprint.rawSource != null,
-        rawSourceFormat: blueprint.rawSourceFormat ?? null,
+        hasRawSource,
+        rawSourceFormat: hasRawSource ? (blueprint.rawSourceFormat ?? null) : null,
       };
 
       // Editor open counts as a view; the dedupe window makes the common
@@ -708,9 +714,18 @@ export class BlueprintController {
     }
   }
 
+  // Whether the uploaded file is offered. Not when it holds a building twice on
+  // one cell: the client then downloads the generated file, which does not.
+  // Judged on the stored data, because a file is only kept while the data is
+  // exactly what importing it gave.
+  private static servesRawSource(rawSource: string | null | undefined, data: unknown): boolean {
+    return rawSource != null && dropDuplicateBuildings(data).removed == 0;
+  }
+
   // GET /api/blueprints/:id/raw — the verbatim BlueprintsV2 upload, served
   // byte-exact (spec/blueprintsv2-import-spec.md §8). 404 when the blueprint
-  // has no stored raw (never imported, or edited since import). Never
+  // has no stored raw (never imported, or edited since import), or when the
+  // file holds exact duplicates (servesRawSource). Never
   // regenerated from the parsed model.
   public async getBlueprintRawSource(req: Request, res: Response): Promise<void> {
     if (BlueprintModel.model == null) {
@@ -727,12 +742,16 @@ export class BlueprintController {
     try {
       const blueprint = await BlueprintModel.model
         .findOne({ _id: id, deletedAt: null })
-        .select('name owner isPublished rawSource rawSourceFormat')
+        .select('name owner isPublished rawSource rawSourceFormat data currentVersionId')
         .lean();
       if (
         !blueprint ||
         !canViewBlueprint(blueprint, optionalViewer(req)) ||
-        blueprint.rawSource == null
+        blueprint.rawSource == null ||
+        !BlueprintController.servesRawSource(
+          blueprint.rawSource,
+          await resolveCurrentData(blueprint)
+        )
       ) {
         res.status(404).json(apiError(404, 'No raw blueprint source available'));
         return;
@@ -1881,6 +1900,12 @@ export class BlueprintController {
     // Before anything reads `data`: the current version, the search row and
     // the preview are all derived from it.
     BatchUtils.correctPositions(data);
+    // The editor drops duplicates when it opens a blueprint; this is for any
+    // other client, and for a tab still running an older build.
+    const deduplicated = dropDuplicateBuildings(data);
+    data = deduplicated.data;
+    // The uploaded file holds the duplicates the saved data no longer does.
+    if (deduplicated.removed > 0) rawSource = null;
 
     blueprint.owner = ownerId;
     blueprint.name = name;

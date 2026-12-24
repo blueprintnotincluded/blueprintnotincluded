@@ -1138,7 +1138,7 @@ material totals, listed twice in the hover card and written to the exported file
   other.
 - **Where they are not** - every import (`importFromOni`, `importFromBni`, `importFromMdb`,
   the binary share string) reads what the file or the stored document holds, and the save
-  endpoint stores what it is sent. The one repair is below.
+  endpoint stores what it is sent. The one repair, of exact duplicates, is below.
 - **Exact duplicates are dropped on read.** Every import builds its items, passes them
   through `withoutDuplicates` and adds what is left (`Blueprint.addImported`): where a
   building is there twice (same prefab, origin cell, orientation) the first stays, and a pipe
@@ -1158,9 +1158,12 @@ material totals, listed twice in the hover card and written to the exported file
 - **`importFromMdb(data, { keepDuplicates: true })`** reads a document as stored. It exists
   for the report, which counts the duplicates; nothing that shows or exports a blueprint
   should pass it.
-- **Known gap**: the server's own raw-file download (details page, mod endpoint) still
-  serves the uploaded file byte for byte. The 2026-12-24 report found 8 stored imports with
-  an overlap of some kind; it does not say how many of those hold exact duplicates.
+- **The server drops them where it stores or hands on data without an import**
+  (`dropDuplicateBuildings`, over lib's `withoutStoredDuplicates`, which works on the stored
+  records so a mod's unknown buildings and every other field survive): a save, whatever
+  client sent it, and a fork's copy (the source stays as stored). A kept upload whose data
+  holds duplicates is not offered (`hasRawSource` false, `/raw` 404), so the client falls
+  back to the generated file; a save that removes any also drops the upload it came with.
 - **`findOverlaps(items)`** (`overlap.ts`, pure) applies the same two rules to a whole
   blueprint: it walks the items in blueprint order and reports each one that finds a cell of
   its layer or a port taken, with what took it, as `duplicate` (same prefab, origin and
