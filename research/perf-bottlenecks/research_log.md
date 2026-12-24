@@ -176,3 +176,15 @@ Target met at E005 (15,415 KB against 15,900) and the campaign continues. The go
 **Constraints:** gate ok (backend 1,808 / 2 known; lint ok; frontend 1,739).
 **Found on the way:** the empty editor still loads 643 KB of "other images" in 50 files. About 400 KB of it is the 25 note-marker textures (256 px PNGs), which `DrawNotesOverlay` requests when the canvas starts, notes or no notes. Queued as E018. The rest: `icon-select.png` 43 KB shown at 30 px, `gravitas_display1_manual.png` 32 KB (About dialog, fetched at start), `icon-scissors.png` 16 KB, `logo.png` 13 KB shown at 32 px. Hand-kept site art; left alone, listed for the report.
 **Also:** `measure-pages.mjs` counts `category_thumb/` and `skin_thumb/` as thumbnails in its by-type table (labels only).
+
+## 2026-12-23 18:17 · E018 · Report #13, second part: load a note marker texture when a note first uses it · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 13426 · best before 13831 · baseline 31752 · target ≤ 15900 · commit `040f2ec4`
+
+**Change:** `draw-notes-overlay.ts` keeps its per-renderer texture cache but fills it one marker at a time, the first time a note draws as that marker. Nothing else changed.
+**Measured:** 3 cold runs, identical bytes. Editor-large 9,490 -> 9,085 KB (453 -> 429 requests); empty editor 2,127 -> 1,709 KB (113 -> 88 requests). Metric 13,831 -> **13,426 KB**. Neither measured blueprint has notes, so this is the full saving; a blueprint with notes fetches the markers it shows (13-33 KB each).
+**Visible change:** none on a blueprint with notes. The corpus had none, so `tools/add-notes.js` gave the local copy of the medium blueprint eight (five text notes with different symbols and tints, three element notes). Canvas screenshots of it at three zooms are byte-identical before and after (runs/E018/shots; before taken twice, identical). The markers arrive with the rest of the blueprint's art, as every building's texture already does.
+**Export paths:** the image export and the thumbnail snapshot build their own overlay on the same renderer, so they share the cache: a marker the live canvas has drawn is loaded when they draw (spec'd). The one case that differs from before is an export started in the first moments after a blueprint with notes opens, before its markers have loaded; building art has the same window today.
+**Constraints:** gate ok (backend 1,808 / 2 known; lint ok; frontend 1,742).
+**Corpus note:** the local medium blueprint (6a58...43df) now carries those eight notes. It is not one of the three measured cases.
+**Reading:** the empty editor is down to 1,709 KB: JS 749, canvas-free images about 240 (50 -> 25 files), thumbnails 232, third-party 199, zip 139, fonts 108, CSS 54. Next for bytes on the large load is E010 (connection sprites, about 2,400 KB of 9,085); next for every page is E008/E009/E012 (JS, third-party, CSS).
