@@ -210,3 +210,15 @@ Target met at E005 (15,415 KB against 15,900) and the campaign continues. The go
 **Reading:** as the hypothesis said (234 KB expected, 230 measured). The cost is on the editor: on a real connection PIXI now starts downloading when main.js has been parsed, not alongside it. The local server hides that; if it shows in production, the fix is a preload header for editor addresses from the server's html route.
 **Not done:** the report's second half of item 9, a lazy editor route, needs the builder move and standalone components (L) and stays unqueued.
 **Next:** E009 (Google Analytics after the page).
+
+## 2026-12-23 19:38 · E009 · Report #10: load Google Analytics after the page · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 12513 · best before 12512 · baseline 31752 · target ≤ 15900 · commit `de0eb0d7`
+
+**Change:** `NgxGoogleAnalyticsModule.forRoot` replaced by `provideDeferredGoogleAnalytics` (`frontend/src/app/analytics/deferred-google-analytics.ts`): the same `js` and `config` commands are queued at bootstrap, and the gtag.js script tag is added 2 s after the window's load event, at the next idle moment (2 s cap on waiting for one). The router module and `GoogleAnalyticsService` are untouched; their `gtag()` calls wait in `dataLayer` until the script arrives.
+**Measured:** first_visit_kb 12,513 (3 cold runs; the local build has no tracking code, so the metric never included gtag.js, and 1 KB is noise). The report's own measure, on a build with a stand-in tracking code and the gtag.js request answered by a stub so nothing reached Google (tools/ga-check.mjs, runs/E009/ga-before.txt and ga-after.txt): gtag.js requested at 229 / 225 / 201 ms on discover / details / editor before (154, 142 and 385 ms before the load event), and at 2,377 / 2,325 / 4,709 ms after (2.0, 2.0 and 4.1 s after load; the editor's frame loop leaves no idle moment, so it waits out the cap).
+**Still recorded:** the queue waiting for the script is `js, config` on both builds, plus the editor's `blueprint_render_complete` event when that fires first; an in-app route change after the script is in pushes the same page-view `config` as before. Not checked against Google's collect endpoint: that needs the real property, in production.
+**Why 2 s after load and not load + idle alone:** first tried exactly what the queue item said. The load event fires at about 380 ms locally, before the first API response, and the browser reported idle 8 ms later, so the script still raced the page's data and previews.
+**Cost, for Kevin to weigh:** a visit that ends within about 2 s of load (4 s in the editor) is no longer counted, so bounce counts will dip slightly from the deploy on.
+**Constraints:** nothing on the page changes. Gate: backend 1,817 passing with the 2 known host-only failures; lint ok; frontend 1,753 passing (5 new).
+**Next:** E011 (draw only on change).

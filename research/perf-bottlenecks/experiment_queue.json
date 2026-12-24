@@ -1,14 +1,5 @@
 [
   {
-    "id": "E009",
-    "title": "Report #10: load Google Analytics after the page",
-    "hypothesis": "gtag.js is 197 KB and starts at bootstrap. Decided 2026-12-08: keep it, load it after load + idle. Bytes do not change; it stops competing with start-up. Own measure: gtag request start relative to load, and that page view and route change still reach the collect endpoint in order.",
-    "plan": "Replace the forRoot bootstrap injection with a deferred loader that queues into dataLayer until the script arrives; keep GoogleAnalyticsService events working.",
-    "cost": "2 h",
-    "status": "queued",
-    "notes": "Report item 10; handoff prompt item 4."
-  },
-  {
     "id": "E011",
     "title": "Report #7: draw the editor only when something changed",
     "hypothesis": "drawAll runs every tick and rebuilds the grid. Empty editor 13.5 fps on the report's 2-core browser. Rendering on change should take idle long tasks to about zero.",
