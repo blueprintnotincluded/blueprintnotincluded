@@ -150,3 +150,17 @@ Target met at E005 (15,415 KB against 15,900) and the campaign continues. The go
 **Visible change:** none; canvas screenshots byte-identical to E005/E006.
 **Constraints:** gate ok (backend 1,801 / 2 known; lint ok; frontend 1,739). Specs: deflated and stored entries, a zip comment, a missing entry, a non-zip, the JSZip fallback with `DecompressionStream` removed.
 **Next:** E016 (connection sprites as WebP).
+
+## 2026-12-23 17:55 · E016 · Connection sprites and icon parts as lossless WebP for the editor · keep
+
+**Result:** first_visit_kb (cold first-visit KB transferred, summed over the Discover, details and large-blueprint editor pages: the three page rows of the report's results table) = 14103 · best before 14949 · baseline 31752 · target ≤ 15900 · commit `551788e5`
+
+**Change:** `canvas-art.ts` also writes `frontend/src/assets/connection_canvas/<id>/<mask>.webp` for each of the 496 connection sprites, unscaled and lossless; `canvasArtUrl` maps `connection_sprites/<id>/<mask>.png` to it, so the editor's canvas loads the copies and the server preview keeps the PNGs. In the asset-version table, the import, `icons:canvas`, tests and docs.
+**Checked first:** the whole set converts 6,973 -> 4,769 KB (-31.6%); 12 sampled files had no visible pixel changed.
+**Measured:** 3 cold runs, identical bytes. Editor-large 10,607 -> 9,762 KB (-845; I expected about -900). Canvas art on that load is now 7,308 KB in 334 files. Metric 14,949 -> **14,103 KB**. First blueprint frame 1,178 ms (1,124-1,213), E017 had 1,149 (1,115-1,194): the ranges overlap, no change.
+**Visible change:** none: canvas screenshots byte-identical to E005 at all three zooms on both blueprints.
+**Dropped from the plan:** `icon_parts/` is 32 KB in all; nothing to gain.
+**Cost:** 5.8 MB more in the repository and the image.
+**Constraints:** gate ok (backend 1,803 / 2 known; lint ok; frontend 1,739).
+**Reading:** of the large load's 9,762 KB, 7,308 is still canvas art. About 2,400 KB of that is connection sprites, 16 masks a type whether drawn or not: E010 is now the largest item left for bytes. The empty editor's 915 KB of "other images" in 50 files is E007's subject.
+**Queue:** moved E010 ahead of E008/E009 (it is worth more bytes than both).
