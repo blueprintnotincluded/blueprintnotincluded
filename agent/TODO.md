@@ -9,21 +9,24 @@
 - **Tests**: 1319 backend (Mocha + Chai, ~18 s) · 1455 frontend (Vitest, none skipped) — all green
 - **Enforcement**: zero-warning flags enabled backend, lib, and frontend (`strict` + `strictTemplates`); CI improvements all complete (mongo:8.0.23 + mongosh health check)
 
-## Overlapping buildings (2026-12-23) - detector shipped, repair undecided
+## Overlapping buildings (2026-12-24) - detector shipped, repair undecided
 
 A report said some blueprints hold "doubles" (two pipes on one cell). Shipped:
-`findOverlaps` in lib, `npm run report-overlaps` (read-only), and a footprint fix for rotated
-buildings on row or column 0. `lib/src/blueprint/CLAUDE.md`, "Overlapping buildings".
+`findOverlaps` in lib (cells and ports; bridges on ports alone, as the Build tool judges
+them), `npm run report-overlaps` (read-only), and a footprint fix for rotated buildings on
+row or column 0. `lib/src/blueprint/CLAUDE.md`, "Overlapping buildings".
 
-- **Run `npm run report-overlaps` in production** and read the split by kind and by source file kept (an edited import keeps none, so that
-  column cannot say "built on the site")
-  before choosing a repair.
-- **Not done**: nothing removes or refuses an overlap. Candidates, in the order they look
-  safe: drop exact `duplicate`s when a file is imported and in a one-off pass over stored
-  documents; then decide on the other kinds from the report (a wrong object layer in the
-  export would show up there as one prefab pair repeated everywhere).
-- **Bridges** still cross on their middle cell in the Build tool. They share an object
-  layer there, so the game should refuse it; not checked in a game.
+- **First production run (2026-12-24, before bridges were excepted)**: 1,507 of 5,356
+  blueprints; 3,931 exact duplicates in 791 of them, 1,395 overlapping bridges (not broken),
+  about 940 different buildings sharing a cell. Likely cause of the duplicates: the Build
+  tool trusted a stale hover verdict until 2026-10-03.
+- **Run it again** for numbers without the bridges, and for the "created since the fix"
+  line, which says whether the editor still makes them.
+- **Not done**: nothing removes or refuses an overlap. Exact duplicates are safe to drop
+  (keep the first; a wire keeps the union of the two connection masks). A different building
+  on the same cell is the author's to resolve.
+- **Bridges overlapping bridges** is taken from the editor's original rule and from the
+  stored blueprints, not from a game we ran.
 
 ## UX polish (2026-10-24) — shipped on `ux-polish`, follow-ups in `specs/`
 

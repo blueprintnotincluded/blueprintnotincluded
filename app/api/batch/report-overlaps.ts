@@ -60,6 +60,12 @@ function loadGameDatabase() {
 
 const NO_SOURCE_FILE = 'none kept';
 
+// The Build tool placed buildings on the last hover's verdict until
+// aadb602d (2026-10-03), which let a click land on an occupied cell. A
+// blueprint first saved after that and not forked from an older one says
+// whether the editor still makes overlaps; a day's margin covers the deploy.
+const BUILD_TOOL_FIXED = new Date('2026-10-05T00:00:00Z');
+
 const KINDS: OverlapKind[] = ['duplicate', 'samePrefab', 'differentPrefab', 'elementCell'];
 
 function bump(map: Map<string, number>, key: string, by: number = 1) {
@@ -96,6 +102,9 @@ async function run(limit: number | null, list: number) {
   let processed = 0;
   let unreadable = 0;
   let affected = 0;
+  let newTotal = 0;
+  let newAffected = 0;
+  const newItemsByKind = new Map<string, number>();
   const blueprintsByKind = new Map<string, number>();
   const itemsByKind = new Map<string, number>();
   const pairs = new Map<string, number>();
@@ -113,6 +122,9 @@ async function run(limit: number | null, list: number) {
     const source = doc.rawSourceFormat ?? NO_SOURCE_FILE;
     const year = doc.createdAt instanceof Date ? String(doc.createdAt.getUTCFullYear()) : 'unknown';
     bump(totalBySource, source);
+    const sinceFix =
+      doc.createdAt instanceof Date && doc.createdAt >= BUILD_TOOL_FIXED && doc.forkedFrom == null;
+    if (sinceFix) newTotal++;
     bump(totalByYear, year);
 
     let blueprint: Blueprint;
@@ -130,6 +142,10 @@ async function run(limit: number | null, list: number) {
     if (overlaps.length == 0) continue;
 
     affected++;
+    if (sinceFix) {
+      newAffected++;
+      for (const overlap of overlaps) bump(newItemsByKind, overlap.kind);
+    }
     bump(bySource, source);
     bump(byYear, year);
     const kinds = new Map<string, number>();
@@ -173,6 +189,12 @@ async function run(limit: number | null, list: number) {
   console.log('\nBy year created (with an overlap / all):');
   for (const [year, total] of [...totalByYear.entries()].sort())
     console.log(`  ${year}  ${byYear.get(year) ?? 0} / ${total}`);
+  console.log(
+    `\nCreated since ${BUILD_TOOL_FIXED.toISOString().slice(0, 10)} and not a fork (with an overlap / all): ${newAffected} / ${newTotal}`
+  );
+  console.log(
+    `  items: ${KINDS.map(kind => `${kind} ${newItemsByKind.get(kind) ?? 0}`).join(', ')}`
+  );
   console.log('\nMost common overlaps (items):');
   console.log(top(pairs, 30));
   if (list > 0) {

@@ -1126,24 +1126,37 @@ it. So a save never holds two liquid pipes on one cell or a pump standing in a b
 a blueprint that does is broken: the second building is drawn over the first, counted in the
 material totals, listed twice in the hover card and written to the exported file.
 
-- **Where the rule is applied today** - the Build tool only
-  (`BuildTool.updateBuildCandidateResult`), and it is the one way the editor adds a building.
-  Two exceptions there: element cells, which are annotations and replace each other, and
-  bridges, which skip the cell check and are judged on their ports alone, so two bridges can
-  cross on their middle cell.
-- **Where it is not** - every import (`importFromOni`, `importFromBni`, `importFromMdb`, the
-  binary share string) adds what the file or the stored document holds, and the save endpoint
-  stores what it is sent.
-- **`findOverlaps(items)`** (`overlap.ts`, pure) is the detector: it walks the items in
-  blueprint order and reports each one that finds a cell of its layer taken, with what took
-  it, as `duplicate` (same prefab, origin and orientation), `samePrefab`, `differentPrefab`
-  or `elementCell`. A reported item claims no cells, as a refused placement would not, so
-  removing every reported item leaves a blueprint with no overlap: the order a repair would
-  use is already the detector's. Cells are keyed by coordinate, because
-  `DrawHelpers.getTileIndex` repeats outside +-500 cells.
-- **`npm run report-overlaps`** runs it over the stored blueprints, read-only. Nothing
-  repairs or refuses an overlap yet; what to do with them waits on that report's numbers
-  from production (`agent/TODO.md`).
+- **The two rules** - cells (above), and ports: two utility ports of one overlay (liquid,
+  gas, power, ...) never share a cell. **A bridge is judged on its ports alone**
+  (`isBridgePlacement`, by `buildLocationRule`): bridges are laid over each other staggered
+  by a cell in ordinary builds (a row of suit docks fed by gas bridges), and the first
+  production report counted 1,395 such bridges as overlaps before the detector learned the
+  exception. The site's original editor had the rule from the start. Not confirmed in a
+  game by us.
+- **Where the rules are applied** - the Build tool (`BuildTool.updateBuildCandidateResult`),
+  the one way the editor adds a building. Element cells are annotations and replace each
+  other.
+- **Where they are not** - every import (`importFromOni`, `importFromBni`, `importFromMdb`,
+  the binary share string) adds what the file or the stored document holds, and the save
+  endpoint stores what it is sent.
+- **`findOverlaps(items)`** (`overlap.ts`, pure) applies the same two rules to a whole
+  blueprint: it walks the items in blueprint order and reports each one that finds a cell of
+  its layer or a port taken, with what took it, as `duplicate` (same prefab, origin and
+  orientation), `samePrefab`, `differentPrefab` or `elementCell`. A reported item claims
+  nothing, as a refused placement would not, so removing every reported item leaves a
+  blueprint with no overlap: the order a repair would use is already the detector's. Cells
+  are keyed by coordinate, because `DrawHelpers.getTileIndex` repeats outside +-500 cells.
+- **Where the stored ones came from** - production, 2026-12-24: 1,507 of 5,356 blueprints,
+  mostly exact duplicates of drag-built things (pipes, tiles, wires, ladders). Until
+  `aadb602d` (2026-10-03) `BuildTool.mouseDown` and `leftClick` built on the *last hover's*
+  verdict without judging the cell under the pointer, so a click that arrived before a
+  hover (a fast move, a touch screen) placed a building on an occupied cell. In the stored
+  data the second pipe of a pair has no connections, and many pairs are neighbours in the
+  item list. Forks and re-saves carry them forward, so the year a blueprint was created
+  says nothing about when its duplicate was made.
+- **`npm run report-overlaps`** runs the detector over the stored blueprints, read-only, and
+  counts separately the blueprints created since that fix that are not forks. Nothing
+  repairs or refuses an overlap yet (`agent/TODO.md`).
 - **Footprints are whole cells.** `prepareBoundingBox` snaps its corners: a rotation goes
   through sin and cos and left 6e-17 where 0 was meant, which survives only on row or column
   0 and made the cell loop stop short. Eleven buildings (the 2x2 logic gates, the

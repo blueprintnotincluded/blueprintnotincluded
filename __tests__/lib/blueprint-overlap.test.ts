@@ -120,13 +120,48 @@ describe('findOverlaps', () => {
     ]);
   });
 
-  it('the same building turned another way is not a duplicate', () => {
+  it('bridges overlap freely where no two ports meet', () => {
+    const blueprint = blueprintOf([
+      // Staggered by a cell, as a row of suit docks is fed.
+      { id: 'GasConduitBridge', position: at(0, 0), orientation: Orientation.R90 },
+      { id: 'GasConduitBridge', position: at(0, 1), orientation: Orientation.R90 },
+      // Crossing on the middle cell.
+      { id: 'LiquidConduitBridge', position: at(10, 0) },
+      { id: 'LiquidConduitBridge', position: at(10, 0), orientation: Orientation.R90 },
+      // A bridge over the pipe it spans, and over a building.
+      { id: 'LiquidConduit', position: at(10, 0) },
+      { id: 'Battery', position: at(10, 0) },
+    ]);
+    expect(describeOverlaps(blueprint)).to.deep.equal([]);
+  });
+
+  it('a bridge is refused where one of its ports meets another', () => {
     const blueprint = blueprintOf([
       { id: 'LiquidConduitBridge', position: at(0, 0) },
-      { id: 'LiquidConduitBridge', position: at(0, 0), orientation: Orientation.R90 },
+      { id: 'LiquidConduitBridge', position: at(0, 0) },
+      // End to end: this one's input on the first one's output.
+      { id: 'LiquidConduitBridge', position: at(2, 0) },
+      { id: 'ContactConductivePipeBridge', position: at(-2, 0) },
+      // Gas ports are another utility.
+      { id: 'GasConduitBridge', position: at(0, 0) },
     ]);
     expect(describeOverlaps(blueprint)).to.deep.equal([
+      'duplicate: LiquidConduitBridge on LiquidConduitBridge',
       'samePrefab: LiquidConduitBridge on LiquidConduitBridge',
+      'differentPrefab: ContactConductivePipeBridge on LiquidConduitBridge',
+    ]);
+  });
+
+  it("a building is refused where its port meets another building's", () => {
+    // A vent's input on the cell of a bridge's output: no cell of one layer
+    // in common, one liquid port each on the same cell.
+    const blueprint = blueprintOf([
+      { id: 'LiquidConduitBridge', position: at(0, 0) },
+      { id: 'LiquidVent', position: at(1, 0) },
+      { id: 'LiquidVent', position: at(0, 0) },
+    ]);
+    expect(describeOverlaps(blueprint)).to.deep.equal([
+      'differentPrefab: LiquidVent on LiquidConduitBridge',
     ]);
   });
 

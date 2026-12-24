@@ -1,20 +1,44 @@
+import { BuildLocationRule } from '../enums/build-location-rule';
+import { OniItem } from '../oni-item';
+import { ConnectionHelper } from '../utility-connection';
 import { BlueprintItem } from './blueprint-item';
 
-// Buildings a blueprint holds that the game could not: a second occupant of a
-// cell on an object layer that is already taken there. The game gives every
-// building one object layer (pipes, wires, backwalls and ordinary buildings
-// each have their own) and refuses a placement when any cell of the footprint
-// is occupied on it, so two liquid pipes on one cell, or a pump standing in a
-// battery, never exist in a save. The editor's Build tool applies the same
-// rule; a file import and a stored document are read as they are, which is
-// how such a blueprint reaches the site.
+// Buildings a blueprint holds that the game could not. Two rules, the ones the
+// Build tool applies when a building is placed:
+//
+//  - Cells. The game gives every building one object layer (pipes, wires,
+//    backwalls and ordinary buildings each have their own) and refuses a
+//    placement when a cell of the footprint is taken on it, so two liquid
+//    pipes on one cell, or a pump standing in a battery, never exist in a save.
+//  - Ports. Two utility ports of one kind (liquid, gas, power, ...) never
+//    share a cell.
+//
+// A bridge is judged on its ports alone: bridges are laid over one another,
+// staggered by a cell, in ordinary builds, and stored blueprints are full of
+// them. A file import and a stored document are read as they are, which is
+// how a blueprint with an overlap reaches the site.
+
+// The placement rules of a bridge.
+const BRIDGE_LOCATION_RULES: ReadonlySet<BuildLocationRule> = new Set([
+  BuildLocationRule.Conduit,
+  BuildLocationRule.WireBridge,
+  BuildLocationRule.LogicBridge,
+  // U59: the conductive pipe bridge is a liquid bridge with an origin-cell rule
+  BuildLocationRule.NoLiquidConduitAtOrigin,
+]);
+
+// Whether a building is placed as a bridge: free to overlap other buildings,
+// its utility ports excepted.
+export function isBridgePlacement(oniItem: OniItem): boolean {
+  return BRIDGE_LOCATION_RULES.has(oniItem.buildLocationRule);
+}
 
 export type OverlapKind =
   // The same building again: same prefab, same origin cell, same orientation.
   | 'duplicate'
   // The same prefab, placed differently, with a cell in common.
   | 'samePrefab'
-  // Another prefab of the same object layer with a cell in common.
+  // Another prefab with a cell of the same object layer, or a port, in common.
   | 'differentPrefab'
   // A second element cell (the site's gas/liquid annotation) on one tile.
   | 'elementCell';
@@ -72,10 +96,24 @@ function classify(item: BlueprintItem, blockers: BlueprintItem[]): OverlapKind {
   return 'differentPrefab';
 }
 
+// The cells of an item's utility ports, each with the overlay its kind of
+// utility belongs to, which is what two ports must share to be in conflict.
+function portKeys(item: BlueprintItem): string[] {
+  return item.oniItem.utilityConnections.map((connection, index) => {
+    // The offsets as rotated with the item; an item never given an
+    // orientation has none cached and stands as the database draws it.
+    const offset = item.utilityConnectionOffsets[index] ?? connection.offset ?? { x: 0, y: 0 };
+    const x = Math.round(offset.x + item.position.x);
+    const y = Math.round(offset.y + item.position.y);
+    return 'port:' + ConnectionHelper.getConnectionOverlay(connection.type) + '@' + x + ',' + y;
+  });
+}
+
 // One entry per item that could not have been built with the items before it
-// in place. An item reported here claims no cells, as a refused placement
-// would not, so three pipes on one cell are two overlaps (both blocked by the
-// first) and removing every reported item leaves a blueprint with none.
+// in place. An item reported here claims no cells and no ports, as a refused
+// placement would not, so three pipes on one cell are two overlaps (both
+// blocked by the first) and removing every reported item leaves a blueprint
+// with none.
 export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[] {
   const occupied = new Map<string, BlueprintItem>();
   const overlaps: BlueprintOverlap[] = [];
@@ -85,10 +123,18 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
 
   for (const item of items) {
     const layer = layerKey(item);
-    const keys = footprintCells(item).map(cell => layer + '@' + cell);
+    const cellKeys = footprintCells(item).map(cell => layer + '@' + cell);
+    const isElement = item.oniItem.isElement;
+    // What can refuse the item: its cells, unless it is a bridge, and its
+    // ports. It claims both either way, so a pipe sensor laid on a bridge's
+    // layer afterwards still finds the bridge there.
+    const judgedKeys = [
+      ...(isBridgePlacement(item.oniItem) ? [] : cellKeys),
+      ...(isElement ? [] : portKeys(item)),
+    ];
 
     const blockers: BlueprintItem[] = [];
-    for (const key of keys) {
+    for (const key of judgedKeys) {
       const blocker = occupied.get(key);
       if (blocker != null && blockers.indexOf(blocker) == -1) blockers.push(blocker);
     }
@@ -99,7 +145,8 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
       overlaps.push({ kind: classify(item, blockers), item, blockers });
       continue;
     }
-    for (const key of keys) occupied.set(key, item);
+    for (const key of cellKeys) occupied.set(key, item);
+    if (!isElement) for (const key of portKeys(item)) occupied.set(key, item);
   }
 
   return overlaps;
