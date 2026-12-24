@@ -20,6 +20,10 @@ This is the source repository for blueprintnotincluded.org, a web application fo
   - Blueprint visualization and editing interface
   - Multi-language support (English, Chinese, Russian, Korean)
   - Uses PrimeNG components
+  - The production build ships only the PrimeFlex and Font Awesome rules whose class
+    names appear in the sources (`frontend/scripts/build-used-css.js`, run by `prebuild`;
+    `ng serve` keeps the whole files). A class name assembled at run time would be
+    dropped: spell class names out, or list them in the script's `ALWAYS_KEEP`
   - PIXI is not in `index.html`: the editor routes load it (`pixiReadyGuard`,
     `drawing/pixi-loader.ts`) under a name that carries its hash, which
     `frontend/scripts/build-pixi-script.js` checks before every build, start and test.

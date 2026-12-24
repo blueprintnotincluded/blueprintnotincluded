@@ -7,6 +7,9 @@
 # Only exists if Bazel was run
 /bazel-out
 
+# The production build's PrimeFlex and Font Awesome (scripts/build-used-css.js)
+/src/generated-css
+
 # dependencies
 /node_modules
 

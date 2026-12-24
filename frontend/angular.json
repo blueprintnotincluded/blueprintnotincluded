@@ -55,6 +55,12 @@
                   "with": "src/environments/environment.prod.ts"
                 }
               ],
+              "styles": [
+                "src/styles.css",
+                "node_modules/primeicons/primeicons.css",
+                "src/generated-css/primeflex.css",
+                "src/generated-css/fontawesome.css"
+              ],
               "optimization": true,
               "outputHashing": "all",
               "sourceMap": false,
