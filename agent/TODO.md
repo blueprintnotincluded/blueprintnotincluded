@@ -15,7 +15,8 @@ A report said some blueprints hold "doubles" (two pipes on one cell). Shipped:
 `findOverlaps` in lib, `npm run report-overlaps` (read-only), and a footprint fix for rotated
 buildings on row or column 0. `lib/src/blueprint/CLAUDE.md`, "Overlapping buildings".
 
-- **Run `npm run report-overlaps` in production** and read the split by kind and origin
+- **Run `npm run report-overlaps` in production** and read the split by kind and by source file kept (an edited import keeps none, so that
+  column cannot say "built on the site")
   before choosing a repair.
 - **Not done**: nothing removes or refuses an overlap. Candidates, in the order they look
   safe: drop exact `duplicate`s when a file is imported and in a one-off pass over stored

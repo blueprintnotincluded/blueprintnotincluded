@@ -52,6 +52,19 @@ function samePlacement(a: BlueprintItem, b: BlueprintItem): boolean {
   );
 }
 
+// The blocker that makes an overlap the kind it is: the same placement for a
+// duplicate, the same prefab for samePrefab, otherwise the first.
+export function decidingBlocker(overlap: BlueprintOverlap): BlueprintItem {
+  const { kind, item, blockers } = overlap;
+  const deciding =
+    kind == 'duplicate'
+      ? blockers.find(blocker => samePlacement(item, blocker))
+      : kind == 'samePrefab'
+        ? blockers.find(blocker => blocker.oniItem.id == item.oniItem.id)
+        : undefined;
+  return deciding ?? blockers[0];
+}
+
 function classify(item: BlueprintItem, blockers: BlueprintItem[]): OverlapKind {
   if (item.oniItem.isElement) return 'elementCell';
   if (blockers.some(blocker => samePlacement(item, blocker))) return 'duplicate';
@@ -67,6 +80,9 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
   const occupied = new Map<string, BlueprintItem>();
   const overlaps: BlueprintOverlap[] = [];
 
+  const order = new Map<BlueprintItem, number>();
+  items.forEach((item, index) => order.set(item, index));
+
   for (const item of items) {
     const layer = layerKey(item);
     const keys = footprintCells(item).map(cell => layer + '@' + cell);
@@ -78,6 +94,8 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
     }
 
     if (blockers.length > 0) {
+      // In blueprint order, not the order the footprint's cells met them.
+      blockers.sort((a, b) => order.get(a)! - order.get(b)!);
       overlaps.push({ kind: classify(item, blockers), item, blockers });
       continue;
     }

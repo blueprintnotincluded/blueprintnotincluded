@@ -34,7 +34,10 @@ export function parseBatchArgs(argv: string[]): BatchRunOptions {
     if (flagIndex !== -1) rawLimit = argv[flagIndex + 1];
   }
 
-  if (rawLimit === undefined) return { dryRun, limit: null };
+  // `--limit` with nothing after it is a mistake, not a request for the full
+  // pass: only an absent flag means that.
+  const limitGiven = inlineIndex !== -1 || argv.includes('--limit');
+  if (!limitGiven) return { dryRun, limit: null };
 
   const limit = Number(rawLimit);
   if (!Number.isInteger(limit) || limit <= 0) {

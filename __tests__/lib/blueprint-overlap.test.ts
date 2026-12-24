@@ -1,6 +1,13 @@
 import { describe, it, before } from 'mocha';
 import { expect } from 'chai';
-import { Blueprint, MdbBlueprint, Orientation, findOverlaps } from '../../lib/index';
+import {
+  Blueprint,
+  MdbBlueprint,
+  Orientation,
+  decidingBlocker,
+  findOverlaps,
+} from '../../lib/index';
+import { parseBatchArgs } from '../../app/api/batch/batch-sampling';
 import { loadGameDatabase } from '../helpers/roomFixtures';
 
 // lib/src/blueprint/overlap.ts — buildings that share a cell on one object
@@ -136,6 +143,28 @@ describe('findOverlaps', () => {
     expect(findOverlaps(kept)).to.deep.equal([]);
   });
 
+  it('blockers come in blueprint order, and the deciding one matches the kind', () => {
+    // The last battery meets the Tile's cell before the first battery's.
+    const blueprint = blueprintOf([
+      { id: 'BatteryMedium', position: at(1, 0) },
+      { id: 'Tile', position: at(0, 0) },
+      { id: 'BatteryMedium', position: at(0, 0) },
+    ]);
+    const [overlap] = findOverlaps(blueprint.blueprintItems);
+    expect(overlap.kind).to.equal('samePrefab');
+    expect(overlap.blockers.map(b => blueprint.blueprintItems.indexOf(b))).to.deep.equal([0, 1]);
+    expect(decidingBlocker(overlap).oniItem.id).to.equal('BatteryMedium');
+
+    const tileFirst = blueprintOf([
+      { id: 'Tile', position: at(0, 0) },
+      { id: 'BatteryMedium', position: at(1, 0) },
+      { id: 'BatteryMedium', position: at(0, 0) },
+    ]);
+    const [second] = findOverlaps(tileFirst.blueprintItems);
+    expect(second.kind).to.equal('samePrefab');
+    expect(decidingBlocker(second).oniItem.id).to.equal('BatteryMedium');
+  });
+
   it('element cells stack only against each other', () => {
     const blueprint = blueprintOf([
       { id: 'Tile', position: at(0, 0) },
@@ -152,5 +181,18 @@ describe('findOverlaps', () => {
       { id: 'Wire', position: at(-500, 1) },
     ]);
     expect(describeOverlaps(blueprint)).to.deep.equal([]);
+  });
+});
+
+describe('parseBatchArgs --limit', () => {
+  it('is the full pass only when the flag is absent', () => {
+    expect(parseBatchArgs(['node', 'task']).limit).to.equal(null);
+    expect(parseBatchArgs(['node', 'task', '--limit', '5']).limit).to.equal(5);
+    expect(parseBatchArgs(['node', 'task', '--limit=5']).limit).to.equal(5);
+  });
+
+  it('refuses a flag with no value rather than reading everything', () => {
+    expect(() => parseBatchArgs(['node', 'task', '--limit'])).to.throw('--limit');
+    expect(() => parseBatchArgs(['node', 'task', '--limit='])).to.throw('--limit');
   });
 });
