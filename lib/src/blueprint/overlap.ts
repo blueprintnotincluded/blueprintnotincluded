@@ -68,6 +68,10 @@ function layerKey(item: BlueprintItem): string {
   return item.oniItem.isElement ? 'element' : 'layer:' + item.oniItem.objectLayer;
 }
 
+function placementKey(item: BlueprintItem): string {
+  return [item.oniItem.id, item.position.x, item.position.y, item.orientation].join('|');
+}
+
 function samePlacement(a: BlueprintItem, b: BlueprintItem): boolean {
   return (
     a.oniItem.id == b.oniItem.id &&
@@ -90,9 +94,15 @@ export function decidingBlocker(overlap: BlueprintOverlap): BlueprintItem {
   return deciding ?? blockers[0];
 }
 
-function classify(item: BlueprintItem, blockers: BlueprintItem[]): OverlapKind {
+function classify(
+  item: BlueprintItem,
+  blockers: BlueprintItem[],
+  placedBefore: boolean
+): OverlapKind {
   if (item.oniItem.isElement) return 'elementCell';
-  if (blockers.some(blocker => samePlacement(item, blocker))) return 'duplicate';
+  // The same placement as an earlier item, whether that one was accepted or
+  // was itself refused by something else on the cell.
+  if (placedBefore || blockers.some(blocker => samePlacement(item, blocker))) return 'duplicate';
   if (blockers.some(blocker => blocker.oniItem.id == item.oniItem.id)) return 'samePrefab';
   return 'differentPrefab';
 }
@@ -129,7 +139,13 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
   const order = new Map<BlueprintItem, number>();
   items.forEach((item, index) => order.set(item, index));
 
+  const placements = new Set<string>();
+
   for (const item of items) {
+    const placement = placementKey(item);
+    const placedBefore = !item.oniItem.isElement && placements.has(placement);
+    placements.add(placement);
+
     const layer = layerKey(item);
     const cellKeys = footprintCells(item).map(cell => layer + '@' + cell);
     const isElement = item.oniItem.isElement;
@@ -150,7 +166,7 @@ export function findOverlaps(items: readonly BlueprintItem[]): BlueprintOverlap[
     if (blockers.length > 0) {
       // In blueprint order, not the order the footprint's cells met them.
       blockers.sort((a, b) => order.get(a)! - order.get(b)!);
-      overlaps.push({ kind: classify(item, blockers), item, blockers });
+      overlaps.push({ kind: classify(item, blockers, placedBefore), item, blockers });
       continue;
     }
     for (const key of cellKeys) claim(key, item);
@@ -173,13 +189,22 @@ export function withoutDuplicates(items: readonly BlueprintItem[]): {
   kept: BlueprintItem[];
   removed: number;
 } {
+  // By placement alone, not through findOverlaps: a copy is a copy whether or
+  // not the first of the pair could itself have been built where it stands
+  // (an insulated pipe twice on a cell that already held a plain one).
+  const first = new Map<string, BlueprintItem>();
   const duplicates = new Set<BlueprintItem>();
-  for (const overlap of findOverlaps(items)) {
-    if (overlap.kind != 'duplicate') continue;
-    duplicates.add(overlap.item);
-    const original = decidingBlocker(overlap);
-    if (original instanceof BlueprintItemWire && overlap.item instanceof BlueprintItemWire)
-      original.connections = original.connections | overlap.item.connections;
+  for (const item of items) {
+    if (item.oniItem.isElement) continue;
+    const key = placementKey(item);
+    const original = first.get(key);
+    if (original == null) {
+      first.set(key, item);
+      continue;
+    }
+    duplicates.add(item);
+    if (original instanceof BlueprintItemWire && item instanceof BlueprintItemWire)
+      original.connections = original.connections | item.connections;
   }
   if (duplicates.size == 0) return { kept: items.slice(), removed: 0 };
   return { kept: items.filter(item => !duplicates.has(item)), removed: duplicates.size };
