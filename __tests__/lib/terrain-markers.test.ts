@@ -79,8 +79,8 @@ describe('terrain icon/name resolution', function () {
 });
 
 // A feature acts on one cell, not on its whole footprint — and the cell differs
-// by kind: a geyser erupts from the LEFT of its footprint, a volcano from the
-// middle of its 3x3.
+// by width: a 2-wide gas vent erupts from its left column, a 3x3 volcano from its
+// middle.
 describe('activeTileOf', function () {
   beforeEach(() => {
     TerrainFeature.init();
@@ -88,7 +88,7 @@ describe('activeTileOf', function () {
   });
   after(() => loadGameDatabase());
 
-  it("puts a geyser's cell on the left column, one row up", () => {
+  it("puts a gas vent's cell on the left column, one row up", () => {
     expect(activeTileOf({ id: 'GeyserGeneric_steam', x: 10, y: 20 })).to.deep.equal({
       x: 10,
       y: 21,

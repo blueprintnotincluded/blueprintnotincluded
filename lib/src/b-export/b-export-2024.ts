@@ -384,8 +384,7 @@ export interface BGeyser2024 {
   // what the export actually carries.
   geyserType: {
     // GeyserShape: 0 = gas vent (2x4), 1 = liquid geyser (4x2), 2 = volcano
-    // (3x3). The only exported signal that separates volcanoes from geysers,
-    // which the importer needs because they erupt from different cells.
+    // (3x3). Not read: the footprint already tells them apart.
     shape: number;
     requiredDlcIds: string[] | null;
     forbiddenDlcIds: string[] | null;

@@ -47,10 +47,10 @@ export interface BTerrainFeature {
   kind?: TerrainFeatureKind;
   // Footprint-relative offset of the one cell the feature actually acts on —
   // where a geyser erupts, a volcano vents. The rest of the footprint is
-  // scenery. NOT uniform: a volcano erupts from the middle of its 3x3 (1,1),
-  // a geyser from the left of its footprint (0,1). The importer decides which
-  // from the game's own `geyserType.shape`, so the split lives in data rather
-  // than in render code. Plants have none: nothing about a plant acts on a
+  // scenery. One row up, in the left of the middle columns: (0,1) for a 2-wide
+  // gas vent, (1,1) for a volcano or a 4-wide liquid geyser. The importer works
+  // it out (`terrainActiveTile`), so an exception is a data fix rather than
+  // render code. Plants have none: nothing about a plant acts on a
   // cell, so the importer omits the field and the editor shows no such cell.
   activeTile?: { x: number; y: number };
   // Where the flat icon sits over the footprint, in cells, origin at the
@@ -114,8 +114,8 @@ export class TerrainFeature implements BTerrainFeature {
     // catalogue has ever written, and what a database predating the field means.
     this.kind = original.kind === 'plant' ? 'plant' : 'terrain';
     // A database predating the field has no offsets at all. Fall back to the
-    // volcano cell rather than (0,0): there is no single correct answer once
-    // volcanoes and geysers differ, and (1,1) is inside every footprint in the
+    // (1,1) rather than (0,0): it is right for everything but the 2-wide gas
+    // vents, and it is inside every footprint in the
     // catalogue, whereas the corner would look deliberate and be wrong.
     this.activeTile =
       original.activeTile != null ? { ...original.activeTile } : { x: 1, y: 1 };

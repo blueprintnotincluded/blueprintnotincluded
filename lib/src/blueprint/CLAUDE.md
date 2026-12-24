@@ -120,12 +120,11 @@ in the exported `buildings` array (a geyser written as a building resolves to a 
   applies wherever Neutronium is drawn: element cells _and_ the element-note badges the
   terrain tool seeds (`noteBadgeColor`). This lets the user draw or extend a base by hand.
 - **Active tile / area of effect** — a feature acts on exactly ONE cell, not on its whole
-  footprint, and the cell differs by kind: a **volcano** erupts from the middle of its 3x3
-  (`1,1`), a **geyser or vent** from the **left** of its footprint (`0,1`). The split comes
-  from the game's own `geyserType.shape` — 2 = volcano, 0 = gas vent (2x4), 1 = liquid geyser
-  (4x2) — so it is data, not name matching. Prefabs outside `geyser.json` (Thermal Gas
-  Fissure, Oil Reservoir, Tidal Spring, NiobiumGeyser) carry no shape and fall back to the
-  volcano cell. Current split: 18 geyser-offset, 13 volcano-offset.
+  footprint: one row up, in the left of the middle columns (`floor((width - 1) / 2)`). That is
+  `0,1` for a 2x4 **gas vent** and `1,1` for a 3x3 **volcano**, a 4x2 **liquid geyser** and the
+  prefabs outside `geyser.json` (Thermal Gas Fissure, Oil Reservoir, Tidal Spring,
+  NiobiumGeyser). The wiki gives the same cell as one right and two up from the bottom-left
+  neutronium. Current split: 9 at `0,1`, 22 at `1,1`.
   Selecting a feature highlights that single cell, the way a selected building shows its
   `areasOfEffect`; the footprint outline is the feature's _body_, not its effect. Offsets are
   emitted per feature by the importer (`terrainActiveTile()` → `BTerrainFeature.activeTile`)

@@ -2131,35 +2131,17 @@ function stripRichText(value: string): string {
 // volcano vents, a fissure emits. Not the whole footprint: the rest is scenery.
 //
 // The game exports no equivalent of a building's `areasOfEffect` for these, so
-// the offsets are ours. They are NOT uniform: a volcano erupts from its middle,
-// a geyser from the LEFT of its footprint.
+// the rule is ours: the cell one above the feature's own cell, which is the left
+// of the two middle columns when the width is even. Column 0 of a 2-wide gas
+// vent, 1 of a 3-wide volcano, 1 of a 4-wide liquid geyser.
 //
-// `geyserType.shape` splits them, straight from game data, with no name
-// matching: shape 2 is every 3x3 volcano, shape 0 every 2x4 gas vent, shape 1
-// every 4x2 liquid geyser (8 / 9 / 10 of the catalogue respectively).
-const GEYSER_SHAPE_VOLCANO = 2;
-
-// Volcano: the middle of its 3x3.
-const TERRAIN_ACTIVE_TILE_VOLCANO = { x: 1, y: 1 };
-// Geyser / vent: left column, one row up. Both geyser shapes (2x4 gas and 4x2
-// liquid) are treated the same here — the left-hand rule was given for the 2x4
-// gas vent and carried across to the liquid geysers, which have no separately
-// stated offset.
-const TERRAIN_ACTIVE_TILE_GEYSER = { x: 0, y: 1 };
-
-// Prefabs outside geyser.json carry no shape, so they fall back to the volcano
-// offset: that was the explicit instruction for the Thermal Gas Fissure, and it
-// suits the rest of that group (the Niobium Volcano is a volcano; the Oil
-// Reservoir and Tidal Spring do not erupt at all).
-const TERRAIN_ACTIVE_TILE_DEFAULT = TERRAIN_ACTIVE_TILE_VOLCANO;
-
-function terrainActiveTile(shape: number | null | undefined): {
-  x: number;
-  y: number;
-} {
-  return shape === GEYSER_SHAPE_VOLCANO
-    ? { ...TERRAIN_ACTIVE_TILE_VOLCANO }
-    : { ...TERRAIN_ACTIVE_TILE_GEYSER };
+// The wiki states the same cell from the neutronium up: from the bottom-left
+// neutronium tile, one right and two up, "always in the same spot"
+// (https://oxygennotincluded.wiki.gg/wiki/Guide/Geyser_and_Vent_Taming). A gas
+// vent stands on the middle two of its four neutronium tiles, the wider shapes
+// start at the leftmost, hence the different column within the footprint.
+export function terrainActiveTile(width: number, height: number): { x: number; y: number } {
+  return { x: Math.floor((width - 1) / 2), y: Math.min(1, height - 1) };
 }
 
 interface TerrainFeatureRecord {
@@ -2226,7 +2208,7 @@ function buildTerrainFeatures(
         height: g.height,
         dlcIds: normalizeDlcIds(g.geyserType?.requiredDlcIds),
         kind: 'terrain',
-        activeTile: terrainActiveTile(g.geyserType?.shape),
+        activeTile: terrainActiveTile(g.width, g.height),
       });
 
   const entitiesFile = path.join(dbDir, 'entities.json');
@@ -2257,7 +2239,7 @@ function buildTerrainFeatures(
         dlcIds: normalizeDlcIds(e.kPrefabID?.requiredDlcIds),
         kind: isPlant ? 'plant' : 'terrain',
       };
-      if (isTerrain) record.activeTile = { ...TERRAIN_ACTIVE_TILE_DEFAULT };
+      if (isTerrain) record.activeTile = terrainActiveTile(record.width, record.height);
       add(record);
     }
 
