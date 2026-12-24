@@ -1,14 +1,5 @@
 [
   {
-    "id": "E018",
-    "title": "Report #13, second part: load a note marker texture when a note first uses it",
-    "hypothesis": "DrawNotesOverlay creates all 25 marker textures (note, solid, liquid, gas and 21 symbols; 256 px PNGs, about 400 KB) when the canvas starts, whether or not the blueprint has notes. Creating each on first use should take about 400 KB and 25 requests off every editor load without notes; a blueprint with notes fetches only the markers it shows.",
-    "plan": "Make the per-DrawPixi texture cache lazy (one getter by marker name). Check the export paths: an off-screen export draws through the same cache, so a marker the live canvas has shown is already loaded. Screenshot a blueprint with notes before and after.",
-    "cost": "1 h",
-    "status": "queued",
-    "notes": "From E007. Own measure: editor-empty and editor-large KB and requests. Needs a blueprint with notes in the corpus for the visual check (the varied case, or seed one)."
-  },
-  {
     "id": "E010",
     "title": "Report #8: create only the visible sprite of a connectable (probe first)",
     "hypothesis": "16 sprites per wire, pipe or tile, 15 hidden: 102,863 sprites for 7,661 buildings. Creating only the visible one should cut sprites to about 7,700 and bring first blueprint frame forward; mask PNGs no cell uses are never fetched (bytes unknown).",
