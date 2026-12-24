@@ -31,8 +31,9 @@ or column 0, and every import dropping exact duplicates as it reads.
 - **Different buildings on one cell** (Wire on Conductive Wire, an Insulated Tile on a
   door or a ladder, a rocket tank on a Liquid Vent): untouched, the author's to resolve. A
   quiet warning in the editor is the candidate.
-- **The server's raw-file download** still serves an uploaded file with its duplicates (8
-  stored imports).
+- **The server's raw-file download** still serves an uploaded file as it was. 8 stored
+  imports have an overlap of some kind; how many of those are exact duplicates the report
+  does not say.
 - **Bridges overlapping bridges** is taken from the editor's original rule and from the
   stored blueprints, not from a game we ran.
 

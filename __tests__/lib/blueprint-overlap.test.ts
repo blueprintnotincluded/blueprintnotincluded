@@ -279,6 +279,44 @@ describe('imports drop exact duplicates', () => {
     ).to.deep.equal(['LiquidConduit', 'InsulatedLiquidConduit']);
   });
 
+  it('a copy is dropped even where its original stands on another building', () => {
+    // The first insulated pipe is itself refused by the plain one, and stays:
+    // which pipe was meant is the author's to say. Its copy still goes.
+    const onAnother = [
+      { id: 'LiquidConduit', position: at(0, 0) },
+      { id: 'InsulatedLiquidConduit', position: at(0, 0), connections: 1 },
+      { id: 'InsulatedLiquidConduit', position: at(0, 0), connections: 2 },
+    ] as MdbBlueprint['blueprintItems'];
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({ blueprintItems: onAnother } as MdbBlueprint);
+    expect(blueprint.removedDuplicates).to.equal(1);
+    expect(describeItems(blueprint)).to.deep.equal([
+      'LiquidConduit@0,0',
+      'InsulatedLiquidConduit@0,0',
+    ]);
+    expect((blueprint.blueprintItems[1] as BlueprintItemWire).connections).to.equal(3);
+
+    // And the report calls it what the import does.
+    const asStored = new Blueprint();
+    asStored.importFromMdb({ blueprintItems: onAnother } as MdbBlueprint, { keepDuplicates: true });
+    expect(findOverlaps(asStored.blueprintItems).map(o => o.kind)).to.deep.equal([
+      'differentPrefab',
+      'duplicate',
+    ]);
+  });
+
+  it('stacked element cells are not duplicates', () => {
+    const blueprint = new Blueprint();
+    blueprint.importFromMdb({
+      blueprintItems: [
+        { id: 'Element', position: at(0, 0), elements: ['Water'] },
+        { id: 'Element', position: at(0, 0), elements: ['Water'] },
+      ],
+    } as MdbBlueprint);
+    expect(blueprint.removedDuplicates).to.equal(0);
+    expect(blueprint.blueprintItems).to.have.length(2);
+  });
+
   it('a pipe keeps the connections of every copy', () => {
     const blueprint = new Blueprint();
     blueprint.importFromMdb({ blueprintItems: stored } as MdbBlueprint);

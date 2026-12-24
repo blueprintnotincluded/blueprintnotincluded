@@ -1159,17 +1159,19 @@ material totals, listed twice in the hover card and written to the exported file
   for the report, which counts the duplicates; nothing that shows or exports a blueprint
   should pass it.
 - **Known gap**: the server's own raw-file download (details page, mod endpoint) still
-  serves the uploaded file byte for byte, duplicates included, for the 8 stored imports the
-  2026-12-24 report found with an overlap.
+  serves the uploaded file byte for byte. The 2026-12-24 report found 8 stored imports with
+  an overlap of some kind; it does not say how many of those hold exact duplicates.
 - **`findOverlaps(items)`** (`overlap.ts`, pure) applies the same two rules to a whole
   blueprint: it walks the items in blueprint order and reports each one that finds a cell of
   its layer or a port taken, with what took it, as `duplicate` (same prefab, origin and
-  orientation), `samePrefab`, `differentPrefab` or `elementCell`. A reported item claims
+  orientation as any earlier item, accepted or itself refused, which is the rule
+  `withoutDuplicates` removes by), `samePrefab`, `differentPrefab` or `elementCell`. A reported item claims
   nothing, as a refused placement would not, so removing every reported item leaves a
   blueprint with no overlap: the order a repair would use is already the detector's. Cells
   are keyed by coordinate, because `DrawHelpers.getTileIndex` repeats outside +-500 cells.
-- **Where the stored ones came from** - production, 2026-12-24: 1,507 of 5,356 blueprints,
-  mostly exact duplicates of drag-built things (pipes, tiles, wires, ladders). Until
+- **Where the stored ones came from** - production, 2026-12-24, with bridges judged on
+  their ports: 951 of 5,356 blueprints, 791 of them with exact duplicates of drag-built
+  things (pipes, tiles, wires, ladders). (The run before the bridge exception said 1,507.) Until
   `aadb602d` (2026-10-03) `BuildTool.mouseDown` and `leftClick` built on the *last hover's*
   verdict without judging the cell under the pointer, so a click that arrived before a
   hover (a fast move, a touch screen) placed a building on an occupied cell. In the stored
