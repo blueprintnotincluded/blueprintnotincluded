@@ -11,28 +11,46 @@ import { VerifyEmailCallbackComponent } from "./module-blueprint/components/user
 import { BrowsePageComponent } from "./module-blueprint/components/browse-page/browse-page.component";
 import { ProfilePageComponent } from "./module-blueprint/components/profile-page/profile-page.component";
 import { BlueprintDetailsPageComponent } from "./module-blueprint/components/blueprint-details-page/blueprint-details-page.component";
+import { pixiReadyGuard } from "./module-blueprint/guards/pixi-ready.guard";
 import { homeRedirectGuard } from "./module-blueprint/guards/home-redirect.guard";
 import { SupportedModsPageComponent } from "./module-blueprint/components/supported-mods-page/supported-mods-page.component";
 
-const routes: Routes = [
+export const routes: Routes = [
   {
     path: "",
     pathMatch: "full",
     canActivate: [homeRedirectGuard],
     component: ComponentBlueprintParentComponent,
   },
-  { path: "editor", component: ComponentBlueprintParentComponent },
+  {
+    path: "editor",
+    canActivate: [pixiReadyGuard],
+    component: ComponentBlueprintParentComponent,
+  },
   { path: "discover", component: BrowsePageComponent },
   { path: "mods", component: SupportedModsPageComponent },
   { path: "profile/:username", component: ProfilePageComponent },
   { path: "blueprint/:id", component: BlueprintDetailsPageComponent },
-  { path: "b/:id", component: ComponentBlueprintParentComponent },
   {
-    path: "b/:id/hideui/:width/:height",
+    path: "b/:id",
+    canActivate: [pixiReadyGuard],
     component: ComponentBlueprintParentComponent,
   },
-  { path: "openfromurl/:url", component: ComponentBlueprintParentComponent },
-  { path: "about", component: ComponentBlueprintParentComponent },
+  {
+    path: "b/:id/hideui/:width/:height",
+    canActivate: [pixiReadyGuard],
+    component: ComponentBlueprintParentComponent,
+  },
+  {
+    path: "openfromurl/:url",
+    canActivate: [pixiReadyGuard],
+    component: ComponentBlueprintParentComponent,
+  },
+  {
+    path: "about",
+    canActivate: [pixiReadyGuard],
+    component: ComponentBlueprintParentComponent,
+  },
   { path: "login", component: LoginPageComponent },
   { path: "login/forgot", component: ForgotPasswordComponent },
   { path: "login/magic", component: MagicRequestComponent },

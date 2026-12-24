@@ -20,6 +20,11 @@ This is the source repository for blueprintnotincluded.org, a web application fo
   - Blueprint visualization and editing interface
   - Multi-language support (English, Chinese, Russian, Korean)
   - Uses PrimeNG components
+  - PIXI is not in `index.html`: the editor routes load it (`pixiReadyGuard`,
+    `drawing/pixi-loader.ts`) under a name that carries its hash, which
+    `frontend/scripts/build-pixi-script.js` checks before every build, start and test.
+    After a PIXI upgrade run it with `--write` and commit `angular.json` and
+    `frontend/src/app/generated/pixi-script.ts`
 
 - **Shared Library**: TypeScript library (`lib/` directory)
   - Blueprint data structures and utilities
