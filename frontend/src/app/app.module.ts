@@ -13,6 +13,7 @@ import {
   NgxGoogleAnalyticsModule,
   NgxGoogleAnalyticsRouterModule,
 } from "ngx-google-analytics";
+import { provideDeferredGoogleAnalytics } from "./analytics/deferred-google-analytics";
 import * as Sentry from "@sentry/angular";
 import { FormsModule } from "@angular/forms";
 
@@ -61,13 +62,16 @@ const BniTheme = definePreset(Aura, {
   bootstrap: [AppComponent],
   imports: [
     BrowserModule,
-    NgxGoogleAnalyticsModule.forRoot(process.env.NG_APP_GA_TRACKING_CODE ?? ""),
+    // Without forRoot: the script is added after the page has loaded
+    // (provideDeferredGoogleAnalytics, below).
+    NgxGoogleAnalyticsModule,
     NgxGoogleAnalyticsRouterModule.forRoot(),
     ModuleBlueprintModule,
     AppRoutingModule,
     FormsModule,
   ],
   providers: [
+    provideDeferredGoogleAnalytics(process.env.NG_APP_GA_TRACKING_CODE ?? ""),
     { provide: EventManager, useClass: CustomEventManager },
     { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
     {
