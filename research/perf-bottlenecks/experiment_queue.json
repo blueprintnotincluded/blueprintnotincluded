@@ -1,14 +1,5 @@
 [
   {
-    "id": "E008",
-    "title": "Report #9: load PIXI only in the editor",
-    "hypothesis": "pixi-legacy is a global script on every route: 117 KB on the wire on Discover and details, which never draw with it. Importing it when the canvas initialises should cut the metric by about 234 KB (two social pages).",
-    "plan": "Remove it from angular.json scripts, import() at editor route activation, assign window.PIXI. Check the editor still starts and the probe still sees PIXI.",
-    "cost": "2 h",
-    "status": "queued",
-    "notes": "Report item 9, first half. The lazy editor route (L) is not queued: it needs the builder move and standalone components."
-  },
-  {
     "id": "E009",
     "title": "Report #10: load Google Analytics after the page",
     "hypothesis": "gtag.js is 197 KB and starts at bootstrap. Decided 2026-12-08: keep it, load it after load + idle. Bytes do not change; it stops competing with start-up. Own measure: gtag request start relative to load, and that page view and route change still reach the collect endpoint in order.",
