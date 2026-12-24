@@ -63,6 +63,28 @@ describe('Fork + BlueprintVersion API', function () {
       expect(deleted.status).to.equal(404);
     });
 
+    it('drops exact duplicates from the copy and leaves the source as stored', async function () {
+      const wire = (connections: number) => ({ id: 'Wire', position: { x: 0, y: 0 }, connections });
+      const data = { blueprintItems: [wire(1), wire(2)] };
+      await BlueprintModel.model.updateOne(
+        { _id: popularId },
+        { $set: { data }, $unset: { currentVersionId: 1 } }
+      );
+
+      const response = await TestSetup.request()
+        .post(`/api/blueprints/${popularId}/fork`)
+        .set('Authorization', `Bearer ${testData.users.user2.generateJwt()}`);
+      expect(response.status).to.equal(200);
+
+      const fork = await BlueprintModel.model.findById(response.body.id).lean();
+      const version = await BlueprintVersionModel.model.findById(fork!.currentVersionId).lean();
+      expect(fork!.data).to.deep.equal({ blueprintItems: [wire(3)] });
+      expect(version!.data).to.deep.equal({ blueprintItems: [wire(3)] });
+
+      const source = await BlueprintModel.model.findById(popularId).lean();
+      expect(source!.data).to.deep.equal(data);
+    });
+
     it('creates an independent Blueprint + BlueprintVersion, increments source forkCount, and records forkedFrom', async function () {
       const token = testData.users.user2.generateJwt();
       const response = await TestSetup.request()
@@ -349,7 +371,9 @@ describe('Fork + BlueprintVersion API', function () {
         .set('Authorization', `Bearer ${token}`)
         .send({ name: 'second' });
 
-      const countBefore = await BlueprintVersionModel.model.countDocuments({ blueprintId: popularId });
+      const countBefore = await BlueprintVersionModel.model.countDocuments({
+        blueprintId: popularId,
+      });
 
       const response = await TestSetup.request()
         .post(`/api/blueprints/${popularId}/versions/${first.id}/restore`)
@@ -360,7 +384,9 @@ describe('Fork + BlueprintVersion API', function () {
       const blueprint = await BlueprintModel.model.findById(popularId);
       expect(blueprint!.currentVersionId!.toString()).to.equal(first.id);
 
-      const countAfter = await BlueprintVersionModel.model.countDocuments({ blueprintId: popularId });
+      const countAfter = await BlueprintVersionModel.model.countDocuments({
+        blueprintId: popularId,
+      });
       expect(countAfter).to.equal(countBefore);
     });
   });
@@ -539,18 +565,18 @@ describe('Fork + BlueprintVersion API', function () {
         sourceBlueprintId: new Types.ObjectId().toString(),
       });
       expect(unknown.status).to.equal(200);
-      expect(
-        (await BlueprintModel.model.findById(unknown.body.id))!.forkedFrom ?? null
-      ).to.equal(null);
+      expect((await BlueprintModel.model.findById(unknown.body.id))!.forkedFrom ?? null).to.equal(
+        null
+      );
 
       const malformed = await upload(token, {
         name: 'Copy Of Garbage',
         sourceBlueprintId: 'not-an-id',
       });
       expect(malformed.status).to.equal(200);
-      expect(
-        (await BlueprintModel.model.findById(malformed.body.id))!.forkedFrom ?? null
-      ).to.equal(null);
+      expect((await BlueprintModel.model.findById(malformed.body.id))!.forkedFrom ?? null).to.equal(
+        null
+      );
     });
 
     it("someone else's draft as source gets no attribution (not viewable)", async function () {

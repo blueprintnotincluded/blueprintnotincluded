@@ -8,6 +8,7 @@ import {
   Vector2,
   decidingBlocker,
   findOverlaps,
+  withoutStoredDuplicates,
 } from '../../lib/index';
 import { parseBatchArgs } from '../../app/api/batch/batch-sampling';
 import { loadGameDatabase } from '../helpers/roomFixtures';
@@ -372,6 +373,50 @@ describe('imports drop exact duplicates', () => {
     blueprint.importFromMdb({ blueprintItems: stored } as MdbBlueprint);
     blueprint.importFromMdb({ blueprintItems: stored.slice(0, 2) } as MdbBlueprint);
     expect(blueprint.removedDuplicates).to.equal(0);
+  });
+});
+
+describe('withoutStoredDuplicates', () => {
+  before(() => loadGameDatabase());
+
+  it('removes what an import would, and joins the connections', () => {
+    const items = [
+      { id: 'LiquidConduit', position: at(0, 0), connections: 1, elements: ['Granite'] },
+      { id: 'Tile', position: at(0, 0) },
+      { id: 'LiquidConduit', position: at(0, 0), connections: 2 },
+      { id: 'Tile', position: at(0, 0) },
+      { id: 'Tile', position: at(1, 0) },
+    ] as MdbBlueprint['blueprintItems'];
+    const before = structuredClone(items);
+    const { kept, removed } = withoutStoredDuplicates(items);
+
+    expect(removed).to.equal(2);
+    expect(kept).to.deep.equal([{ ...items[0], connections: 3 }, items[1], items[4]]);
+    expect(items).to.deep.equal(before);
+
+    const fromStored = new Blueprint();
+    fromStored.importFromMdb({ blueprintItems: items } as MdbBlueprint);
+    const fromKept = new Blueprint();
+    fromKept.importFromMdb({ blueprintItems: kept } as MdbBlueprint);
+    expect(fromKept.removedDuplicates).to.equal(0);
+    expect(fromKept.toMdbBlueprint()).to.deep.equal(fromStored.toMdbBlueprint());
+  });
+
+  it('leaves unknown buildings, elements, turned copies and other overlaps alone', () => {
+    const items = [
+      { id: 'SomeModBuilding', position: at(0, 0) },
+      { id: 'SomeModBuilding', position: at(0, 0) },
+      { id: 'Element', position: at(3, 0), elements: ['Water'] },
+      { id: 'Element', position: at(3, 0), elements: ['Water'] },
+      { id: 'LiquidValve', position: at(6, 0) },
+      { id: 'LiquidValve', position: at(6, 0), orientation: Orientation.R90 },
+      { id: 'Wire', position: at(9, 0) },
+      { id: 'WireRefined', position: at(9, 0) },
+      null,
+    ] as any[];
+    const { kept, removed } = withoutStoredDuplicates(items);
+    expect(removed).to.equal(0);
+    expect(kept).to.deep.equal(items);
   });
 });
 

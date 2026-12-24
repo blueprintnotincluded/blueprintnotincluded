@@ -5,6 +5,7 @@ import fs from 'fs';
 
 import { TestSetup } from '../setup/testSetup';
 import { BlueprintModel } from '../../app/api/models/blueprint';
+import { BlueprintVersionModel } from '../../app/api/models/blueprint-version';
 
 // Byte-exact BlueprintsV2 round-trip (spec/blueprintsv2-import-spec.md §8):
 // the verbatim uploaded .blueprint text is stored with the save and served
@@ -18,6 +19,19 @@ const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 const SIMPLE_DATA = { blueprintItems: [{ id: 'Tile', position: { x: 0, y: 0 } }] };
+
+// The same wire twice on one cell, as stored before imports dropped such copies.
+const DOUBLED_DATA = {
+  blueprintItems: [
+    { id: 'Wire', position: { x: 0, y: 0 }, connections: 1 },
+    { id: 'Wire', position: { x: 0, y: 0 }, connections: 2 },
+    { id: 'SomeModBuilding', position: { x: 4, y: 0 } },
+  ],
+};
+const REPAIRED_ITEMS = [
+  { id: 'Wire', position: { x: 0, y: 0 }, connections: 3 },
+  { id: 'SomeModBuilding', position: { x: 4, y: 0 } },
+];
 
 describe('Blueprint raw source round-trip API', function () {
   let authToken: string;
@@ -171,5 +185,48 @@ describe('Blueprint raw source round-trip API', function () {
     expect(response.status).to.equal(200);
     expect(response.body.hasRawSource).to.equal(true);
     expect(response.body.rawSourceFormat).to.equal('bpv2-json');
+  });
+
+  it('a save drops exact duplicates, and the file that held them', async function () {
+    const saved = await upload({
+      name: 'Doubled Save',
+      blueprint: DOUBLED_DATA,
+      rawSource: FIXTURE_TEXT,
+      rawSourceFormat: 'bpv2-json',
+    });
+    expect(saved.status).to.equal(200);
+
+    const doc = await BlueprintModel.model.findById(saved.body.id).lean();
+    expect((doc!.data as any).blueprintItems).to.deep.equal(REPAIRED_ITEMS);
+    expect(doc!.rawSource).to.equal(null);
+    const version = await BlueprintVersionModel.model.findById(doc!.currentVersionId).lean();
+    expect((version!.data as any).blueprintItems).to.deep.equal(REPAIRED_ITEMS);
+  });
+
+  it('a stored file with exact duplicates is not offered; the generated one has none', async function () {
+    const saved = await upload({
+      name: 'Doubled File',
+      rawSource: FIXTURE_TEXT,
+      rawSourceFormat: 'bpv2-json',
+    });
+    // As documents saved before the fix are: duplicates in the data and the file kept.
+    const doc = await BlueprintModel.model.findById(saved.body.id).lean();
+    await BlueprintModel.model.updateOne({ _id: doc!._id }, { $set: { data: DOUBLED_DATA } });
+    await BlueprintVersionModel.model.updateOne(
+      { _id: doc!.currentVersionId },
+      { $set: { data: DOUBLED_DATA } }
+    );
+
+    const opened = await TestSetup.request().get(`/api/getblueprint/${saved.body.id}`);
+    expect(opened.body.hasRawSource).to.equal(false);
+    expect(opened.body.rawSourceFormat).to.equal(null);
+    const raw = await TestSetup.request().get(`/api/blueprints/${saved.body.id}/raw`);
+    expect(raw.status).to.equal(404);
+
+    const generated = await TestSetup.request().get(`/api/getblueprintmod/${saved.body.id}`);
+    expect(generated.status).to.equal(200);
+    const wires = generated.body.buildings.filter((b: any) => b.buildingdef === 'Wire');
+    expect(wires).to.have.length(1);
+    expect(wires[0].flags).to.equal(3);
   });
 });

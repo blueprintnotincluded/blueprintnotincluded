@@ -9,7 +9,9 @@ import { BlueprintVersion, BlueprintVersionModel } from '../models/blueprint-ver
 // Loads the data a blueprint currently renders. Falls back to the Blueprint's own
 // (cached) `data` for documents that predate BlueprintVersion and haven't been
 // saved since — normal saves always create/sync a current version going forward.
-export async function resolveCurrentData(blueprint: Blueprint): Promise<any> {
+export async function resolveCurrentData(
+  blueprint: Pick<Blueprint, 'currentVersionId' | 'data'>
+): Promise<any> {
   if (blueprint.currentVersionId != null) {
     const version = await BlueprintVersionModel.model.findById(blueprint.currentVersionId);
     if (version != null) return version.data;

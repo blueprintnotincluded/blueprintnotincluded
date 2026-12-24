@@ -10,6 +10,7 @@ import { canViewBlueprint } from './utils/blueprint-visibility';
 import { BlueprintEventService } from './services/blueprint-event-service';
 import { deriveRooms } from './services/room-derivation-service';
 import { deriveDlcs } from './services/dlc-derivation-service';
+import { dropDuplicateBuildings } from './services/duplicate-buildings-service';
 import {
   ensureCurrentVersion,
   resolveCurrentData,
@@ -74,12 +75,15 @@ export class BlueprintVersionController {
       }
 
       const sourceVersion = await ensureCurrentVersion(source);
+      // The source keeps its duplicates until its author saves it; the copy
+      // does not start with them.
+      const { data } = dropDuplicateBuildings(sourceVersion.data);
 
       const now = new Date();
       const forked = new BlueprintModel.model({
         owner: user._id,
         name: forkName(source.name),
-        data: sourceVersion.data,
+        data,
         thumbnail: sourceVersion.thumbnail,
         thumbnailType: thumbnailTypeOf(sourceVersion.thumbnail),
         createdAt: now,
@@ -98,7 +102,7 @@ export class BlueprintVersionController {
         // Re-derived rather than copied: the fork's content is the source's
         // content, so deriving is equivalent — except for sources that predate
         // the field, where copying would leave the fork never-derived too.
-        requiredDlcs: deriveDlcs(sourceVersion.data),
+        requiredDlcs: deriveDlcs(data),
         forkedFrom: {
           blueprintId: source._id,
           versionId: sourceVersion._id,
@@ -108,7 +112,7 @@ export class BlueprintVersionController {
 
       const forkedVersion = new BlueprintVersionModel.model({
         blueprintId: forked._id,
-        data: sourceVersion.data,
+        data,
         thumbnail: sourceVersion.thumbnail,
         modVersion: sourceVersion.modVersion ?? null,
         createdAt: now,
