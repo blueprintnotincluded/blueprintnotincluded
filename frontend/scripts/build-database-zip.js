@@ -20,7 +20,6 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const JSZip = require("jszip");
 const { selectEditorStrings } = require("./editor-strings");
 
 const dbDir = path.join(__dirname, "..", "src", "assets", "database");
@@ -124,6 +123,10 @@ async function main() {
   if (fs.existsSync(zipPath)) {
     console.log("[build-database-zip] zip up to date, skipping");
   } else {
+    // Required here, not at the top: the backend suite loads this file for
+    // zipNameFor and editorStringsBytes, and its CI job installs no frontend
+    // dependencies.
+    const JSZip = require("jszip");
     const zip = new JSZip();
     // Entry MUST be named "database.json": the app reads zipped.files["database.json"].
     // Fixed date keeps the output reproducible (it is gitignored, but tidy regardless).
