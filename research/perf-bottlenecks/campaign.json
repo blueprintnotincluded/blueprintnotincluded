@@ -18,7 +18,7 @@
     "Each experiment also reports the report's own measure for its row (requests, LCP, documents examined, first blueprint frame, fps); a change with no effect on first_visit_kb is kept when that measure improves beyond noise"
   ],
   "stop_rule": null,
-  "status": "active",
+  "status": "achieved",
   "created": "2026-12-23 16:14",
   "baseline": {
     "value": 31752.0,
