@@ -320,6 +320,7 @@ describe("ComponentCanvasComponent", () => {
       gridZIndexes: number[];
     }[];
     let liveContents: any;
+    let portIcon: any;
 
     class FakeNode {
       children: any[] = [];
@@ -362,6 +363,8 @@ describe("ComponentCanvasComponent", () => {
         drawPixi: (camera: CameraService, pixiUtil: any) => {
           drawnOn = camera.overlay;
           // As BlueprintItemWire does for a pipe with an element in it.
+          if (camera.overlay == Overlay.Liquid && portIcon != null)
+            camera.container.addChild(portIcon);
           if (camera.overlay == Overlay.Liquid)
             pixiUtil.getUtilityGraphicsFront().drawCircle(0, 0, 1);
         },
@@ -407,6 +410,7 @@ describe("ComponentCanvasComponent", () => {
 
     beforeEach(() => {
       rendered = [];
+      portIcon = null;
       vi.stubGlobal("PIXI", {
         Container: FakeNode,
         Graphics: FakeNode,
@@ -428,6 +432,28 @@ describe("ComponentCanvasComponent", () => {
         Overlay.Liquid,
         Overlay.Gas,
       ]);
+    });
+
+    it("waits for the images only another overlay has asked for", async () => {
+      const listeners: Record<string, () => void> = {};
+      const icon = {
+        valid: false,
+        once: (event: string, listener: () => void) =>
+          (listeners[event] = listener),
+      };
+      // The port icon of a building, created when its overlay is first drawn.
+      portIcon = { texture: { baseTexture: icon } };
+      exportOverlays([Overlay.Base, Overlay.Liquid]);
+      expect(rendered).toEqual([]);
+
+      icon.valid = true;
+      listeners["loaded"]();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(rendered.map((image) => image.itemStyledFor)).toEqual([
+        Overlay.Base,
+        Overlay.Liquid,
+      ]);
+      expect(rendered.map((image) => image.contents)).toEqual([0, 1]);
     });
 
     it("draws pipe contents into their own image only", () => {

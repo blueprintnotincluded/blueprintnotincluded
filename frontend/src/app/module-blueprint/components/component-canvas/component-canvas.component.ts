@@ -45,6 +45,7 @@ import { DrawPlanningOverlay } from "../../drawing/draw-planning-overlay";
 import { DrawDigOverlay } from "../../drawing/draw-dig-overlay";
 import { DrawDigSelection } from "../../drawing/draw-dig-selection";
 import { DrawTerrainOverlay } from "../../drawing/draw-terrain-overlay";
+import { waitForTextures } from "../../drawing/wait-for-textures";
 import { drawGridLines } from "../../drawing/draw-grid-lines";
 import { DrawRocketInterior } from "../../drawing/draw-rocket-interior";
 import { drawAreaOfEffects } from "../../drawing/draw-area-of-effect";
@@ -1352,6 +1353,8 @@ export class ComponentCanvasComponent
     const topLeft = boundingBox[0];
     const bottomRight = boundingBox[1];
 
+    // Copied: the dialog can change its selection while images load.
+    const overlays = [...exportOptions.selectedOverlays];
     const tileSize = exportOptions.pixelsPerTile;
     const totalTileSize = new Vector2(
       bottomRight.x - topLeft.x + 3,
@@ -1392,11 +1395,6 @@ export class ComponentCanvasComponent
       graphics.endFill();
     }
 
-    ComponentCanvasComponent.zip = new JSZip();
-    ComponentCanvasComponent.nbBlob = 0;
-    ComponentCanvasComponent.downloadFile = "export.zip";
-    ComponentCanvasComponent.nbBlobMax = exportOptions.selectedOverlays.length;
-
     // Over the background or the star field, under everything else, as in the
     // editor.
     if (exportOptions.gridLines) {
@@ -1435,7 +1433,7 @@ export class ComponentCanvasComponent
       exportCamera.container,
     );
 
-    exportOptions.selectedOverlays.map((overlay) => {
+    const drawOverlay = (overlay: Overlay) => {
       exportCamera.overlay = overlay;
 
       // Under the buildings; follows the overlay like they do.
@@ -1464,6 +1462,10 @@ export class ComponentCanvasComponent
 
       // Same tie-break as the editor, whatever overlays came before.
       stableSortChildren(exportCamera.container);
+    };
+
+    const renderOverlay = (overlay: Overlay) => {
+      drawOverlay(overlay);
 
       const brt = new PIXI.BaseRenderTexture({
         width: sizeInPixels.x,
@@ -1480,7 +1482,24 @@ export class ComponentCanvasComponent
           "export_" + DrawHelpers.overlayString[overlay] + ".png",
         );
       });
-    });
+    };
+
+    const renderAll = () => {
+      ComponentCanvasComponent.zip = new JSZip();
+      ComponentCanvasComponent.nbBlob = 0;
+      ComponentCanvasComponent.downloadFile = "export.zip";
+      ComponentCanvasComponent.nbBlobMax = overlays.length;
+
+      overlays.forEach(renderOverlay);
+    };
+
+    // An image is fetched the first time something draws it, and the port
+    // icons of an overlay the user never opened have not been. Draw every
+    // overlay once so that all are asked for, then render when they are in.
+    overlays.forEach(drawOverlay);
+    const loading = waitForTextures(exportCamera.container);
+    if (loading == null) renderAll();
+    else loading.then(renderAll);
   }
 
   drawAll() {
