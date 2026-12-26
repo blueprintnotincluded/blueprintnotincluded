@@ -34,6 +34,56 @@ const DERIVED_ALPHA_TOKENS: readonly [string, ThemeColorToken, number][] = [
   ["board-light", "tag", 0.055],
 ];
 
+/** The base block's tag stock: what a custom set without a tag colour sits on. */
+const BASE_TAG = "#d6dde4";
+const DARK_INK = "#14171b";
+const LIGHT_INK = "#ffffff";
+
+/** WCAG relative luminance of a #rrggbb colour. */
+function luminance(hex: string): number {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+/** WCAG contrast ratio of two #rrggbb colours, 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * The two role tokens a custom palette cannot leave to the CSS defaults,
+ * which assume a mark dark enough for white text and for use on the tag.
+ * A custom set seeded from a palette with a pale mark (Asteroid's yellow)
+ * would otherwise get white labels on yellow buttons and yellow stars on a
+ * cream tag. Derived, not stored, so the saved colour set keeps its shape.
+ *
+ * White stays the label colour unless it is close to unreadable (under
+ * 2.2:1): marks people already chose, such as a mid orange, keep the white
+ * labels they have always had.
+ */
+export function deriveMarkRoles(colors: CustomThemeColors): {
+  markInk: string | null;
+  tagMark: string | null;
+} {
+  const mark = colors.mark;
+  if (!mark) return { markInk: null, tagMark: null };
+  const markInk = contrastRatio(mark, LIGHT_INK) < 2.2 ? DARK_INK : null;
+  const tag = colors.tag ?? BASE_TAG;
+  let tagMark: string | null = null;
+  if (contrastRatio(mark, tag) < 2) {
+    const dim = colors["mark-dim"];
+    tagMark =
+      dim && contrastRatio(dim, tag) >= 3
+        ? dim
+        : (colors["tag-ink"] ?? (luminance(tag) > 0.4 ? DARK_INK : LIGHT_INK));
+  }
+  return { markInk, tagMark };
+}
+
 /**
  * Applies the chosen palette by setting `data-palette` on <html>; the tokens
  * live in bni-skin.css. A custom palette has no CSS block: its colours are
@@ -258,6 +308,11 @@ export class ThemeService {
       if (hex) rule.setProperty(`--bni-${derived}`, hexToRgba(hex, alpha));
       else rule.removeProperty(`--bni-${derived}`);
     }
+    const { markInk, tagMark } = deriveMarkRoles(colors);
+    if (markInk) rule.setProperty("--bni-mark-ink", markInk);
+    else rule.removeProperty("--bni-mark-ink");
+    if (tagMark) rule.setProperty("--bni-tag-mark", tagMark);
+    else rule.removeProperty("--bni-tag-mark");
   }
 
   private ensureCustomRule(): CSSStyleDeclaration | null {
