@@ -71,6 +71,10 @@ function prepare(feature: BniTerrainFeature): PreparedFeature {
 // camera transform) plus create-once/mutate-per-frame sprites, so panning does
 // not allocate.
 export class DrawTerrainOverlay {
+  // For the containers that sort by zIndex (export, thumbnail): over the
+  // buildings and the notes (DrawNotesOverlay), the editor's stage order.
+  static readonly OVER_NOTES_Z = 1e6 + 1;
+
   private container: any;
   private graphics: any;
   // Second graphics layer, kept above the icons. The active-tile highlight sits
@@ -95,6 +99,7 @@ export class DrawTerrainOverlay {
     this.container.addChild(this.graphics);
     this.activeTileGraphics = drawPixi.getNewGraphics();
     this.container.addChild(this.activeTileGraphics);
+    this.container.zIndex = DrawTerrainOverlay.OVER_NOTES_Z;
     parent.addChild(this.container);
   }
 
