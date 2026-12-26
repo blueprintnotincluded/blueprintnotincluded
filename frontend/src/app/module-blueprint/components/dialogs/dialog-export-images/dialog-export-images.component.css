@@ -1,5 +1,7 @@
 .grid {
   display: grid;
+  /* PrimeFlex's .grid has negative margins, which cut off the first row. */
+  margin: 0;
   grid-template-columns: auto 1fr;
   grid-template-rows: min-content 1fr;
   grid-template-areas: "one three";
@@ -8,6 +10,10 @@
 .one {
   grid-area: one;
   padding-right: 20px;
+}
+
+.grid-lines-label {
+  margin-left: 0.5em;
 }
 
 .three {

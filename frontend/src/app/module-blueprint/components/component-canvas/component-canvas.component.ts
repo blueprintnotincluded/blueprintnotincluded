@@ -31,6 +31,9 @@ import {
   BniTerrainFeature,
   expandBoundsForRocketInterior,
   placeRocketInterior,
+  PixiUtil,
+  ZIndex,
+  stableSortChildren,
   versionedAssetUrl,
 } from "../../../../../../lib/index";
 
@@ -42,6 +45,8 @@ import { DrawPlanningOverlay } from "../../drawing/draw-planning-overlay";
 import { DrawDigOverlay } from "../../drawing/draw-dig-overlay";
 import { DrawDigSelection } from "../../drawing/draw-dig-selection";
 import { DrawTerrainOverlay } from "../../drawing/draw-terrain-overlay";
+import { waitForTextures } from "../../drawing/wait-for-textures";
+import { drawGridLines } from "../../drawing/draw-grid-lines";
 import { DrawRocketInterior } from "../../drawing/draw-rocket-interior";
 import { drawAreaOfEffects } from "../../drawing/draw-area-of-effect";
 import { RoomDetectionService } from "../../services/room-detection-service";
@@ -1197,18 +1202,22 @@ export class ComponentCanvasComponent
     ComponentCanvasComponent.nbBlob++;
     ComponentCanvasComponent.zip.file(filename, blob);
 
-    if (ComponentCanvasComponent.nbBlob == ComponentCanvasComponent.nbBlobMax) {
-      ComponentCanvasComponent.zip
-        .generateAsync({ type: "blob" })
-        .then(function (blob) {
-          const a = document.createElement("a");
-          document.body.append(a);
-          a.download = ComponentCanvasComponent.downloadFile;
-          a.href = URL.createObjectURL(blob);
-          a.click();
-          a.remove();
-        });
-    }
+    if (ComponentCanvasComponent.nbBlob == ComponentCanvasComponent.nbBlobMax)
+      this.downloadZip(
+        ComponentCanvasComponent.zip,
+        ComponentCanvasComponent.downloadFile,
+      );
+  }
+
+  private downloadZip(zip: JSZip, filename: string) {
+    zip.generateAsync({ type: "blob" }).then(function (blob) {
+      const a = document.createElement("a");
+      document.body.append(a);
+      a.download = filename;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      a.remove();
+    });
   }
 
   updateThumbnail() {
@@ -1285,13 +1294,17 @@ export class ComponentCanvasComponent
 
     // World-note pins are saved content now, so the stored thumbnail should
     // show them too. This snapshot has its own scratch container (never the
-    // app stage), so the overlay must render into it explicitly. Terrain is
-    // added first so it draws below the notes, matching the server preview
-    // worker's z-order (buildings < terrain < notes).
+    // app stage), so the overlay must render into it explicitly. Notes,
+    // Planning Tool shapes and terrain each carry the zIndex that gives the
+    // editor's order (buildings < notes < shapes < terrain).
     new DrawTerrainOverlay(this.drawPixi, exportCamera.container).draw(
       clone.terrainFeatures,
       exportCamera,
       null,
+    );
+    new DrawPlanningOverlay(this.drawPixi, exportCamera.container).draw(
+      clone.planningToolShapes,
+      exportCamera,
     );
     new DrawNotesOverlay(this.drawPixi, exportCamera.container).draw(
       clone.worldNotes,
@@ -1344,6 +1357,8 @@ export class ComponentCanvasComponent
     const topLeft = boundingBox[0];
     const bottomRight = boundingBox[1];
 
+    // Copied: the dialog can change its selection while images load.
+    const overlays = [...exportOptions.selectedOverlays];
     const tileSize = exportOptions.pixelsPerTile;
     const totalTileSize = new Vector2(
       bottomRight.x - topLeft.x + 3,
@@ -1360,8 +1375,21 @@ export class ComponentCanvasComponent
     exportCamera.container = new PIXI.Container();
     exportCamera.container.sortableChildren = true;
 
+    // Under everything else: background buildings and dig cells have a
+    // negative zIndex, and a background left at 0 would cover them.
     const graphics = new PIXI.Graphics();
+    graphics.zIndex = DrawRocketInterior.BACKDROP_Z;
     exportCamera.container.addChild(graphics);
+
+    // Pipe contents are painted on a graphics shared by all the pipes, which
+    // for the editor belongs to the live canvas. The export brings its own, at
+    // the same depth, so they land in the image.
+    const pipeContents = new PIXI.Graphics();
+    pipeContents.zIndex = ZIndex.LiquidConduits + 100 + 1;
+    exportCamera.container.addChild(pipeContents);
+    const exportPixi: PixiUtil = Object.create(this.drawPixi, {
+      getUtilityGraphicsFront: { value: () => pipeContents },
+    });
 
     // TODO color in parameter
     // With a rocket interior the star field is the background instead.
@@ -1371,23 +1399,31 @@ export class ComponentCanvasComponent
       graphics.endFill();
     }
 
-    ComponentCanvasComponent.zip = new JSZip();
-    ComponentCanvasComponent.nbBlob = 0;
-    ComponentCanvasComponent.downloadFile = "export.zip";
-    ComponentCanvasComponent.nbBlobMax = exportOptions.selectedOverlays.length;
+    // Over the background or the star field, under everything else, as in the
+    // editor.
+    if (exportOptions.gridLines) {
+      const grid = new PIXI.Graphics();
+      grid.zIndex = DrawRocketInterior.BACKDROP_Z + 1;
+      drawGridLines(grid, exportCamera, sizeInPixels.x, sizeInPixels.y);
+      exportCamera.container.addChild(grid);
+    }
 
     // World-note pins are saved content now, so downloaded exports should
     // show them too — same reasoning as updateThumbnail(). One overlay
     // instance is reused across every selected overlay pass below: notes
     // don't change with the overlay, and DrawNotesOverlay already skips
-    // recomputing markers when the note array is unchanged. Terrain is
-    // constructed (and added to the container) first so it draws below the
-    // notes, matching the server preview worker's z-order.
+    // recomputing markers when the note array is unchanged. Notes,
+    // Planning Tool shapes and terrain each carry the zIndex that gives the
+    // editor's order (buildings < notes < shapes < terrain).
     const terrainOverlay = new DrawTerrainOverlay(
       this.drawPixi,
       exportCamera.container,
     );
     const notesOverlay = new DrawNotesOverlay(
+      this.drawPixi,
+      exportCamera.container,
+    );
+    const planningOverlay = new DrawPlanningOverlay(
       this.drawPixi,
       exportCamera.container,
     );
@@ -1401,7 +1437,7 @@ export class ComponentCanvasComponent
       exportCamera.container,
     );
 
-    exportOptions.selectedOverlays.map((overlay) => {
+    const drawOverlay = (overlay: Overlay) => {
       exportCamera.overlay = overlay;
 
       // Under the buildings; follows the overlay like they do.
@@ -1414,13 +1450,31 @@ export class ComponentCanvasComponent
       );
       digOverlay.draw(clone.digCommands, exportCamera);
 
-      clone.blueprintItems.map((item) => {
+      // An item restyles itself (opacity, depth) only when told the overlay
+      // changed. The editor does that from its camera subscription; without
+      // it every image would keep the look of the first one.
+      pipeContents.clear();
+      clone.blueprintItems.forEach((item) => {
+        item.cameraChanged(exportCamera);
         item.updateTileables(clone);
-        item.drawPixi(exportCamera, this.drawPixi);
+        item.drawPixi(exportCamera, exportPixi);
       });
 
       terrainOverlay.draw(clone.terrainFeatures, exportCamera, null);
+      planningOverlay.draw(clone.planningToolShapes, exportCamera);
       notesOverlay.draw(clone.worldNotes, exportCamera, null);
+
+      // Same tie-break as the editor, whatever overlays came before.
+      stableSortChildren(exportCamera.container);
+    };
+
+    // Not the static zip of the other downloads: a second export can start
+    // while this one still waits for its images.
+    const zip = new JSZip();
+    let nbImages = 0;
+
+    const renderOverlay = (overlay: Overlay) => {
+      drawOverlay(overlay);
 
       const brt = new PIXI.BaseRenderTexture({
         width: sizeInPixels.x,
@@ -1432,12 +1486,21 @@ export class ComponentCanvasComponent
       this.drawPixi.pixiApp.renderer.render(exportCamera.container, rt, false);
 
       this.drawPixi.pixiApp.renderer.extract.canvas(rt).toBlob((blob) => {
-        this.addBlob(
-          blob!,
+        zip.file(
           "export_" + DrawHelpers.overlayString[overlay] + ".png",
+          blob!,
         );
+        if (++nbImages == overlays.length) this.downloadZip(zip, "export.zip");
       });
-    });
+    };
+
+    // An image is fetched the first time something draws it, and the port
+    // icons of an overlay the user never opened have not been. Draw every
+    // overlay once so that all are asked for, then render when they are in.
+    overlays.forEach(drawOverlay);
+    const loading = waitForTextures(exportCamera.container);
+    if (loading == null) overlays.forEach(renderOverlay);
+    else loading.then(() => overlays.forEach(renderOverlay));
   }
 
   drawAll() {
@@ -1506,66 +1569,12 @@ export class ComponentCanvasComponent
       this.drawPixi.FillRect(0x007ad9, 0, 0, this.width, this.height);
     else this.drawPixi.FillRect(0x909090, 0, 0, this.width, this.height);
 
-    const alphaOrig: number = 0.4;
-    let alpha: number = alphaOrig;
-    const realLineSpacing: number = this.cameraService.currentZoom;
-
-    const zoomFadeMax: number = 35;
-    const zoomFadeMin: number = 25;
-    if (this.cameraService.currentZoom < zoomFadeMax)
-      alpha *=
-        (this.cameraService.currentZoom - zoomFadeMin) /
-        (zoomFadeMax - zoomFadeMin);
-    if (this.cameraService.currentZoom < zoomFadeMin) alpha = 0;
-
-    //while (realLineSpacing < 30)
-    //  realLineSpacing *= 5;
-
-    const colOrig: number =
-      ((this.cameraService.cameraOffset.x * this.cameraService.currentZoom) %
-        (realLineSpacing * 5)) -
-      realLineSpacing * 4;
-    let mod = 0;
-    for (
-      let col = colOrig;
-      col < this.width + realLineSpacing * 4;
-      col += realLineSpacing
-    ) {
-      const realAlpha = mod % 5 == 0 ? alphaOrig + 0.3 : alpha;
-      const color = "rgba(255,255,255, " + realAlpha + ")";
-      if (realAlpha > 0)
-        this.drawPixi.drawBlueprintLine(
-          color,
-          realAlpha,
-          new Vector2(col, 0),
-          new Vector2(col, this.height),
-          1,
-        );
-      mod++;
-    }
-
-    const lineOrig =
-      ((this.cameraService.cameraOffset.y * this.cameraService.currentZoom) %
-        (realLineSpacing * 5)) -
-      realLineSpacing * 4;
-    mod = 0;
-    for (
-      let line = lineOrig;
-      line < this.height + realLineSpacing * 4;
-      line += realLineSpacing
-    ) {
-      const realAlpha = mod % 5 == 0 ? alphaOrig + 0.3 : alpha;
-      const color = "rgba(255,255,255, " + realAlpha + ")";
-      if (realAlpha > 0)
-        this.drawPixi.drawBlueprintLine(
-          color,
-          realAlpha,
-          new Vector2(0, line),
-          new Vector2(this.width, line),
-          1,
-        );
-      mod++;
-    }
+    drawGridLines(
+      this.drawPixi.backGraphics,
+      this.cameraService,
+      this.width,
+      this.height,
+    );
 
     if (this.blueprint != null) {
       const buildTool = this.toolService.buildTool;

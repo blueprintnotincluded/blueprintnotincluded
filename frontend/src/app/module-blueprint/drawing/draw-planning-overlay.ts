@@ -48,11 +48,18 @@ export function drawPlanningShape(
 
 /** Cell-sized decorative markers written by the Planning Tool mod. */
 export class DrawPlanningOverlay {
+  // For the containers that sort by zIndex (export, thumbnail): between the
+  // notes (DrawNotesOverlay) and the terrain, the editor's stage order.
+  static readonly OVER_NOTES_Z = 1e6 + 1;
+
   private graphics: PIXI.Graphics;
 
-  constructor(drawPixi: DrawPixi) {
+  // `parent` defaults to the live app stage; the off-screen export snapshots
+  // pass their own container, the one captured to a texture.
+  constructor(drawPixi: DrawPixi, parent: any = drawPixi.pixiApp.stage) {
     this.graphics = drawPixi.getNewGraphics();
-    drawPixi.pixiApp.stage.addChild(this.graphics);
+    this.graphics.zIndex = DrawPlanningOverlay.OVER_NOTES_Z;
+    parent.addChild(this.graphics);
   }
 
   draw(plans: BniPlanShape[] | null | undefined, camera: CameraService) {

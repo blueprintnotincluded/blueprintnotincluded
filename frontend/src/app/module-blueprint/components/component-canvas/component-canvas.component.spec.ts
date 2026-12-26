@@ -12,7 +12,17 @@ import { AuthenticationService } from "src/app/module-blueprint/services/authent
 import { SelectTool } from "src/app/module-blueprint/common/tools/select-tool";
 import { ScissorsTool } from "src/app/module-blueprint/common/tools/scissors-tool";
 import { DrawPixi } from "src/app/module-blueprint/drawing/draw-pixi";
-import { CameraService, Overlay, Vector2 } from "../../../../../../lib/index";
+import {
+  BlueprintItem,
+  BniPlanShape,
+  CameraService,
+  Overlay,
+  Vector2,
+} from "../../../../../../lib/index";
+import { DrawNotesOverlay } from "src/app/module-blueprint/drawing/draw-notes-overlay";
+import { DrawTerrainOverlay } from "src/app/module-blueprint/drawing/draw-terrain-overlay";
+import { DrawPlanningOverlay } from "src/app/module-blueprint/drawing/draw-planning-overlay";
+import { DrawDigOverlay } from "src/app/module-blueprint/drawing/draw-dig-overlay";
 import { DigSelectionService } from "src/app/module-blueprint/services/dig-selection.service";
 import { KeyboardShortcutService } from "src/app/module-blueprint/services/keyboard-shortcut.service";
 import { HoverCardService } from "src/app/module-blueprint/services/hover-card.service";
@@ -294,6 +304,230 @@ describe("ComponentCanvasComponent", () => {
       TestBed.inject(BuildTool).changeItem(wire);
 
       expect(reentered["cameraService"].overlay).toBe(Overlay.Power);
+    });
+  });
+
+  // Each overlay of the image export must look like that overlay in the
+  // editor. The items once kept the treatment of the first image for the whole
+  // zip: only the port markers changed from one image to the next.
+  describe("image export", () => {
+    let rendered: {
+      overlay: Overlay;
+      children: any[];
+      itemStyledFor: Overlay | null;
+      contents: number;
+      zIndexes: number[];
+      gridZIndexes: number[];
+    }[];
+    let liveContents: any;
+    let portIcon: any;
+    let blobs: ((blob: Blob) => void)[];
+
+    class FakeNode {
+      children: any[] = [];
+      zIndex = 0;
+      circles = 0;
+      addChild(child: any) {
+        this.children.push(child);
+      }
+      beginFill() {}
+      endFill() {}
+      drawRect() {}
+      drawRoundedRect() {}
+      drawPolygon() {}
+      lineStyle() {}
+      moveTo() {}
+      lines = 0;
+      lineTo() {
+        this.lines++;
+      }
+      drawCircle() {
+        this.circles++;
+      }
+      clear() {
+        this.circles = 0;
+      }
+    }
+
+    const exportOverlays = (
+      selectedOverlays: Overlay[],
+      planningToolShapes: BniPlanShape[] = [],
+      gridLines = false,
+    ) => {
+      let styledFor: Overlay | null = null;
+      let drawnOn: Overlay = Overlay.None;
+      const item: any = {
+        updateTileables: vi.fn(),
+        cameraChanged: (camera: CameraService) => {
+          styledFor = camera.overlay;
+        },
+        drawPixi: (camera: CameraService, pixiUtil: any) => {
+          drawnOn = camera.overlay;
+          // As BlueprintItemWire does for a pipe with an element in it.
+          if (camera.overlay == Overlay.Liquid && portIcon != null)
+            camera.container.addChild(portIcon);
+          if (camera.overlay == Overlay.Liquid)
+            pixiUtil.getUtilityGraphicsFront().drawCircle(0, 0, 1);
+        },
+      };
+      vi.spyOn(component.blueprint, "clone").mockReturnValue({
+        blueprintItems: [item],
+        digCommands: [],
+        terrainFeatures: [],
+        worldNotes: [],
+        planningToolShapes,
+        getBoundingBox: () => [new Vector2(0, 1), new Vector2(1, 0)],
+      } as any);
+
+      const drawPixi = component["drawPixi"] as any;
+      liveContents = new FakeNode();
+      drawPixi.getNewGraphics = () => new FakeNode();
+      drawPixi.getNewContainer = () => new FakeNode();
+      drawPixi.getUtilityGraphicsFront = () => liveContents;
+      drawPixi.pixiApp.renderer = {
+        render: (container: FakeNode) =>
+          rendered.push({
+            overlay: drawnOn,
+            children: [...container.children],
+            itemStyledFor: styledFor,
+            contents: container.children.reduce(
+              (sum, child) => sum + (child.circles ?? 0),
+              0,
+            ),
+            zIndexes: container.children.map((c) => c.zIndex),
+            gridZIndexes: container.children
+              .filter((c) => c.lines > 0)
+              .map((c) => c.zIndex),
+          }),
+        extract: { canvas: () => ({ toBlob: (cb: any) => blobs.push(cb) }) },
+      };
+
+      component.saveImages({
+        selectedOverlays,
+        pixelsPerTile: 32,
+        gridLines,
+      });
+    };
+
+    beforeEach(() => {
+      rendered = [];
+      portIcon = null;
+      blobs = [];
+      vi.stubGlobal("PIXI", {
+        Container: FakeNode,
+        Graphics: FakeNode,
+        BaseRenderTexture: class {},
+        RenderTexture: class {},
+        SCALE_MODES: { LINEAR: 1 },
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("restyles the buildings for every overlay", () => {
+      exportOverlays([Overlay.Base, Overlay.Liquid, Overlay.Gas]);
+
+      expect(rendered.map((image) => image.itemStyledFor)).toEqual([
+        Overlay.Base,
+        Overlay.Liquid,
+        Overlay.Gas,
+      ]);
+    });
+
+    it("waits for the images only another overlay has asked for", async () => {
+      const listeners: Record<string, () => void> = {};
+      const icon = {
+        valid: false,
+        once: (event: string, listener: () => void) =>
+          (listeners[event] = listener),
+        off: () => {},
+      };
+      // The port icon of a building, created when its overlay is first drawn.
+      portIcon = { texture: { baseTexture: icon } };
+      exportOverlays([Overlay.Base, Overlay.Liquid]);
+      expect(rendered).toEqual([]);
+
+      icon.valid = true;
+      listeners["loaded"]();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(rendered.map((image) => image.itemStyledFor)).toEqual([
+        Overlay.Base,
+        Overlay.Liquid,
+      ]);
+      expect(rendered.map((image) => image.contents)).toEqual([0, 1]);
+    });
+
+    it("keeps the images of two exports apart", () => {
+      const download = vi
+        .spyOn(component as any, "downloadZip")
+        .mockImplementation(() => {});
+      exportOverlays([Overlay.Base, Overlay.Power]);
+      exportOverlays([Overlay.Liquid]);
+
+      // All encoded only once both exports have started.
+      blobs.forEach((done) => done(new Blob(["png"])));
+
+      expect(
+        download.mock.calls.map(([zip]: any[]) => Object.keys(zip.files)),
+      ).toEqual([
+        ["export_Buildings.png", "export_Power.png"],
+        ["export_Plumbing.png"],
+      ]);
+    });
+
+    it("draws pipe contents into their own image only", () => {
+      exportOverlays([Overlay.Base, Overlay.Liquid, Overlay.Gas]);
+
+      expect(rendered.map((image) => image.contents)).toEqual([0, 1, 0]);
+      expect(liveContents.circles).toBe(0);
+    });
+
+    it("puts notes, shapes, then terrain in front in every image", () => {
+      exportOverlays([Overlay.Liquid, Overlay.Base, Overlay.Gas]);
+
+      // Port markers, the highest thing a building draws, are at 200.
+      const inFront = rendered.map((image) =>
+        image.zIndexes.filter((z) => z > 200),
+      );
+      expect(inFront).toEqual(
+        Array(3).fill([
+          DrawNotesOverlay.OVER_BUILDINGS_Z,
+          DrawPlanningOverlay.OVER_NOTES_Z,
+          DrawTerrainOverlay.OVER_PLANNING_Z,
+        ]),
+      );
+    });
+
+    it("draws Planning Tool shapes into every image", () => {
+      // shape 1 is the circle, which the fake graphics counts.
+      exportOverlays(
+        [Overlay.Base, Overlay.Power],
+        [{ x: 0, y: 0, shape: 1, color: 0 }],
+      );
+
+      expect(rendered.map((image) => image.contents)).toEqual([1, 1]);
+    });
+
+    it("draws grid lines only when asked, right over the background", () => {
+      exportOverlays([Overlay.Base]);
+      exportOverlays([Overlay.Base, Overlay.Power], [], true);
+
+      const aboveBackground = rendered[0].children[0].zIndex + 1;
+      expect(rendered.map((image) => image.gridZIndexes)).toEqual([
+        [],
+        [aboveBackground],
+        [aboveBackground],
+      ]);
+    });
+
+    it("keeps the background under background buildings and dig cells", () => {
+      exportOverlays([Overlay.Base]);
+
+      const background = rendered[0].children[0];
+      expect(background.zIndex).toBeLessThan(BlueprintItem.backwallDepth);
+      expect(background.zIndex).toBeLessThan(DrawDigOverlay.UNDER_BUILDINGS_Z);
     });
   });
 });

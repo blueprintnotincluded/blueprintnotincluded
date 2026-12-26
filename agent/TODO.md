@@ -137,8 +137,8 @@ defaults read from the export instead of kept by hand.
 
 **Site-side only:**
 
-- **Planning Tool shapes** in the client thumbnail, image export and server preview (known
-  gap, `lib/src/blueprint/CLAUDE.md` → terrain "Known gap"); only the live canvas draws them.
+- **Planning Tool shapes** in the server preview (known gap, `lib/src/blueprint/CLAUDE.md` →
+  terrain "Known gap"); the live canvas, client thumbnail and image export draw them.
 - **Pixel Pack colours** — `PixelPack { colorSettings }` (serialized colour list) could be
   drawn on the canvas instead of counted as "other stored settings".
 - **Third-party mod Keys** seen in the monorepo, all `Assembly_Type`-named and opaque today:
