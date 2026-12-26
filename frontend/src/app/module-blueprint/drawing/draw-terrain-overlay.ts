@@ -72,8 +72,9 @@ function prepare(feature: BniTerrainFeature): PreparedFeature {
 // not allocate.
 export class DrawTerrainOverlay {
   // For the containers that sort by zIndex (export, thumbnail): over the
-  // buildings and the notes (DrawNotesOverlay), the editor's stage order.
-  static readonly OVER_NOTES_Z = 1e6 + 1;
+  // buildings, the notes (DrawNotesOverlay) and the planning shapes
+  // (DrawPlanningOverlay), the editor's stage order.
+  static readonly OVER_PLANNING_Z = 1e6 + 2;
 
   private container: any;
   private graphics: any;
@@ -99,7 +100,7 @@ export class DrawTerrainOverlay {
     this.container.addChild(this.graphics);
     this.activeTileGraphics = drawPixi.getNewGraphics();
     this.container.addChild(this.activeTileGraphics);
-    this.container.zIndex = DrawTerrainOverlay.OVER_NOTES_Z;
+    this.container.zIndex = DrawTerrainOverlay.OVER_PLANNING_Z;
     parent.addChild(this.container);
   }
 

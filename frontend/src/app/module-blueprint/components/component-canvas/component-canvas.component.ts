@@ -1288,13 +1288,17 @@ export class ComponentCanvasComponent
 
     // World-note pins are saved content now, so the stored thumbnail should
     // show them too. This snapshot has its own scratch container (never the
-    // app stage), so the overlay must render into it explicitly. Both
-    // overlays carry the zIndex that gives the editor's order (buildings <
-    // notes < terrain).
+    // app stage), so the overlay must render into it explicitly. Notes,
+    // Planning Tool shapes and terrain each carry the zIndex that gives the
+    // editor's order (buildings < notes < shapes < terrain).
     new DrawTerrainOverlay(this.drawPixi, exportCamera.container).draw(
       clone.terrainFeatures,
       exportCamera,
       null,
+    );
+    new DrawPlanningOverlay(this.drawPixi, exportCamera.container).draw(
+      clone.planningToolShapes,
+      exportCamera,
     );
     new DrawNotesOverlay(this.drawPixi, exportCamera.container).draw(
       clone.worldNotes,
@@ -1396,14 +1400,18 @@ export class ComponentCanvasComponent
     // show them too — same reasoning as updateThumbnail(). One overlay
     // instance is reused across every selected overlay pass below: notes
     // don't change with the overlay, and DrawNotesOverlay already skips
-    // recomputing markers when the note array is unchanged. Both
-    // overlays carry the zIndex that gives the editor's order (buildings <
-    // notes < terrain).
+    // recomputing markers when the note array is unchanged. Notes,
+    // Planning Tool shapes and terrain each carry the zIndex that gives the
+    // editor's order (buildings < notes < shapes < terrain).
     const terrainOverlay = new DrawTerrainOverlay(
       this.drawPixi,
       exportCamera.container,
     );
     const notesOverlay = new DrawNotesOverlay(
+      this.drawPixi,
+      exportCamera.container,
+    );
+    const planningOverlay = new DrawPlanningOverlay(
       this.drawPixi,
       exportCamera.container,
     );
@@ -1441,6 +1449,7 @@ export class ComponentCanvasComponent
       });
 
       terrainOverlay.draw(clone.terrainFeatures, exportCamera, null);
+      planningOverlay.draw(clone.planningToolShapes, exportCamera);
       notesOverlay.draw(clone.worldNotes, exportCamera, null);
 
       // Same tie-break as the editor, whatever overlays came before.
