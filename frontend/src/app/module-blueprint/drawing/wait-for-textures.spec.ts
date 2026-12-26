@@ -1,0 +1,72 @@
+import { waitForTextures } from "./wait-for-textures";
+
+describe("waitForTextures", () => {
+  class FakeBaseTexture {
+    resource: any = { source: { complete: false }, _process: null };
+    private listeners: Record<string, () => void> = {};
+    constructor(public valid: boolean) {}
+    once(event: string, listener: () => void) {
+      this.listeners[event] = listener;
+    }
+    emit(event: "loaded" | "error") {
+      this.valid = event == "loaded";
+      this.listeners[event]();
+    }
+  }
+  const tree = (...textures: FakeBaseTexture[]) => ({
+    children: [
+      { children: textures.map((t) => ({ texture: { baseTexture: t } })) },
+    ],
+  });
+  const settled = async (promise: Promise<void> | null) => {
+    let done = false;
+    void promise!.then(() => (done = true));
+    await new Promise((resolve) => setTimeout(resolve));
+    return done;
+  };
+
+  it("has nothing to wait for when every image is in", () => {
+    expect(waitForTextures(tree(new FakeBaseTexture(true)))).toBeNull();
+  });
+
+  it("waits for every image, loaded or failed", async () => {
+    const [a, b] = [new FakeBaseTexture(false), new FakeBaseTexture(false)];
+    const wait = waitForTextures(tree(a, b));
+    a.emit("loaded");
+    expect(await settled(wait)).toBe(false);
+    b.emit("error");
+    expect(await settled(wait)).toBe(true);
+  });
+
+  it("waits for a loaded image to be decoded", async () => {
+    const texture = new FakeBaseTexture(true);
+    let decoded = () => {};
+    texture.resource._process = new Promise<void>((r) => (decoded = r));
+    const wait = waitForTextures(tree(texture));
+    expect(await settled(wait)).toBe(false);
+    decoded();
+    expect(await settled(wait)).toBe(true);
+  });
+
+  it("does not wait for an image that failed earlier", async () => {
+    const texture = new FakeBaseTexture(false);
+    texture.resource.source = { complete: true, naturalWidth: 0 };
+    expect(await settled(waitForTextures(tree(texture)))).toBe(true);
+  });
+
+  it("gives up on an image that never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      let done = false;
+      void waitForTextures(tree(new FakeBaseTexture(false)))!.then(
+        () => (done = true),
+      );
+      await vi.advanceTimersByTimeAsync(14000);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
