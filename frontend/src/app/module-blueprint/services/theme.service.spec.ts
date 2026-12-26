@@ -125,6 +125,36 @@ describe("ThemeService", () => {
       return rule?.style ?? null;
     };
 
+    // A custom set seeded from Asteroid keeps its pale yellow mark; without
+    // these it would get white labels on yellow and yellow stars on cream.
+    it("gives a pale mark dark labels and a readable colour on the tag", () => {
+      service.previewCustom({
+        mark: "#f6c453",
+        "mark-dim": "#a9832b",
+        tag: "#f3e9d2",
+        "tag-ink": "#1b1e2e",
+      });
+      const rule = customRule()!;
+      expect(rule.getPropertyValue("--bni-mark-ink")).toEqual("#14171b");
+      // mark-dim is the first choice, but here it is under 3:1 on the tag.
+      expect(rule.getPropertyValue("--bni-tag-mark")).toEqual("#1b1e2e");
+    });
+
+    it("leaves a mark that already carries white labels alone", () => {
+      service.previewCustom({ mark: "#ff6a13", tag: "#dfe4e8" });
+      const rule = customRule()!;
+      expect(rule.getPropertyValue("--bni-mark-ink")).toEqual("");
+      expect(rule.getPropertyValue("--bni-tag-mark")).toEqual("");
+    });
+
+    it("clears the derived roles when the next set does not need them", () => {
+      service.previewCustom({ mark: "#f6c453", tag: "#f3e9d2" });
+      service.previewCustom({ mark: "#1a9fff", tag: "#d6dde4" });
+      const rule = customRule()!;
+      expect(rule.getPropertyValue("--bni-mark-ink")).toEqual("");
+      expect(rule.getPropertyValue("--bni-tag-mark")).toEqual("");
+    });
+
     it("saves a custom palette: applies it, persists it, and PATCHes the colours", () => {
       const ok = service.saveCustom(
         { board: "#101010", mark: "#FF6A13" },

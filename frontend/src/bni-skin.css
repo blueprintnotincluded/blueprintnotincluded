@@ -706,12 +706,25 @@
   box-shadow: var(--bni-drop-sm);
 }
 
-.bni-skin a.p-button {
+/* an anchor styled as a button would take the link colour from the rule
+ * above; give it back its button's own text colour. Outlined ones are
+ * lettering on the board, so they take body ink, not the ink that sits on
+ * the mark. */
+.bni-skin a.p-button:not(.p-button-outlined) {
   color: var(--p-button-primary-color);
 }
 
-.bni-skin a.p-button:hover {
+.bni-skin a.p-button:not(.p-button-outlined):hover {
   color: var(--p-button-primary-hover-color);
+  text-decoration: none;
+}
+
+.bni-skin a.p-button.p-button-outlined {
+  color: var(--bni-body);
+}
+
+.bni-skin a.p-button.p-button-outlined:hover {
+  color: var(--bni-ink);
   text-decoration: none;
 }
 
@@ -1251,6 +1264,11 @@
  * with hairlines, no drop edge and the condensed face. The doubled :root
  * outranks the palette blocks above, which set --bni-outline on the same
  * element. */
+.bni-skin--editor .bni-nav-wordmark {
+  font-size: 21px;
+  letter-spacing: 0.045em;
+}
+
 :root:root .bni-skin.bni-skin--editor {
   --bni-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
   --bni-line-w: 1px;
