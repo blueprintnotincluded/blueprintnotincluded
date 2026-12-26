@@ -14,12 +14,14 @@ import { ScissorsTool } from "src/app/module-blueprint/common/tools/scissors-too
 import { DrawPixi } from "src/app/module-blueprint/drawing/draw-pixi";
 import {
   BlueprintItem,
+  BniPlanShape,
   CameraService,
   Overlay,
   Vector2,
 } from "../../../../../../lib/index";
 import { DrawNotesOverlay } from "src/app/module-blueprint/drawing/draw-notes-overlay";
 import { DrawTerrainOverlay } from "src/app/module-blueprint/drawing/draw-terrain-overlay";
+import { DrawPlanningOverlay } from "src/app/module-blueprint/drawing/draw-planning-overlay";
 import { DrawDigOverlay } from "src/app/module-blueprint/drawing/draw-dig-overlay";
 import { DigSelectionService } from "src/app/module-blueprint/services/dig-selection.service";
 import { KeyboardShortcutService } from "src/app/module-blueprint/services/keyboard-shortcut.service";
@@ -328,6 +330,9 @@ describe("ComponentCanvasComponent", () => {
       beginFill() {}
       endFill() {}
       drawRect() {}
+      drawRoundedRect() {}
+      drawPolygon() {}
+      lineStyle() {}
       drawCircle() {
         this.circles++;
       }
@@ -336,7 +341,10 @@ describe("ComponentCanvasComponent", () => {
       }
     }
 
-    const exportOverlays = (selectedOverlays: Overlay[]) => {
+    const exportOverlays = (
+      selectedOverlays: Overlay[],
+      planningToolShapes: BniPlanShape[] = [],
+    ) => {
       let styledFor: Overlay | null = null;
       let drawnOn: Overlay = Overlay.None;
       const item: any = {
@@ -356,6 +364,7 @@ describe("ComponentCanvasComponent", () => {
         digCommands: [],
         terrainFeatures: [],
         worldNotes: [],
+        planningToolShapes,
         getBoundingBox: () => [new Vector2(0, 1), new Vector2(1, 0)],
       } as any);
 
@@ -418,7 +427,7 @@ describe("ComponentCanvasComponent", () => {
       expect(liveContents.circles).toBe(0);
     });
 
-    it("puts notes, then terrain, in front in every image", () => {
+    it("puts notes, shapes, then terrain in front in every image", () => {
       exportOverlays([Overlay.Liquid, Overlay.Base, Overlay.Gas]);
 
       // Port markers, the highest thing a building draws, are at 200.
@@ -428,9 +437,20 @@ describe("ComponentCanvasComponent", () => {
       expect(inFront).toEqual(
         Array(3).fill([
           DrawNotesOverlay.OVER_BUILDINGS_Z,
-          DrawTerrainOverlay.OVER_NOTES_Z,
+          DrawPlanningOverlay.OVER_NOTES_Z,
+          DrawTerrainOverlay.OVER_PLANNING_Z,
         ]),
       );
+    });
+
+    it("draws Planning Tool shapes into every image", () => {
+      // shape 1 is the circle, which the fake graphics counts.
+      exportOverlays(
+        [Overlay.Base, Overlay.Power],
+        [{ x: 0, y: 0, shape: 1, color: 0 }],
+      );
+
+      expect(rendered.map((image) => image.contents)).toEqual([1, 1]);
     });
 
     it("keeps the background under background buildings and dig cells", () => {
