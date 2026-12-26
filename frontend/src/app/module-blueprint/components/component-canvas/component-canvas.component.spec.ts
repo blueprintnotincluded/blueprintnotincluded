@@ -18,6 +18,8 @@ import {
   Overlay,
   Vector2,
 } from "../../../../../../lib/index";
+import { DrawNotesOverlay } from "src/app/module-blueprint/drawing/draw-notes-overlay";
+import { DrawTerrainOverlay } from "src/app/module-blueprint/drawing/draw-terrain-overlay";
 import { DrawDigOverlay } from "src/app/module-blueprint/drawing/draw-dig-overlay";
 import { DigSelectionService } from "src/app/module-blueprint/services/dig-selection.service";
 import { KeyboardShortcutService } from "src/app/module-blueprint/services/keyboard-shortcut.service";
@@ -312,6 +314,7 @@ describe("ComponentCanvasComponent", () => {
       children: any[];
       itemStyledFor: Overlay | null;
       contents: number;
+      zIndexes: number[];
     }[];
     let liveContents: any;
 
@@ -371,6 +374,7 @@ describe("ComponentCanvasComponent", () => {
               (sum, child) => sum + (child.circles ?? 0),
               0,
             ),
+            zIndexes: container.children.map((c) => c.zIndex),
           }),
         extract: { canvas: () => ({ toBlob: () => {} }) },
       };
@@ -412,6 +416,21 @@ describe("ComponentCanvasComponent", () => {
 
       expect(rendered.map((image) => image.contents)).toEqual([0, 1, 0]);
       expect(liveContents.circles).toBe(0);
+    });
+
+    it("puts notes, then terrain, in front in every image", () => {
+      exportOverlays([Overlay.Liquid, Overlay.Base, Overlay.Gas]);
+
+      // Port markers, the highest thing a building draws, are at 200.
+      const inFront = rendered.map((image) =>
+        image.zIndexes.filter((z) => z > 200).sort((a, b) => a - b),
+      );
+      expect(inFront).toEqual(
+        Array(3).fill([
+          DrawNotesOverlay.OVER_BUILDINGS_Z,
+          DrawTerrainOverlay.OVER_NOTES_Z,
+        ]),
+      );
     });
 
     it("keeps the background under background buildings and dig cells", () => {

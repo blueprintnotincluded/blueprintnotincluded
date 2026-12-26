@@ -49,6 +49,10 @@ function markerTexture(drawPixi: DrawPixi, name: MarkerName): any {
 // pooled, per-frame-scaled marker sprites (create-once, mutate-per-frame —
 // the same pattern as DrawMiniUi / the scissors-tool cursor).
 export class DrawNotesOverlay {
+  // The export and thumbnail containers sort by zIndex, unlike the editor's
+  // stage: over the buildings and their ports (at most 200), as in the editor.
+  static readonly OVER_BUILDINGS_Z = 1e6;
+
   private container: any;
   private graphics: any;
   private sprites: any[] = [];
@@ -69,6 +73,7 @@ export class DrawNotesOverlay {
     this.container.addChild(this.graphics);
     // Added after the room overlay/blueprint items, so notes sit on top of
     // everything (the game's front-most layer — in front of buildings).
+    this.container.zIndex = DrawNotesOverlay.OVER_BUILDINGS_Z;
     parent.addChild(this.container);
   }
 

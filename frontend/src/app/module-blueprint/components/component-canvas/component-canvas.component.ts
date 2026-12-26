@@ -1288,9 +1288,9 @@ export class ComponentCanvasComponent
 
     // World-note pins are saved content now, so the stored thumbnail should
     // show them too. This snapshot has its own scratch container (never the
-    // app stage), so the overlay must render into it explicitly. Terrain is
-    // added first so it draws below the notes, matching the server preview
-    // worker's z-order (buildings < terrain < notes).
+    // app stage), so the overlay must render into it explicitly. Both
+    // overlays carry the zIndex that gives the editor's order (buildings <
+    // notes < terrain).
     new DrawTerrainOverlay(this.drawPixi, exportCamera.container).draw(
       clone.terrainFeatures,
       exportCamera,
@@ -1396,9 +1396,9 @@ export class ComponentCanvasComponent
     // show them too — same reasoning as updateThumbnail(). One overlay
     // instance is reused across every selected overlay pass below: notes
     // don't change with the overlay, and DrawNotesOverlay already skips
-    // recomputing markers when the note array is unchanged. Terrain is
-    // constructed (and added to the container) first so it draws below the
-    // notes, matching the server preview worker's z-order.
+    // recomputing markers when the note array is unchanged. Both
+    // overlays carry the zIndex that gives the editor's order (buildings <
+    // notes < terrain).
     const terrainOverlay = new DrawTerrainOverlay(
       this.drawPixi,
       exportCamera.container,
