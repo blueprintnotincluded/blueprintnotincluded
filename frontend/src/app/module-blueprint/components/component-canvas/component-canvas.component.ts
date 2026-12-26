@@ -31,6 +31,9 @@ import {
   BniTerrainFeature,
   expandBoundsForRocketInterior,
   placeRocketInterior,
+  PixiUtil,
+  ZIndex,
+  stableSortChildren,
   versionedAssetUrl,
 } from "../../../../../../lib/index";
 
@@ -1360,8 +1363,21 @@ export class ComponentCanvasComponent
     exportCamera.container = new PIXI.Container();
     exportCamera.container.sortableChildren = true;
 
+    // Under everything else: background buildings and dig cells have a
+    // negative zIndex, and a background left at 0 would cover them.
     const graphics = new PIXI.Graphics();
+    graphics.zIndex = DrawRocketInterior.BACKDROP_Z;
     exportCamera.container.addChild(graphics);
+
+    // Pipe contents are painted on a graphics shared by all the pipes, which
+    // for the editor belongs to the live canvas. The export brings its own, at
+    // the same depth, so they land in the image.
+    const pipeContents = new PIXI.Graphics();
+    pipeContents.zIndex = ZIndex.LiquidConduits + 100 + 1;
+    exportCamera.container.addChild(pipeContents);
+    const exportPixi: PixiUtil = Object.create(this.drawPixi, {
+      getUtilityGraphicsFront: { value: () => pipeContents },
+    });
 
     // TODO color in parameter
     // With a rocket interior the star field is the background instead.
@@ -1414,13 +1430,21 @@ export class ComponentCanvasComponent
       );
       digOverlay.draw(clone.digCommands, exportCamera);
 
-      clone.blueprintItems.map((item) => {
+      // An item restyles itself (opacity, depth) only when told the overlay
+      // changed. The editor does that from its camera subscription; without
+      // it every image would keep the look of the first one.
+      pipeContents.clear();
+      clone.blueprintItems.forEach((item) => {
+        item.cameraChanged(exportCamera);
         item.updateTileables(clone);
-        item.drawPixi(exportCamera, this.drawPixi);
+        item.drawPixi(exportCamera, exportPixi);
       });
 
       terrainOverlay.draw(clone.terrainFeatures, exportCamera, null);
       notesOverlay.draw(clone.worldNotes, exportCamera, null);
+
+      // Same tie-break as the editor, whatever overlays came before.
+      stableSortChildren(exportCamera.container);
 
       const brt = new PIXI.BaseRenderTexture({
         width: sizeInPixels.x,
