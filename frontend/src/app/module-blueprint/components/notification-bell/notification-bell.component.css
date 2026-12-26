@@ -20,7 +20,7 @@
   padding: 0 3px;
   border-radius: 8px;
   background: var(--bni-accent, #579bf8);
-  color: #fff;
+  color: var(--bni-mark-ink, #fff);
   font-size: 10px;
   font-weight: 700;
   line-height: 16px;

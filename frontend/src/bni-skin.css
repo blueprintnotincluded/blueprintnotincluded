@@ -15,11 +15,15 @@
  *   - one board colour; the ONI art supplies all the colour that matters
  *   - specimens are MOUNTED: margin inside the card, hairline rule, never bled
  *   - one interaction mark per theme; brass means withheld/flagged
- *   - flat and square; depth is board -> mount -> tag, not shadow
+ *   - rounded and outlined: every mount, button and chip carries one dark
+ *     outline and sits on a hard drop edge, like the game's own windows.
+ *     Depth is board -> mount -> tag plus that edge, never a soft shadow
  *   - the tag is the only light surface on the board, and it stays small
  *
  * Everything is scoped under .bni-skin so the editor and auth pages keep the
- * stock PrimeNG look. PrimeNG components inside the skin are restyled by
+ * stock PrimeNG look. The two pieces of the editor that wear the skin for its
+ * palette (the build menu and the menubar) add .bni-skin--editor, which keeps
+ * them flat, square and in the condensed face: see the end of this file. PrimeNG components inside the skin are restyled by
  * overriding their --p-* design tokens rather than fighting internals.
  */
 
@@ -62,6 +66,29 @@
   --bni-chip-hi: #4a5260;
   --bni-board-light: rgba(180, 215, 255, 0.05);
 
+  /* ---- palette: derived roles ----
+   * A palette may set these; left alone they follow the tokens above, so the
+   * custom theme (hex source tokens only) needs none of them.
+   *   mark-ink  text on a mark-coloured fill (a pale mark needs dark text)
+   *   link      text links
+   *   pop       the wordmark's middle word and panel title bars
+   *   tag-mark  the mark as it appears ON the tag (stars, title hover)
+   *   outline   the one dark line around every mount, button and chip */
+  --bni-mark-ink: #ffffff;
+  --bni-link: var(--bni-mark-hi);
+  --bni-pop: var(--bni-mark);
+  --bni-pop-ink: var(--bni-mark-ink);
+  --bni-tag-mark: var(--bni-mark);
+  --bni-outline: color-mix(in srgb, var(--bni-board-deep) 45%, #000);
+
+  /* ---- structure (not a palette choice) ---- */
+  --bni-line-w: 2px;
+  --bni-radius: 14px;
+  --bni-radius-sm: 9px;
+  --bni-radius-pill: 999px;
+  --bni-drop: 0 4px 0 var(--bni-outline);
+  --bni-drop-sm: 0 3px 0 var(--bni-outline);
+
   /* legacy aliases — templates and older component CSS still reference these */
   --bni-bg: var(--bni-board);
   --bni-float: var(--bni-board);
@@ -88,12 +115,12 @@
   --bni-thumbgrid: rgba(255, 255, 255, 0.3);
 
   /* ---- typography ----
-   * Two faces, both already self-hosted with the cyrillic/greek/vietnamese
-   * subsets the site's ru/zh/ko builds need. Big Shoulders is promoted from
-   * wordmark-only to the board's display voice: it is the lettering on a
-   * specimen tag. IBM Plex Sans carries everything that must survive
-   * translation. */
-  --bni-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+   * Two faces, both self-hosted. Grandstander is the display voice: a rounded
+   * cartoon face, because the game is a cartoon. It has latin, latin-ext and
+   * vietnamese only, like the face it replaced, so a Cyrillic, Greek or CJK
+   * heading falls through to IBM Plex Sans, which carries everything that
+   * must survive translation. */
+  --bni-display: "Grandstander", "IBM Plex Sans", "Helvetica Neue", sans-serif;
   --p-font-family: "IBM Plex Sans", "Helvetica Neue", sans-serif;
 
   /* z-index scale — every page-level layer sits on this ladder. PrimeNG
@@ -104,12 +131,12 @@
 
   /* ---- PrimeNG token remap ---- */
   --p-border-radius-none: 0;
-  --p-border-radius-xs: 0;
-  --p-border-radius-sm: 0;
-  --p-border-radius-md: 0;
-  --p-border-radius-lg: 0;
-  --p-border-radius-xl: 0;
-  --p-content-border-radius: 0;
+  --p-border-radius-xs: var(--bni-radius-sm);
+  --p-border-radius-sm: var(--bni-radius-sm);
+  --p-border-radius-md: var(--bni-radius-sm);
+  --p-border-radius-lg: var(--bni-radius);
+  --p-border-radius-xl: var(--bni-radius);
+  --p-content-border-radius: var(--bni-radius-sm);
   --p-text-color: var(--bni-body);
   --p-text-muted-color: var(--bni-muted);
   --p-content-background: var(--bni-mount);
@@ -117,7 +144,7 @@
   --p-content-hover-background: var(--bni-mount-hi);
   --p-content-hover-color: var(--bni-ink);
   --p-primary-color: var(--bni-mark);
-  --p-primary-contrast-color: #ffffff;
+  --p-primary-contrast-color: var(--bni-mark-ink);
   --p-primary-hover-color: var(--bni-mark-hi);
   --p-focus-ring-color: var(--bni-mark-hi);
 
@@ -150,17 +177,17 @@
   --p-select-option-focus-background: var(--bni-chip);
   --p-select-option-focus-color: var(--bni-ink);
   --p-select-option-selected-background: var(--bni-mark);
-  --p-select-option-selected-color: #ffffff;
+  --p-select-option-selected-color: var(--bni-mark-ink);
   --p-select-option-selected-focus-background: var(--bni-mark-hi);
-  --p-select-option-selected-focus-color: #ffffff;
+  --p-select-option-selected-focus-color: var(--bni-mark-ink);
 
   /* buttons */
   --p-button-primary-background: var(--bni-mark);
   --p-button-primary-border-color: var(--bni-mark);
-  --p-button-primary-color: #ffffff;
+  --p-button-primary-color: var(--bni-mark-ink);
   --p-button-primary-hover-background: var(--bni-mark-hi);
   --p-button-primary-hover-border-color: var(--bni-mark-hi);
-  --p-button-primary-hover-color: #ffffff;
+  --p-button-primary-hover-color: var(--bni-mark-ink);
   --p-button-primary-active-background: var(--bni-mark-hi);
   --p-button-primary-active-border-color: var(--bni-mark-hi);
   --p-button-secondary-background: transparent;
@@ -193,7 +220,7 @@
     var(--bni-danger) 55%,
     white
   );
-  --p-button-text-primary-color: var(--bni-mark-hi);
+  --p-button-text-primary-color: var(--bni-link);
   --p-button-text-primary-hover-background: var(--bni-mark-tint);
   --p-button-text-secondary-color: var(--bni-muted);
   --p-button-text-secondary-hover-background: var(--bni-mount-hi);
@@ -212,6 +239,7 @@
   --p-menubar-background: var(--bni-board-deep);
   --p-menubar-border-color: transparent;
   --p-menubar-border-radius: 0;
+  --p-dialog-border-radius: var(--bni-radius);
   --p-menubar-color: var(--bni-body);
   --p-menubar-item-color: var(--bni-body);
   --p-menubar-item-focus-background: var(--bni-mount-hi);
@@ -240,11 +268,56 @@
 
 /* ============================================================================
  * THEMES. Selectable palettes for the discover skin, applied by ThemeService
- * setting data-palette on <html>. The default block above IS the "steam" theme,
- * so it needs no block of its own. Each block overrides only the source tokens;
+ * setting data-palette on <html>. The block above IS the "steam" theme, so it
+ * needs no block of its own; it is also what a custom theme's missing colours
+ * fall back to, which is why the default palette ("asteroid") is a block here
+ * and not a rewrite of that one. Each block overrides only the source tokens;
  * every component derives from those, so nothing else needs to know the theme
  * changed. Adding a theme = one block here + one id in lib/src/theme.
  * ========================================================================== */
+
+/* Asteroid: the default for anyone who has not chosen. The game's own window
+ * colours: indigo rock, cream lettering, a yellow go button, cyan links and
+ * pink title bars. The mark is pale, so text on it is dark (--bni-mark-ink),
+ * and on the cream tag the mark is the deep pink (--bni-tag-mark): yellow on
+ * cream cannot be read. The editor's pieces are left out: with the default
+ * palette the editor looks as it always has (the block above). */
+:root[data-palette="asteroid"] .bni-skin:not(.bni-skin--editor) {
+  --bni-board: #262a40;
+  --bni-board-deep: #1b1e2e;
+  --bni-mount: #343a56;
+  --bni-mount-hi: #3e4567;
+  --bni-inset: #171a29;
+  --bni-rule: #4a5174;
+  --bni-rule-hi: #5e668e;
+  --bni-tag: #f3e9d2;
+  --bni-tag-hi: #fff6e3;
+  --bni-tag-ink: #1b1e2e;
+  --bni-tag-ink-2: #5a5f7a;
+  --bni-ink: #fff6e3;
+  --bni-body: #e2ddd0;
+  --bni-muted: #b9c0da;
+  --bni-faint: #959dc0;
+  --bni-mark: #f6c453;
+  --bni-mark-hi: #ffd97a;
+  --bni-mark-dim: #a9832b;
+  --bni-mark-glow: rgba(246, 196, 83, 0.35);
+  --bni-mark-tint: rgba(246, 196, 83, 0.12);
+  --bni-brass: #f29b5c;
+  --bni-brass-tint: rgba(242, 155, 92, 0.16);
+  --bni-danger: #e8705f;
+  --bni-chip: #454c6e;
+  --bni-chip-hi: #525a80;
+  --bni-thumbbg: #7d8590;
+  --bni-thumbgrid: rgba(255, 255, 255, 0.3);
+  --bni-board-light: rgba(190, 200, 255, 0.06);
+  --bni-mark-ink: #1b1e2e;
+  --bni-link: #7fddee;
+  --bni-pop: #f27fa5;
+  --bni-pop-ink: #1b1e2e;
+  --bni-tag-mark: #b8456f;
+  --bni-outline: #12141f;
+}
 
 /* Sample Board: the warm original — charcoal board, bone tag, china-pencil red.
  * Kept as a choice because it reads as physical in a way the cool palettes do
@@ -319,6 +392,8 @@
   --bni-thumbbg: #cfc8b8;
   --bni-thumbgrid: rgba(40, 32, 20, 0.18);
   --bni-board-light: rgba(255, 255, 255, 0.5);
+  /* on paper the outline is ink, not a darker board */
+  --bni-outline: #2a2621;
   --p-inputtext-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
@@ -457,12 +532,12 @@
 }
 
 .bni-skin a {
-  color: var(--bni-mark-hi);
+  color: var(--bni-link);
   text-decoration: none;
 }
 
 .bni-skin a:hover {
-  color: var(--bni-mark-hi);
+  color: var(--bni-link);
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
@@ -496,8 +571,8 @@
 .bni-nav-wordmark {
   font-family: var(--bni-display);
   font-weight: 800;
-  font-size: 21px;
-  letter-spacing: 0.045em;
+  font-size: 20px;
+  letter-spacing: 0;
   line-height: 1;
   color: var(--bni-ink);
   white-space: nowrap;
@@ -505,7 +580,7 @@
 
 .bni-nav-not {
   font-style: normal;
-  color: var(--bni-mark);
+  color: var(--bni-pop);
 }
 
 @media (max-width: 900px) {
@@ -519,8 +594,8 @@
 .bni-skin h2,
 .bni-skin h3 {
   font-family: var(--bni-display);
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-weight: 800;
+  letter-spacing: 0;
   text-transform: none;
   color: var(--bni-ink);
 }
@@ -532,7 +607,7 @@
 .bni-skin .p-inputtext,
 .bni-skin .p-textarea,
 .bni-skin .p-select {
-  border-radius: 0;
+  border-radius: var(--bni-radius-sm);
 }
 
 /* ---- buttons ---- */
@@ -546,22 +621,38 @@
   letter-spacing: 0.01em;
   text-transform: none;
   padding: 8px 16px;
-  border-radius: 0;
+  border-radius: var(--bni-radius-sm);
   cursor: pointer;
   color: var(--bni-body);
-  background: transparent;
-  border: 1px solid var(--bni-rule-hi);
-  box-shadow: none;
+  background: var(--bni-mount);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  box-shadow: var(--bni-drop-sm);
   transition:
     background-color 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease;
+    color 0.14s ease,
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
 }
 
 .bni-btn:hover:not(:disabled) {
   background: var(--bni-mount-hi);
-  border-color: var(--bni-mark-dim);
-  color: var(--bni-mark-hi);
+  color: var(--bni-ink);
+}
+
+/* a button is a key: it sits on its drop edge and goes down when pressed */
+.bni-btn:active:not(:disabled),
+.bni-skin:not(.bni-skin--editor)
+  .p-button:not(.p-button-text):not(.p-button-link):active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bni-outline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bni-btn:active:not(:disabled),
+  .bni-skin:not(.bni-skin--editor)
+    .p-button:not(.p-button-text):not(.p-button-link):active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .bni-btn:disabled {
@@ -570,15 +661,13 @@
 }
 
 .bni-btn--primary {
-  color: #fff;
+  color: var(--bni-mark-ink);
   background: var(--bni-mark);
-  border-color: var(--bni-mark);
 }
 
 .bni-btn--primary:hover:not(:disabled) {
   background: var(--bni-mark-hi);
-  border-color: var(--bni-mark-hi);
-  color: #fff;
+  color: var(--bni-mark-ink);
 }
 
 .bni-skin a.bni-btn,
@@ -588,12 +677,12 @@
 }
 
 .bni-skin a.bni-btn:hover {
-  color: var(--bni-mark-hi);
+  color: var(--bni-ink);
 }
 
 .bni-skin a.bni-btn--primary,
 .bni-skin a.bni-btn--primary:hover {
-  color: #fff;
+  color: var(--bni-mark-ink);
 }
 
 .bni-skin .p-button {
@@ -601,8 +690,20 @@
   font-weight: 600;
   letter-spacing: 0.01em;
   text-transform: none;
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: var(--bni-radius-sm);
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
+}
+
+/* filled and outlined buttons get the outline and the drop edge; a text or
+ * link button is lettering on the board and gets neither */
+.bni-skin:not(.bni-skin--editor)
+  .p-button:not(.p-button-text):not(.p-button-link) {
+  border: var(--bni-line-w) solid var(--bni-outline);
+  box-shadow: var(--bni-drop-sm);
 }
 
 .bni-skin a.p-button {
@@ -618,35 +719,39 @@
 .bni-chip {
   display: inline-block;
   font-family: var(--p-font-family);
-  font-weight: 500;
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0;
   text-transform: none;
-  padding: 2px 8px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--bni-muted);
-  border: 1px solid var(--bni-rule);
+  padding: 2px 10px;
+  border-radius: var(--bni-radius-pill);
+  background: var(--bni-chip);
+  color: var(--bni-body);
+  border: var(--bni-line-w) solid var(--bni-outline);
   text-decoration: none;
 }
 
 .bni-skin a.bni-chip {
-  color: var(--bni-muted);
+  color: var(--bni-body);
 }
 
 .bni-skin a.bni-chip:hover {
-  background: var(--bni-chip);
-  border-color: var(--bni-rule-hi);
+  background: var(--bni-chip-hi);
   color: var(--bni-ink);
   text-decoration: none;
 }
 
-.bni-chip--dlc,
-.bni-chip--mod,
-.bni-chip--modded,
-.bni-chip--room,
-.bni-chip--cat {
-  background: transparent;
+/* the category is the sticker: the tag's own stock, a touch off level */
+.bni-chip--cat,
+.bni-skin a.bni-chip--cat {
+  background: var(--bni-tag);
+  color: var(--bni-tag-ink);
+  transform: rotate(-1.5deg);
+}
+
+.bni-skin a.bni-chip--cat:hover {
+  background: var(--bni-tag-hi);
+  color: var(--bni-tag-ink);
 }
 
 .bni-chip--ghost,
@@ -678,7 +783,7 @@
 .bni-chip--draft {
   background: var(--bni-brass-tint);
   color: var(--bni-brass);
-  border: 1px dashed var(--bni-brass);
+  border: var(--bni-line-w) dashed var(--bni-brass);
 }
 
 /* ---- publish nudge ---- */
@@ -688,8 +793,8 @@
   gap: 8px;
   margin: 0 0 14px;
   padding: 10px 14px;
-  border: 1px dashed var(--bni-brass);
-  border-radius: 0;
+  border: var(--bni-line-w) dashed var(--bni-brass);
+  border-radius: var(--bni-radius-sm);
   color: var(--bni-brass);
   font-weight: 600;
 }
@@ -707,9 +812,9 @@
 .bni-panel {
   position: relative;
   background: var(--bni-mount);
-  border: 1px solid var(--bni-rule);
-  border-radius: 0;
-  box-shadow: none;
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
 }
 
 .bni-rivets::before {
@@ -725,24 +830,34 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--bni-rule);
+  border: var(--bni-line-w) solid var(--bni-outline);
   background: var(--bni-mount);
-  border-radius: 0;
-  box-shadow: none;
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
   overflow: hidden;
   transition:
     background-color 0.16s ease,
-    border-color 0.16s ease;
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
+/* picking a specimen out of the tray: it lifts off its drop edge */
 .bni-card:hover:not(.bni-skel):not(.no-results-card) {
   background: var(--bni-mount-hi);
-  border-color: var(--bni-mark);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--bni-outline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bni-card:hover:not(.bni-skel):not(.no-results-card) {
+    transform: none;
+    box-shadow: var(--bni-drop);
+  }
 }
 
 /* a flagged specimen: brass dashed edge, faint hatch across the mount */
 .bni-card--draft {
-  border: 1px dashed var(--bni-brass);
+  border: var(--bni-line-w) dashed var(--bni-brass);
   background:
     repeating-linear-gradient(
       -45deg,
@@ -769,9 +884,9 @@
   margin: 10px 10px 0;
   aspect-ratio: 16 / 10;
   background-color: var(--bni-thumbbg);
-  border: 1px solid var(--bni-rule);
-  outline: 1px solid rgba(0, 0, 0, 0.25);
-  outline-offset: -2px;
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius-sm);
+  overflow: hidden;
 }
 
 .bni-card__thumb img {
@@ -785,10 +900,10 @@
 /* the card title lives ON the tag, so it takes tag ink, not board ink */
 .bni-card__title {
   font-family: var(--bni-display);
-  font-weight: 700;
-  font-size: 19px;
-  letter-spacing: 0.005em;
-  line-height: 1.1;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0;
+  line-height: 1.15;
   transition: color 0.14s ease;
 }
 
@@ -800,7 +915,7 @@
 .bni-skin a.bni-card__title:hover,
 .bni-skin .bni-card__title a:hover,
 .bni-card:hover a.bni-card__title {
-  color: var(--bni-mark);
+  color: var(--bni-tag-mark);
   text-decoration: none;
 }
 
@@ -810,7 +925,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 0;
+  border-radius: var(--bni-radius-pill);
   cursor: pointer;
   font-family: var(--p-font-family);
   font-weight: 600;
@@ -852,7 +967,7 @@
 }
 
 .bni-skin a.bni-icon-link:hover {
-  color: var(--bni-mark-hi);
+  color: var(--bni-link);
   text-decoration: none;
 }
 
@@ -892,13 +1007,13 @@
 .bni-tab {
   font-family: var(--bni-display);
   font-weight: 700;
-  font-size: 17px;
-  letter-spacing: 0.03em;
+  font-size: 16px;
+  letter-spacing: 0;
   text-transform: none;
   padding: 3px 2px 7px;
   cursor: pointer;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   color: var(--bni-muted);
   background: transparent;
   box-shadow: none;
@@ -934,7 +1049,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  height: 2px;
+  height: 3px;
+  border-radius: var(--bni-radius-pill);
   /* scaled to the active tab's width by the directive */
   width: 1px;
   transform-origin: 0 0;
@@ -964,12 +1080,12 @@
   margin: 0 0 5px;
   padding: 0 8px 4px;
   font-family: var(--p-font-family);
-  font-size: 10.5px;
+  font-family: var(--bni-display);
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--bni-faint);
-  border-bottom: 1px solid var(--bni-rule);
+  letter-spacing: 0;
+  color: var(--bni-muted);
+  border-bottom: var(--bni-line-w) dashed var(--bni-rule);
 }
 
 .bni-facet {
@@ -984,6 +1100,7 @@
   text-align: left;
   cursor: pointer;
   border: none;
+  border-radius: var(--bni-radius-sm);
   background: transparent;
   color: var(--bni-body);
   transition:
@@ -995,10 +1112,15 @@
   color: var(--bni-ink);
 }
 
+/* the chosen row is a tag laid on the rail */
 .bni-facet.active {
-  background: var(--bni-mount);
-  color: var(--bni-ink);
-  box-shadow: inset 2px 0 0 var(--bni-mark);
+  background: var(--bni-tag);
+  color: var(--bni-tag-ink);
+  font-weight: 600;
+}
+
+.bni-facet.active .bni-facet-count {
+  color: var(--bni-tag-ink-2);
 }
 
 /* brass = withheld: "hide this pack" is set aside, not destroyed */
@@ -1007,9 +1129,9 @@
 }
 
 .bni-facet--exclude.active {
-  background: var(--bni-mount);
+  background: var(--bni-brass-tint);
   color: var(--bni-ink);
-  box-shadow: inset 2px 0 0 var(--bni-brass);
+  font-weight: 600;
 }
 
 .bni-facet-count {
@@ -1046,6 +1168,13 @@
   align-items: center;
   gap: 1px;
   color: var(--bni-mark);
+}
+
+/* on the tag the mark takes its tag form: a pale mark cannot be read there.
+ * Here and not in the card's stylesheet, because the stars are another
+ * component's element. */
+.card-title-row .bni-stars {
+  color: var(--bni-tag-mark);
 }
 
 .bni-stars__empty {
@@ -1093,7 +1222,7 @@
 .bni-skel__bar {
   height: 15px;
   width: 70%;
-  border-radius: 0;
+  border-radius: var(--bni-radius-pill);
   background: var(--bni-chip);
 }
 
@@ -1106,7 +1235,7 @@
 .bni-skel__chip {
   height: 16px;
   width: 64px;
-  border-radius: 0;
+  border-radius: var(--bni-radius-pill);
   background: var(--bni-inset);
 }
 
@@ -1114,4 +1243,21 @@
   .bni-skel {
     animation: none;
   }
+}
+
+/* ---- the editor's pieces ----
+ * The build menu and the menubar wear the skin so they follow the palette, but
+ * the editor is an app with its own dense layout: it stays flat and square,
+ * with hairlines, no drop edge and the condensed face. The doubled :root
+ * outranks the palette blocks above, which set --bni-outline on the same
+ * element. */
+:root:root .bni-skin.bni-skin--editor {
+  --bni-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --bni-line-w: 1px;
+  --bni-radius: 0;
+  --bni-radius-sm: 0;
+  --bni-radius-pill: 0;
+  --bni-drop: none;
+  --bni-drop-sm: none;
+  --bni-outline: var(--bni-rule);
 }

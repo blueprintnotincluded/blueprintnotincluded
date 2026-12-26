@@ -22,9 +22,9 @@
   padding: 7px 9px 8px;
   background: var(--bni-tag);
   color: var(--bni-tag-ink);
-  /* torn-edge shorthand: a hairline darker rule along the bottom so the stock
-   * reads as a physical strip rather than a filled box */
-  border-bottom: 1px solid rgba(27, 24, 19, 0.18);
+  /* a sticker label: outlined like everything else on the board */
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius-sm);
 }
 
 .bni-card:hover .card-title-row {
@@ -87,7 +87,7 @@
   gap: 6px 14px;
   margin-top: 9px;
   padding-top: 8px;
-  border-top: 1px solid var(--bni-rule);
+  border-top: var(--bni-line-w) dashed var(--bni-rule);
 }
 
 /* skeleton cards: no tag stock, just the mount breathing */

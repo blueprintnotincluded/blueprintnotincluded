@@ -65,9 +65,15 @@ export class ThemeService {
   /** The prefab palettes; the custom option is rendered separately by the UI. */
   readonly themes: ThemeOption[] = [
     {
+      id: "asteroid",
+      label: "Asteroid",
+      note: "Indigo rock, cream lettering and a yellow go button. The default.",
+      swatch: ["#262a40", "#f3e9d2", "#f6c453"],
+    },
+    {
       id: "steam",
       label: "Workshop",
-      note: "Cool near-black with a signal blue. The default.",
+      note: "Cool near-black with a signal blue.",
       swatch: ["#1b1d21", "#d6dde4", "#1a9fff"],
     },
     {

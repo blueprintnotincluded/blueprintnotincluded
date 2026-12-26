@@ -35,6 +35,20 @@ them from saves and forks and no longer offering an uploaded file that holds the
 - **Bridges overlapping bridges** is taken from the editor's original rule and from the
   stored blueprints, not from a game we ran.
 
+## Playful skin (2026-12-26)
+
+Shipped: the discover pages (browse, blueprint details, profile, mods, their dialogs) are
+rounded and outlined with a hard drop edge, headings are set in Grandstander, and a new
+palette, "Asteroid", is the default for anyone who has not chosen one. The other palettes
+keep their colours and take the new shapes. The editor is unchanged: its build menu and
+menubar opt out with `.bni-skin--editor` (`frontend/src/bni-skin.css`).
+
+- **Not done, from the same review** (functional, not style): a larger preview with zoom
+  on the details page, a clearer order for its actions and a reason on the ones a
+  logged-out visitor cannot use, relative dates and ratings on cards, the "Open a
+  blueprint" box moved out of the top of Discover, a horizontal scroller for "You might
+  also like" that is not the native scrollbar, per-category sticker colours.
+
 ## UX polish (2026-10-24) — shipped on `ux-polish`, follow-ups in `specs/`
 
 Shipped: the details page spec sheet ("What's inside": footprint, per-building counts,

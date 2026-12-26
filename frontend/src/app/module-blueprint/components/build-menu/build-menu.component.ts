@@ -50,7 +50,7 @@ interface BuildMenuTip {
   styleUrls: ["./build-menu.component.css"],
   // Sample Board tokens: the editor is still stock PrimeNG, and new work on
   // it converges on the skin (DESIGN.md, "unmigrated surfaces").
-  host: { class: "bni-skin" },
+  host: { class: "bni-skin bni-skin--editor" },
   standalone: false,
 })
 export class BuildMenuComponent implements OnInit, OnDestroy {

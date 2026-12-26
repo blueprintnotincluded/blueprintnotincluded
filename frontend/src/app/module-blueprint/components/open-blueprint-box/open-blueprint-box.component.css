@@ -9,7 +9,8 @@
   margin-bottom: 20px;
   padding: 12px 14px 10px;
   background: var(--bni-inset);
-  border: 1px dashed var(--bni-rule-hi);
+  border: var(--bni-line-w) dashed var(--bni-rule-hi);
+  border-radius: var(--bni-radius);
   transition: border-color 120ms ease;
 }
 
@@ -21,10 +22,9 @@
 .open-box__label {
   display: block;
   margin-bottom: 6px;
-  font-size: 10.5px;
+  font-family: var(--bni-display);
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--bni-muted);
 }
 
@@ -42,7 +42,7 @@
   color: var(--bni-body);
   background: var(--bni-board);
   border: 1px solid var(--bni-rule);
-  border-radius: 0;
+  border-radius: var(--bni-radius-sm);
 }
 
 .open-box__input::placeholder {

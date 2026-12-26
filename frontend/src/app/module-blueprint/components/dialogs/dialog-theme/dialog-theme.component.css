@@ -207,10 +207,10 @@
   font-family: var(--p-font-family);
   font-weight: 600;
   font-size: 12.5px;
-  color: #ffffff;
+  color: var(--bni-mark-ink);
   background: var(--bni-mark);
   border: 1px solid var(--bni-mark-dim);
-  border-radius: 0;
+  border-radius: var(--bni-radius-sm);
   cursor: pointer;
 }
 
