@@ -11,9 +11,10 @@
  * The id is the value of `data-palette` on <html>; the tokens live in
  * `frontend/src/bni-skin.css`.
  */
-export type ThemeId = 'steam' | 'sample-board' | 'film' | 'cyanotype' | 'concrete' | 'paper' | 'custom';
+export type ThemeId = 'asteroid' | 'steam' | 'sample-board' | 'film' | 'cyanotype' | 'concrete' | 'paper' | 'custom';
 
 export const THEME_IDS: readonly ThemeId[] = [
+  'asteroid',
   'steam',
   'sample-board',
   'film',
@@ -100,7 +101,7 @@ export function sanitizeCustomThemeColors(value: unknown): CustomThemeColors | n
 }
 
 /** Applied to logged-out visitors and to any account that has never chosen. */
-export const DEFAULT_THEME_ID: ThemeId = 'steam';
+export const DEFAULT_THEME_ID: ThemeId = 'asteroid';
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === 'string' && (THEME_IDS as readonly string[]).includes(value);

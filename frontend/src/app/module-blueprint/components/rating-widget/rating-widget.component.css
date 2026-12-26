@@ -3,7 +3,8 @@
   align-items: center;
   gap: 2px;
   padding: 4px 10px;
-  border: 1px solid var(--bni-line);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius-sm);
 }
 
 .bni-rate__label {

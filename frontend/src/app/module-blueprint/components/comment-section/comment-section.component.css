@@ -2,9 +2,9 @@
   display: block;
   position: relative;
   background: var(--bni-panel);
-  border: 1px solid var(--bni-line);
-  border-radius: 0;
-  box-shadow: var(--bni-card-sh);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
   padding: 18px 20px 20px;
 }
 

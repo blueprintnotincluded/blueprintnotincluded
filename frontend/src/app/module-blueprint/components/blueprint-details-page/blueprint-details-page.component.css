@@ -29,7 +29,10 @@
     var(--bni-mount) 55%,
     var(--bni-board-deep) 100%
   );
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.25);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
+  overflow: hidden;
 }
 
 /* No decorative grid here: the server-rendered hero now bakes a real grid at
@@ -252,9 +255,9 @@ a.details-fork-count:hover {
 }
 
 .details-spec h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   margin: 0;
 }
 
@@ -278,16 +281,15 @@ a.details-fork-count:hover {
   gap: 8px 32px;
 }
 
-/* Column labels in the sidebar's facet-label voice (the body face, small
- * caps tracking), set explicitly rather than borrowed: an <h3> brings its
- * own size and weight that the facet class does not reset. */
+/* Column labels in the sidebar's facet-label voice, set explicitly rather
+ * than borrowed: an <h3> brings its own size and weight that the facet class
+ * does not reset. */
 .details-spec-label {
   margin: 0 0 4px;
-  font-family: var(--p-font-family);
-  font-size: 10.5px;
+  font-family: var(--bni-display);
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--bni-muted);
 }
 
@@ -363,9 +365,9 @@ a.details-fork-count:hover {
 }
 
 .details-related h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   margin: 0 0 14px;
 }
 

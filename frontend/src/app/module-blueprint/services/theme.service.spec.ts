@@ -36,8 +36,8 @@ describe("ThemeService", () => {
 
   it("falls back to the default when nothing is stored", () => {
     service.initFromLocal();
-    expect(palette()).toEqual("steam");
-    expect(service.current).toEqual("steam");
+    expect(palette()).toEqual("asteroid");
+    expect(service.current).toEqual("asteroid");
   });
 
   it("applies a valid stored theme", () => {
@@ -50,7 +50,7 @@ describe("ThemeService", () => {
   it("ignores an unknown stored theme rather than applying it", () => {
     localStorage.setItem(ThemeService.STORAGE_KEY, "'; drop-table --");
     service.initFromLocal();
-    expect(palette()).toEqual("steam");
+    expect(palette()).toEqual("asteroid");
   });
 
   it("applies and persists a selection for a logged-out visitor without calling the API", () => {
@@ -188,13 +188,13 @@ describe("ThemeService", () => {
     it("falls back to the default when custom is stored without colours", () => {
       localStorage.setItem(ThemeService.STORAGE_KEY, "custom");
       service.initFromLocal();
-      expect(palette()).toEqual("steam");
+      expect(palette()).toEqual("asteroid");
     });
 
     it("selecting custom without a saved set is a no-op", () => {
       service.initFromLocal();
       service.select("custom", true);
-      expect(palette()).toEqual("steam");
+      expect(palette()).toEqual("asteroid");
       http.expectNone("/api/users/me/theme-preference");
     });
 
@@ -224,7 +224,7 @@ describe("ThemeService", () => {
         customColors: { board: "url(javascript:1)" },
       });
       // Colours rejected → no set → custom resolves to the default.
-      expect(palette()).toEqual("steam");
+      expect(palette()).toEqual("asteroid");
     });
   });
 });
