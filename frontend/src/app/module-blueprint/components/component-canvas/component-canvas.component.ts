@@ -1202,18 +1202,22 @@ export class ComponentCanvasComponent
     ComponentCanvasComponent.nbBlob++;
     ComponentCanvasComponent.zip.file(filename, blob);
 
-    if (ComponentCanvasComponent.nbBlob == ComponentCanvasComponent.nbBlobMax) {
-      ComponentCanvasComponent.zip
-        .generateAsync({ type: "blob" })
-        .then(function (blob) {
-          const a = document.createElement("a");
-          document.body.append(a);
-          a.download = ComponentCanvasComponent.downloadFile;
-          a.href = URL.createObjectURL(blob);
-          a.click();
-          a.remove();
-        });
-    }
+    if (ComponentCanvasComponent.nbBlob == ComponentCanvasComponent.nbBlobMax)
+      this.downloadZip(
+        ComponentCanvasComponent.zip,
+        ComponentCanvasComponent.downloadFile,
+      );
+  }
+
+  private downloadZip(zip: JSZip, filename: string) {
+    zip.generateAsync({ type: "blob" }).then(function (blob) {
+      const a = document.createElement("a");
+      document.body.append(a);
+      a.download = filename;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      a.remove();
+    });
   }
 
   updateThumbnail() {
@@ -1464,6 +1468,11 @@ export class ComponentCanvasComponent
       stableSortChildren(exportCamera.container);
     };
 
+    // Not the static zip of the other downloads: a second export can start
+    // while this one still waits for its images.
+    const zip = new JSZip();
+    let nbImages = 0;
+
     const renderOverlay = (overlay: Overlay) => {
       drawOverlay(overlay);
 
@@ -1477,20 +1486,12 @@ export class ComponentCanvasComponent
       this.drawPixi.pixiApp.renderer.render(exportCamera.container, rt, false);
 
       this.drawPixi.pixiApp.renderer.extract.canvas(rt).toBlob((blob) => {
-        this.addBlob(
-          blob!,
+        zip.file(
           "export_" + DrawHelpers.overlayString[overlay] + ".png",
+          blob!,
         );
+        if (++nbImages == overlays.length) this.downloadZip(zip, "export.zip");
       });
-    };
-
-    const renderAll = () => {
-      ComponentCanvasComponent.zip = new JSZip();
-      ComponentCanvasComponent.nbBlob = 0;
-      ComponentCanvasComponent.downloadFile = "export.zip";
-      ComponentCanvasComponent.nbBlobMax = overlays.length;
-
-      overlays.forEach(renderOverlay);
     };
 
     // An image is fetched the first time something draws it, and the port
@@ -1498,8 +1499,8 @@ export class ComponentCanvasComponent
     // overlay once so that all are asked for, then render when they are in.
     overlays.forEach(drawOverlay);
     const loading = waitForTextures(exportCamera.container);
-    if (loading == null) renderAll();
-    else loading.then(renderAll);
+    if (loading == null) overlays.forEach(renderOverlay);
+    else loading.then(() => overlays.forEach(renderOverlay));
   }
 
   drawAll() {

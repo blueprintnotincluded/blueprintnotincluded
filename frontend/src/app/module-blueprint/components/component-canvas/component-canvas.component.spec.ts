@@ -321,6 +321,7 @@ describe("ComponentCanvasComponent", () => {
     }[];
     let liveContents: any;
     let portIcon: any;
+    let blobs: ((blob: Blob) => void)[];
 
     class FakeNode {
       children: any[] = [];
@@ -398,7 +399,7 @@ describe("ComponentCanvasComponent", () => {
               .filter((c) => c.lines > 0)
               .map((c) => c.zIndex),
           }),
-        extract: { canvas: () => ({ toBlob: () => {} }) },
+        extract: { canvas: () => ({ toBlob: (cb: any) => blobs.push(cb) }) },
       };
 
       component.saveImages({
@@ -411,6 +412,7 @@ describe("ComponentCanvasComponent", () => {
     beforeEach(() => {
       rendered = [];
       portIcon = null;
+      blobs = [];
       vi.stubGlobal("PIXI", {
         Container: FakeNode,
         Graphics: FakeNode,
@@ -440,6 +442,7 @@ describe("ComponentCanvasComponent", () => {
         valid: false,
         once: (event: string, listener: () => void) =>
           (listeners[event] = listener),
+        off: () => {},
       };
       // The port icon of a building, created when its overlay is first drawn.
       portIcon = { texture: { baseTexture: icon } };
@@ -456,6 +459,24 @@ describe("ComponentCanvasComponent", () => {
       expect(rendered.map((image) => image.contents)).toEqual([0, 1]);
     });
 
+    it("keeps the images of two exports apart", () => {
+      const download = vi
+        .spyOn(component as any, "downloadZip")
+        .mockImplementation(() => {});
+      exportOverlays([Overlay.Base, Overlay.Power]);
+      exportOverlays([Overlay.Liquid]);
+
+      // All encoded only once both exports have started.
+      blobs.forEach((done) => done(new Blob(["png"])));
+
+      expect(
+        download.mock.calls.map(([zip]: any[]) => Object.keys(zip.files)),
+      ).toEqual([
+        ["export_Buildings.png", "export_Power.png"],
+        ["export_Plumbing.png"],
+      ]);
+    });
+
     it("draws pipe contents into their own image only", () => {
       exportOverlays([Overlay.Base, Overlay.Liquid, Overlay.Gas]);
 
@@ -468,7 +489,7 @@ describe("ComponentCanvasComponent", () => {
 
       // Port markers, the highest thing a building draws, are at 200.
       const inFront = rendered.map((image) =>
-        image.zIndexes.filter((z) => z > 200).sort((a, b) => a - b),
+        image.zIndexes.filter((z) => z > 200),
       );
       expect(inFront).toEqual(
         Array(3).fill([

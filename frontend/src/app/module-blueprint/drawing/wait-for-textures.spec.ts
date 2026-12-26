@@ -8,6 +8,12 @@ describe("waitForTextures", () => {
     once(event: string, listener: () => void) {
       this.listeners[event] = listener;
     }
+    off(event: string, listener: () => void) {
+      if (this.listeners[event] === listener) delete this.listeners[event];
+    }
+    get listening() {
+      return Object.keys(this.listeners);
+    }
     emit(event: "loaded" | "error") {
       this.valid = event == "loaded";
       this.listeners[event]();
@@ -36,6 +42,7 @@ describe("waitForTextures", () => {
     expect(await settled(wait)).toBe(false);
     b.emit("error");
     expect(await settled(wait)).toBe(true);
+    expect([...a.listening, ...b.listening]).toEqual([]);
   });
 
   it("waits for a loaded image to be decoded", async () => {
@@ -58,13 +65,13 @@ describe("waitForTextures", () => {
     vi.useFakeTimers();
     try {
       let done = false;
-      void waitForTextures(tree(new FakeBaseTexture(false)))!.then(
-        () => (done = true),
-      );
+      const texture = new FakeBaseTexture(false);
+      void waitForTextures(tree(texture))!.then(() => (done = true));
       await vi.advanceTimersByTimeAsync(14000);
       expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(2000);
       expect(done).toBe(true);
+      expect(texture.listening).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
