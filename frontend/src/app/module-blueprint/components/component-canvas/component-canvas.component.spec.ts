@@ -317,6 +317,7 @@ describe("ComponentCanvasComponent", () => {
       itemStyledFor: Overlay | null;
       contents: number;
       zIndexes: number[];
+      gridZIndexes: number[];
     }[];
     let liveContents: any;
 
@@ -333,6 +334,11 @@ describe("ComponentCanvasComponent", () => {
       drawRoundedRect() {}
       drawPolygon() {}
       lineStyle() {}
+      moveTo() {}
+      lines = 0;
+      lineTo() {
+        this.lines++;
+      }
       drawCircle() {
         this.circles++;
       }
@@ -344,6 +350,7 @@ describe("ComponentCanvasComponent", () => {
     const exportOverlays = (
       selectedOverlays: Overlay[],
       planningToolShapes: BniPlanShape[] = [],
+      gridLines = false,
     ) => {
       let styledFor: Overlay | null = null;
       let drawnOn: Overlay = Overlay.None;
@@ -384,6 +391,9 @@ describe("ComponentCanvasComponent", () => {
               0,
             ),
             zIndexes: container.children.map((c) => c.zIndex),
+            gridZIndexes: container.children
+              .filter((c) => c.lines > 0)
+              .map((c) => c.zIndex),
           }),
         extract: { canvas: () => ({ toBlob: () => {} }) },
       };
@@ -391,7 +401,7 @@ describe("ComponentCanvasComponent", () => {
       component.saveImages({
         selectedOverlays,
         pixelsPerTile: 32,
-        gridLines: false,
+        gridLines,
       });
     };
 
@@ -451,6 +461,18 @@ describe("ComponentCanvasComponent", () => {
       );
 
       expect(rendered.map((image) => image.contents)).toEqual([1, 1]);
+    });
+
+    it("draws grid lines only when asked, right over the background", () => {
+      exportOverlays([Overlay.Base]);
+      exportOverlays([Overlay.Base, Overlay.Power], [], true);
+
+      const aboveBackground = rendered[0].children[0].zIndex + 1;
+      expect(rendered.map((image) => image.gridZIndexes)).toEqual([
+        [],
+        [aboveBackground],
+        [aboveBackground],
+      ]);
     });
 
     it("keeps the background under background buildings and dig cells", () => {

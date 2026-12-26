@@ -15,10 +15,11 @@
     <div class="one">
       <p-checkbox
         binary="true"
-        i18n-label
-        label="Export with grid lines"
+        inputId="exportGridLines"
         [(ngModel)]="exportOptions.gridLines"
-      ></p-checkbox
+      ></p-checkbox>
+      <label for="exportGridLines" class="grid-lines-label" i18n
+        >Export with grid lines</label
       ><br /><br />
       <p-select
         [options]="pixelPerTile"

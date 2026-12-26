@@ -34,4 +34,12 @@ describe("DialogExportImagesComponent", () => {
   it("should create", () => {
     expect(component).toBeTruthy();
   });
+
+  // PrimeNG's checkbox has no `label` input: the text needs its own element.
+  it("names the grid lines checkbox", () => {
+    const label = fixture.nativeElement.querySelector(
+      "label[for=exportGridLines]",
+    );
+    expect(label?.textContent.trim()).toBe("Export with grid lines");
+  });
 });

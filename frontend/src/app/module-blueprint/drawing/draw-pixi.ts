@@ -168,19 +168,6 @@ export class DrawPixi implements PixiUtil {
     this.backGraphics.endFill();
   }
 
-  // TODO abstract drawline
-  drawBlueprintLine(
-    _color: string,
-    alpha: number,
-    start: Vector2,
-    end: Vector2,
-    _lineWidth: number,
-  ) {
-    this.backGraphics.lineStyle(1, 0xffffff, alpha);
-    this.backGraphics.moveTo(start.x, start.y);
-    this.backGraphics.lineTo(end.x, end.y);
-  }
-
   drawBlueprintDashedLine(
     camera: CameraService,
     start: Vector2,

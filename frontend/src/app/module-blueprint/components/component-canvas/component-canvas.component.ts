@@ -45,6 +45,7 @@ import { DrawPlanningOverlay } from "../../drawing/draw-planning-overlay";
 import { DrawDigOverlay } from "../../drawing/draw-dig-overlay";
 import { DrawDigSelection } from "../../drawing/draw-dig-selection";
 import { DrawTerrainOverlay } from "../../drawing/draw-terrain-overlay";
+import { drawGridLines } from "../../drawing/draw-grid-lines";
 import { DrawRocketInterior } from "../../drawing/draw-rocket-interior";
 import { drawAreaOfEffects } from "../../drawing/draw-area-of-effect";
 import { RoomDetectionService } from "../../services/room-detection-service";
@@ -1396,6 +1397,15 @@ export class ComponentCanvasComponent
     ComponentCanvasComponent.downloadFile = "export.zip";
     ComponentCanvasComponent.nbBlobMax = exportOptions.selectedOverlays.length;
 
+    // Over the background or the star field, under everything else, as in the
+    // editor.
+    if (exportOptions.gridLines) {
+      const grid = new PIXI.Graphics();
+      grid.zIndex = DrawRocketInterior.BACKDROP_Z + 1;
+      drawGridLines(grid, exportCamera, sizeInPixels.x, sizeInPixels.y);
+      exportCamera.container.addChild(grid);
+    }
+
     // World-note pins are saved content now, so downloaded exports should
     // show them too — same reasoning as updateThumbnail(). One overlay
     // instance is reused across every selected overlay pass below: notes
@@ -1539,66 +1549,12 @@ export class ComponentCanvasComponent
       this.drawPixi.FillRect(0x007ad9, 0, 0, this.width, this.height);
     else this.drawPixi.FillRect(0x909090, 0, 0, this.width, this.height);
 
-    const alphaOrig: number = 0.4;
-    let alpha: number = alphaOrig;
-    const realLineSpacing: number = this.cameraService.currentZoom;
-
-    const zoomFadeMax: number = 35;
-    const zoomFadeMin: number = 25;
-    if (this.cameraService.currentZoom < zoomFadeMax)
-      alpha *=
-        (this.cameraService.currentZoom - zoomFadeMin) /
-        (zoomFadeMax - zoomFadeMin);
-    if (this.cameraService.currentZoom < zoomFadeMin) alpha = 0;
-
-    //while (realLineSpacing < 30)
-    //  realLineSpacing *= 5;
-
-    const colOrig: number =
-      ((this.cameraService.cameraOffset.x * this.cameraService.currentZoom) %
-        (realLineSpacing * 5)) -
-      realLineSpacing * 4;
-    let mod = 0;
-    for (
-      let col = colOrig;
-      col < this.width + realLineSpacing * 4;
-      col += realLineSpacing
-    ) {
-      const realAlpha = mod % 5 == 0 ? alphaOrig + 0.3 : alpha;
-      const color = "rgba(255,255,255, " + realAlpha + ")";
-      if (realAlpha > 0)
-        this.drawPixi.drawBlueprintLine(
-          color,
-          realAlpha,
-          new Vector2(col, 0),
-          new Vector2(col, this.height),
-          1,
-        );
-      mod++;
-    }
-
-    const lineOrig =
-      ((this.cameraService.cameraOffset.y * this.cameraService.currentZoom) %
-        (realLineSpacing * 5)) -
-      realLineSpacing * 4;
-    mod = 0;
-    for (
-      let line = lineOrig;
-      line < this.height + realLineSpacing * 4;
-      line += realLineSpacing
-    ) {
-      const realAlpha = mod % 5 == 0 ? alphaOrig + 0.3 : alpha;
-      const color = "rgba(255,255,255, " + realAlpha + ")";
-      if (realAlpha > 0)
-        this.drawPixi.drawBlueprintLine(
-          color,
-          realAlpha,
-          new Vector2(0, line),
-          new Vector2(this.width, line),
-          1,
-        );
-      mod++;
-    }
+    drawGridLines(
+      this.drawPixi.backGraphics,
+      this.cameraService,
+      this.width,
+      this.height,
+    );
 
     if (this.blueprint != null) {
       const buildTool = this.toolService.buildTool;
