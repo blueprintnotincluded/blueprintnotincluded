@@ -247,7 +247,7 @@ describe('Custom Auth API', function () {
     });
 
     it('should return 409 when WorkOS says the email is taken', async function () {
-      sinon.stub(console, 'log');
+      const log = sinon.stub(console, 'log');
       sinon.stub(WorkOSService, 'createUser').rejects(
         new UnprocessableEntityException({ code: 'user_creation_error', message: 'Could not create user.', errors: [{ field: 'email', code: 'email_not_available' }], requestID: 'req_test' }),
       );
@@ -256,6 +256,36 @@ describe('Custom Auth API', function () {
 
       expect(response.status).to.equal(409);
       expect(response.body.errors[0].title).to.include('email already exists');
+      // The code is how to learn which 422s WorkOS sends here.
+      const logged = log.getCalls().map((c) => c.args.join(' ')).join('\n');
+      expect(logged).to.include('code=user_creation_error reasons=email_not_available');
+    });
+
+    it('should not log what WorkOS wrote in a 422 message', async function () {
+      const log = sinon.stub(console, 'log');
+      sinon.stub(WorkOSService, 'createUser').rejects(
+        new UnprocessableEntityException({ code: 'user_creation_error', message: "The email 'brand-new@example.com' is not available.", requestID: 'req_test' }),
+      );
+
+      const response = await TestSetup.request().post('/api/auth/register').send(body);
+
+      expect(response.status).to.equal(409);
+      const logged = log.getCalls().map((c) => c.args.join(' ')).join('\n');
+      expect(logged).to.include('code=user_creation_error');
+      expect(logged).to.not.include('brand-new@example.com');
+    });
+
+    it('should answer an overlong or malformed email quickly, before WorkOS', async function () {
+      const createUser = sinon.stub(WorkOSService, 'createUser');
+      const started = Date.now();
+
+      for (const email of ['a@' + 'a.'.repeat(32000) + ' ', 'a@' + 'a.'.repeat(32000) + 'com', 'a@@b.com', '@b.com', 'a@b.', 'a@.com', 'a b@c.com']) {
+        const response = await TestSetup.request().post('/api/auth/register').send({ ...body, email });
+        expect(response.status, email.slice(0, 20)).to.equal(400);
+      }
+
+      expect(Date.now() - started).to.be.lessThan(1000);
+      expect(createUser.called).to.equal(false);
     });
 
     it('should return 409 without calling WorkOS when a local account has the email', async function () {
@@ -511,6 +541,13 @@ describe('Custom Auth API', function () {
       expect(passwordPolicyMessage(new Error('boom'))).to.equal(null);
       expect(passwordPolicyMessage(invalidCredentialsError())).to.equal(null);
       expect(passwordPolicyMessage(undefined)).to.equal(null);
+    });
+
+    it('says a reason it does not know once, too', function () {
+      const reused = { code: 'password_reused', message: 'You have used this password before' };
+      expect(passwordPolicyMessage(passwordStrengthError([reused, reused]))).to.equal(
+        'Please choose a different password. You have used this password before.',
+      );
     });
 
     it('says each reason once', function () {

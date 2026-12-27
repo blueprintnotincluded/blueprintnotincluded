@@ -35,7 +35,18 @@ export async function generateUniqueUsername(
  */
 class SignInRefused extends Error {}
 
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * Something@something.something, within the user model's 254 characters. Not
+ * a regular expression: the obvious one backtracks quadratically on a long
+ * run of dots, and this runs before anything else looks at the request.
+ */
+function looksLikeEmail(email: string): boolean {
+  if (email.length > 254 || /\s/.test(email)) return false;
+  const at = email.indexOf('@');
+  if (at <= 0 || at !== email.lastIndexOf('@')) return false;
+  const dot = email.lastIndexOf('.');
+  return dot > at + 1 && dot < email.length - 1;
+}
 
 /**
  * Resolve a WorkOS user to a local user record.
@@ -300,7 +311,7 @@ export class AuthController {
       res.status(400).json(apiError(400, 'Username must be 30 characters or fewer'));
       return;
     }
-    if (!EMAIL_SHAPE.test(email)) {
+    if (!looksLikeEmail(email)) {
       res.status(400).json(apiError(400, 'Please enter a valid email address'));
       return;
     }
@@ -423,7 +434,7 @@ export class AuthController {
       if (err?.status === 422 || workosErrorCode(err) === 'user_email_taken') {
         // Which 422s WorkOS sends here is not documented; the line below is
         // how to find out whether one of them is not a taken address.
-        console.log(`Register refused by WorkOS: ${describeWorkosError(err)} ${String(err?.message ?? '').replace(/\s+/g, ' ')}`);
+        console.log(`Register refused by WorkOS: ${describeWorkosError(err)}`);
         res.status(409).json(apiError(409, 'An account with that email already exists'));
         return;
       }

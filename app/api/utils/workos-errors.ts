@@ -40,10 +40,26 @@ export function describeWorkosError(err: any): string {
 }
 
 function passwordReasonCodes(err: any): string[] {
-  if (!Array.isArray(err?.errors)) return [];
-  return err.errors
-    .map((e: any) => e?.code)
-    .filter((c: unknown): c is string => typeof c === 'string');
+  if (Array.isArray(err?.errors)) {
+    return err.errors
+      .map((e: any) => e?.code)
+      .filter((c: unknown): c is string => typeof c === 'string');
+  }
+  // A 422 keeps no `errors`: the SDK writes their codes into the message, one
+  // to a line after a fixed first line. Only that shape is read, and only
+  // tokens that look like codes, so nothing WorkOS wrote itself gets through.
+  if (
+    err?.status === 422 &&
+    typeof err?.message === 'string' &&
+    err.message.startsWith('The following requirement')
+  ) {
+    return err.message
+      .split('\n')
+      .slice(1)
+      .map((line: string) => line.trim())
+      .filter((line: string) => /^[a-z0-9_]+$/.test(line));
+  }
+  return [];
 }
 
 /**
@@ -85,8 +101,9 @@ export function passwordPolicyMessage(err: any): string | null {
       default:
         if (typeof item?.message === 'string' && item.message.trim()) reason = item.message.trim();
     }
-    if (reason && !reasons.includes(reason))
-      reasons.push(/[.!?]$/.test(reason) ? reason : `${reason}.`);
+    if (!reason) continue;
+    const sentence = /[.!?]$/.test(reason) ? reason : `${reason}.`;
+    if (!reasons.includes(sentence)) reasons.push(sentence);
   }
 
   if (!reasons.length) return GENERIC_PASSWORD_MESSAGE;
