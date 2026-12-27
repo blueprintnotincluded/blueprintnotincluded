@@ -406,7 +406,6 @@ export class BlueprintService implements IObsBlueprintChange {
     this.rating = 0;
     this.nbRatings = 0;
     this.metadata = {};
-    this.stationOrigin = null;
     this.rocketPositionOpen = false;
     this.requiredDlcs = null;
     this.clearRawSource();
@@ -495,9 +494,6 @@ export class BlueprintService implements IObsBlueprintChange {
   itemDestroyed() {}
   itemAdded(_blueprintItem: BlueprintItem) {}
   blueprintChanged() {
-    // Before the undo/redo early return: undoing a station move moves the hull back too
-    this.followStation();
-
     // We don't want to add a state if the changes come from the undo / redo action
     if (this.suppressChanges) return;
 
@@ -620,8 +616,6 @@ export class BlueprintService implements IObsBlueprintChange {
             rocketInterior: response.rocketInterior ?? null,
             rocketInteriorOrigin: response.rocketInteriorOrigin ?? null,
           };
-          // Measured afresh against this blueprint on its first change event
-          this.stationOrigin = null;
           this.rocketPositionOpen = false;
           this.requiredDlcs = response.requiredDlcs ?? [];
           blueprint.importFromMdb(response.data);
@@ -1160,7 +1154,7 @@ export class BlueprintService implements IObsBlueprintChange {
   // or be re-centred on the bounding box every frame and hop each time a brick
   // was placed.
   // A stored origin outranks the station when drawing (placeRocketInterior),
-  // so followStation keeps a station-given origin moving with its station.
+  // so the hull stays where it was put when the station moves.
   // `origin` is for a caller that already knows it (the fitter's suggestion).
   // Picking the module already in place changes nothing: its hull may have been
   // moved by hand, and resetRocketPosition is the way back from that.
@@ -1186,7 +1180,6 @@ export class BlueprintService implements IObsBlueprintChange {
       this.metadata.rocketInteriorOrigin = resolved?.origin ?? null;
       doubt = resolved?.doubt ?? null;
     }
-    this.stationOrigin = this.currentStationOrigin();
     if (module == null) this.rocketPositionOpen = false;
     this.rocketInteriorChanged$.next(module);
     // A guess: hand the author the arrows. Silent when they are already out.
@@ -1238,49 +1231,6 @@ export class BlueprintService implements IObsBlueprintChange {
       this.blueprint.blueprintItems,
       this.blueprint.digCommands,
     );
-  }
-
-  // Where the station put the hull at the last change, for followStation.
-  private stationOrigin: RocketInteriorCell | null = null;
-
-  private currentStationOrigin(): RocketInteriorCell | null {
-    const module = this.metadata.rocketInterior;
-    if (module == null || this.blueprint == null) return null;
-    return rocketInteriorOriginFromStation(
-      rocketInteriorLayout(module),
-      this.blueprint.blueprintItems,
-    );
-  }
-
-  // The stored origin wins over the station when the hull is drawn, which is
-  // what keeps a hand-drawn hull put while its station sits wherever the
-  // author left it. But a stored origin that the station gave should keep
-  // following the station, as it did when the station won outright: moving a
-  // capture's station (or undoing a move) takes the hull with it.
-  //
-  // "The station gave it" is read off the blueprint, not remembered: the
-  // stored origin sat on the station, and no hull drawn out of tiles holds it
-  // there. A hand-drawn hull whose station happens to be in the template's
-  // spot stays on its walls when the station moves — and that holds after a
-  // reload too, where no record of how the origin was chosen survives.
-  private followStation() {
-    const previous = this.stationOrigin;
-    const current = this.currentStationOrigin();
-    this.stationOrigin = current;
-    const stored = this.metadata.rocketInteriorOrigin;
-    const module = this.metadata.rocketInterior;
-    if (previous == null || current == null || stored == null) return;
-    if (module == null) return;
-    if (stored.x !== previous.x || stored.y !== previous.y) return;
-    if (current.x === previous.x && current.y === previous.y) return;
-    if (OniItem.oniItemsMap != null) {
-      const drawn = fitRocketInteriorModule(
-        module,
-        this.blueprint.blueprintItems,
-      );
-      if (drawn != null && drawn.x === stored.x && drawn.y === stored.y) return;
-    }
-    this.metadata.rocketInteriorOrigin = { x: current.x, y: current.y };
   }
 
   private resolveRocketInteriorOrigin(module: RocketInteriorModule): {

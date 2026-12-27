@@ -240,7 +240,7 @@ describe("BlueprintService", () => {
       (OniItem as any).oniItemsMap = undefined;
     });
 
-    it("keeps a station-given origin on the station as the station moves, undo included", () => {
+    it("stays where it was put when the station moves, undo included", () => {
       useItems([station(0, 0)]);
       service.setRocketInterior("medium");
       // Medium template: station origin cell (0, -3).
@@ -248,33 +248,12 @@ describe("BlueprintService", () => {
 
       useItems([station(5, 2)]);
       service.blueprintChanged();
-      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 5, y: 5 });
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 0, y: 3 });
 
       (service as any).suppressChanges = true; // what undo does
       useItems([station(0, 0)]);
       service.blueprintChanged();
       expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 0, y: 3 });
-    });
-
-    it("leaves an origin that did not come from the station where it is", () => {
-      useItems([station(0, 0)]);
-      service.setRocketInterior("medium", { x: 20, y: -7 });
-
-      useItems([station(5, 2)]);
-      service.blueprintChanged();
-      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 20, y: -7 });
-    });
-
-    it("keeps a drawn hull on its walls when its station moves, even from the template's spot", () => {
-      tilesAreWalls();
-      // On the floor where the template puts it: station and walls agree.
-      useItems([...mediumWalls(), station(10, 7)]);
-      service.setRocketInterior("medium");
-      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 10, y: 10 });
-
-      useItems([...mediumWalls(), station(12, 7)]);
-      service.blueprintChanged();
-      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 10, y: 10 });
     });
 
     it("puts a picked module on a hull drawn out of tiles", () => {
