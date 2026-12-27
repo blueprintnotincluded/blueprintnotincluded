@@ -1,0 +1,52 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { BlueprintService } from "../../services/blueprint-service";
+import { RocketPositionPanelComponent } from "./rocket-position-panel.component";
+
+describe("RocketPositionPanelComponent", () => {
+  let fixture: ComponentFixture<RocketPositionPanelComponent>;
+  let service: any;
+
+  beforeEach(async () => {
+    service = {
+      rocketPositionOpen: true,
+      metadata: { rocketInterior: "small" },
+      moveRocketInterior: vi.fn(),
+      setRocketInterior: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      declarations: [RocketPositionPanelComponent],
+      providers: [{ provide: BlueprintService, useValue: service }],
+    }).compileComponents();
+    fixture = TestBed.createComponent(RocketPositionPanelComponent);
+    fixture.detectChanges();
+  });
+
+  const find = (selector: string): HTMLElement | null =>
+    fixture.nativeElement.querySelector(selector);
+
+  it("moves the rocket one cell the way each arrow points", () => {
+    for (const [name, x, y] of [
+      ["up", 0, 1],
+      ["left", -1, 0],
+      ["right", 1, 0],
+      ["down", 0, -1],
+    ] as const) {
+      find(`.rocket-panel-${name}`)!.click();
+      expect(service.moveRocketInterior).toHaveBeenLastCalledWith(x, y);
+    }
+  });
+
+  it("goes back to the automatic position by picking the module again", () => {
+    find(".rocket-panel-auto")!.click();
+    expect(service.setRocketInterior).toHaveBeenCalledExactlyOnceWith("small");
+  });
+
+  it("shows only while open, on a blueprint with a rocket", () => {
+    expect(fixture.componentInstance.visible).toBe(true);
+    service.metadata = {};
+    expect(fixture.componentInstance.visible).toBe(false);
+    service.metadata = { rocketInterior: "medium" };
+    find(".rocket-panel-close")!.click();
+    expect(fixture.componentInstance.visible).toBe(false);
+  });
+});

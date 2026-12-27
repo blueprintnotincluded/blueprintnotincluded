@@ -119,6 +119,7 @@
         <app-dig-tool [hidden]="!toolService.digTool.visible"></app-dig-tool>
       </div>
       <div class="side-panel-reports">
+        <app-rocket-position-panel></app-rocket-position-panel>
         <app-element-report-tool *ngIf="showElementReport" #elementReportTool>
         </app-element-report-tool>
         <app-temperature-scale *ngIf="showTemperatureScale" #temperatureScale>

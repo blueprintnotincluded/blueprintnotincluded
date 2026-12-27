@@ -1,0 +1,93 @@
+/* Same card as the terrain and note panels, but in the top-right stack: it stays
+   open while the author works, so it must not cover the toolbar. */
+.rocket-panel {
+  width: 220px;
+  max-width: calc(100vw - 32px);
+  background: var(--p-content-background);
+  color: var(--p-text-color);
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  font-family: var(--p-font-family, Arial, sans-serif);
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.rocket-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #3b5b8c;
+  color: #fff;
+  font-weight: bold;
+}
+
+.rocket-panel-close {
+  border: none;
+  background: none;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.rocket-panel-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+.rocket-panel-arrows {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 40px);
+  grid-template-areas:
+    ". up ."
+    "left . right"
+    ". down .";
+}
+
+.rocket-panel-up {
+  grid-area: up;
+}
+.rocket-panel-left {
+  grid-area: left;
+}
+.rocket-panel-right {
+  grid-area: right;
+}
+.rocket-panel-down {
+  grid-area: down;
+}
+
+.rocket-panel-arrows button,
+.rocket-panel-auto {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 4px;
+  background: var(--p-content-hover-background);
+  color: var(--p-text-color);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.rocket-panel-arrows button:hover,
+.rocket-panel-auto:hover {
+  border-color: var(--p-primary-color);
+  color: var(--p-primary-color);
+}
+
+.rocket-panel-auto {
+  padding: 7px 10px;
+}
+
+.rocket-panel-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--p-text-muted-color);
+}

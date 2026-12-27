@@ -68,6 +68,7 @@ export class ComponentMenuComponent
   overlayMenuItems!: MenuItem[];
   displayMenuItems!: MenuItem[];
   rocketInteriorMenuItems!: MenuItem[];
+  rocketPositionMenuItem!: MenuItem;
   visualizationMenuItems!: MenuItem[];
   toolMenuItems!: MenuItem[];
   languagesMenuItems!: MenuItem[];
@@ -188,6 +189,11 @@ export class ComponentMenuComponent
         command: (_event: any) => this.clickRocketInterior(module),
       }),
     );
+    this.rocketPositionMenuItem = {
+      label: $localize`Adjust position…`,
+      icon: "pi pi-fw pi-arrows-alt",
+      command: () => (this.blueprintService.rocketPositionOpen = true),
+    };
     this.updateRocketInteriorIcon();
 
     this.visualizationMenuItems = [];
@@ -400,7 +406,11 @@ export class ComponentMenuComponent
       },
       {
         label: $localize`Rocket interior`,
-        items: this.rocketInteriorMenuItems,
+        items: [
+          ...this.rocketInteriorMenuItems,
+          { separator: true },
+          this.rocketPositionMenuItem,
+        ],
       },
       {
         label:
@@ -502,6 +512,7 @@ export class ComponentMenuComponent
         menuItem.id === ROCKET_INTERIOR_MENU_PREFIX + (current ?? "none")
           ? "pi pi-fw pi-check"
           : "pi pi-fw pi-none";
+    this.rocketPositionMenuItem.disabled = current == null;
   }
 
   clickVisualization(visualization: Visualization) {

@@ -301,6 +301,33 @@ describe("BlueprintService", () => {
     });
   });
 
+  describe("moveRocketInterior()", () => {
+    it("moves the hull from where it is, and keeps it there", () => {
+      service.setRocketInterior("small", { x: 4, y: 3 });
+      service.moveRocketInterior(0, -1);
+      service.moveRocketInterior(1, 0);
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 5, y: 2 });
+
+      edit();
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 5, y: 2 });
+    });
+
+    it("starts from what is drawn when no origin was stored", () => {
+      service.metadata = { rocketInterior: "small" };
+      service.moveRocketInterior(-1, 0);
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: -1, y: 0 });
+    });
+
+    it("does nothing without a rocket, whose panel closes", () => {
+      service.setRocketInterior("small");
+      service.rocketPositionOpen = true;
+      service.setRocketInterior(null);
+      expect(service.rocketPositionOpen).toBe(false);
+      service.moveRocketInterior(1, 0);
+      expect(service.metadata.rocketInteriorOrigin).toBeNull();
+    });
+  });
+
   describe("reset()", () => {
     it("clears everything that belongs to the open blueprint", async () => {
       await service.openBlueprintFromShareString(

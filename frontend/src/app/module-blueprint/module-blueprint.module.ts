@@ -47,6 +47,7 @@ import { AuthenticationService } from "./services/authentification-service";
 import { BlueprintService } from "./services/blueprint-service";
 import { ToolService } from "./services/tool-service";
 import { NoteEditPanelComponent } from "./components/note-edit-panel/note-edit-panel.component";
+import { RocketPositionPanelComponent } from "./components/rocket-position-panel/rocket-position-panel.component";
 import { TerrainEditPanelComponent } from "./components/terrain-edit-panel/terrain-edit-panel.component";
 import { HoverCardComponent } from "./components/hover-card/hover-card.component";
 import { DigSelectionPanelComponent } from "./components/dig-selection-panel/dig-selection-panel.component";
@@ -191,6 +192,7 @@ import { BuildMenuComponent } from "./components/build-menu/build-menu.component
     ToolbarButtonComponent,
     NoteEditPanelComponent,
     TerrainEditPanelComponent,
+    RocketPositionPanelComponent,
     HoverCardComponent,
     DigSelectionPanelComponent,
     ElementNoteEditorComponent,
