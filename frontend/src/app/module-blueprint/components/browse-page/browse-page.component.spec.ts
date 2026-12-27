@@ -106,6 +106,55 @@ describe("BrowsePageComponent", () => {
     vi.advanceTimersByTime(600);
   }
 
+  describe("From the archive tab", () => {
+    const ARCHIVE = "5dbc1e400000000000000001";
+
+    it("lists and counts only the archive, best rated first, page after page", () => {
+      vi.useFakeTimers();
+      fixture.detectChanges();
+      blueprintService.getBlueprints.mockReturnValue(
+        of(makeResponse([{ id: "a" }, { id: "b" }], 8)),
+      );
+      component.selectSort("archive");
+      settleListTransition();
+
+      const pages = blueprintService.getBlueprints.mock.calls.filter(
+        (call: unknown[]) => call[1] === ARCHIVE,
+      );
+      expect([pages[0][5], pages[0][6]]).toEqual(["popular", 0]);
+      expect(
+        blueprintService.getBlueprintFacets.mock.lastCall[0].filterUserId,
+      ).toBe(ARCHIVE);
+      expect(router.navigate.mock.lastCall[1].queryParams).toEqual({
+        sort: "archive",
+      });
+
+      component.loadMore();
+      const second = blueprintService.getBlueprints.mock.lastCall;
+      expect(second[1]).toBe(ARCHIVE);
+      expect(second[6]).toBeGreaterThan(0);
+    });
+
+    it("does not keep the archive's counts when the next ones fail", () => {
+      fixture.detectChanges();
+      component.selectSort("archive");
+      expect(component.facetCounts).not.toBeNull();
+      blueprintService.getBlueprintFacets.mockReturnValue(
+        throwError(() => new Error("network")),
+      );
+      component.selectSort("recent");
+      expect(component.facetCounts).toBeNull();
+    });
+
+    it("goes back to everybody's blueprints on another tab", () => {
+      fixture.detectChanges();
+      component.selectSort("archive");
+      component.selectSort("recent");
+      const call = blueprintService.getBlueprints.mock.lastCall;
+      expect([call[1], call[5]]).toEqual([null, "recent"]);
+    });
+  });
+
   describe("getBlueprints error handling", () => {
     it("clears working, sets loadError, and strips loading placeholders on failure", () => {
       blueprintService.getBlueprints.mockReturnValue(

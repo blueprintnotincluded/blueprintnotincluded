@@ -35,7 +35,7 @@ them from saves and forks and no longer offering an uploaded file that holds the
 - **Bridges overlapping bridges** is taken from the editor's original rule and from the
   stored blueprints, not from a game we ran.
 
-## Legacy import (2026-12-27) - import built, not yet run on production
+## Legacy import (2026-12-27) - shipped, 2,426 blueprints on production
 
 A backup of the original site's `blueprints` collection (4,222 documents, November 2019 to
 16 January 2022, owner ids but no users) holds nothing the site has today: its oldest
@@ -43,9 +43,10 @@ blueprint is from March 2023. `npm run legacy-import` brings it in, published, u
 original ids (so old links resolve) and dates, all owned by the `legacy-archive` account,
 whose bio says what it is.
 
-- **To run**: staging first, then production: `legacy-import:dry-run`, `legacy-import --
-  --confirm`, `derive-rocket-interiors`, `backfill-previews` (about 2,400 renders).
-  Translating the titles (`derive-search`) costs money and is separate.
+- **From the archive.** Their dates keep them out of Newest and Trending, so Discover has a
+  tab for them after the sorts (`/discover?sort=archive`): the archive account's blueprints,
+  best rated first. Search and the category filters on the other tabs include them too.
+- **Not done**: translating the titles (`derive-search`), which costs money.
 - **No claiming.** Decided against: the backup cannot say who an owner was, so anyone could
   take over everything and delete it.
 - **No name rule.** A blueprint is left out for content the site has, not for its name: on a

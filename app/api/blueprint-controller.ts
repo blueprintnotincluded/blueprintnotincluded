@@ -84,6 +84,7 @@ import {
   PUBLISHED_FILTER,
   ParsedBlueprintFilters,
 } from './services/blueprint-filter-service';
+import { isLegacyArchiveUser } from './legacy-archive';
 import { facetsCache, facetsCacheKey } from './services/facets-cache';
 import { facetRows, facetRowsCanAnswer } from './services/facet-rows-service';
 import mongoose from 'mongoose';
@@ -1399,7 +1400,9 @@ export class BlueprintController {
         return;
       }
 
-      const sourceOwnerId = ownerIdOf(source);
+      // "Same author" says nothing about an archive blueprint: the archive owns
+      // thousands of unrelated ones, which would fill the shelf by themselves.
+      const sourceOwnerId = isLegacyArchiveUser(ownerIdOf(source)) ? null : ownerIdOf(source);
 
       const pools = await Promise.all([
         source.category != null
@@ -1415,17 +1418,19 @@ export class BlueprintController {
               .select('-data -thumbnail -rawSource')
               .populate('owner')
           : Promise.resolve([]),
-        BlueprintModel.model
-          .find({
-            deletedAt: null,
-            isPublished: PUBLISHED_FILTER,
-            owner: source.owner,
-            _id: { $ne: blueprintId },
-          })
-          .sort({ createdAt: -1 })
-          .limit(RELATED_LIMIT * 4)
-          .select('-data -thumbnail -rawSource')
-          .populate('owner'),
+        sourceOwnerId != null
+          ? BlueprintModel.model
+              .find({
+                deletedAt: null,
+                isPublished: PUBLISHED_FILTER,
+                owner: source.owner,
+                _id: { $ne: blueprintId },
+              })
+              .sort({ createdAt: -1 })
+              .limit(RELATED_LIMIT * 4)
+              .select('-data -thumbnail -rawSource')
+              .populate('owner')
+          : Promise.resolve([]),
       ]);
 
       const candidates = new Map<string, Blueprint>();

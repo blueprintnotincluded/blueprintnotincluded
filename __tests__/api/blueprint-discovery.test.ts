@@ -1,6 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
 
+import { LEGACY_ARCHIVE_USER, ensureLegacyArchiveUser } from '../../app/api/legacy-archive';
 import { TestSetup } from '../setup/testSetup';
 import { BlueprintModel } from '../../app/api/models/blueprint';
 import { computeHotScore } from '../../lib/index';
@@ -85,6 +86,19 @@ describe('Discovery: related blueprints + trending sort', function () {
       expect(names).to.include(sameCategory.name);
       expect(names).to.include(unrelated.name);
       expect(names.indexOf(sameCategory.name)).to.be.lessThan(names.indexOf(unrelated.name));
+    });
+
+    it('recommends by category, not more archive, beside an archive blueprint', async function () {
+      await ensureLegacyArchiveUser();
+      const archive = LEGACY_ARCHIVE_USER._id;
+      const source = await makeBlueprint(archive, { name: 'Old Power', category: 'power' });
+      for (let i = 0; i < 6; i++) {
+        await makeBlueprint(archive, { name: `Old Power ${i}`, category: 'power', createdAt: new Date('2020-01-01') });
+      }
+      await makeBlueprint(testData.users.user2._id, { name: 'New Power', category: 'power' });
+
+      const response = await TestSetup.request().get(`/api/blueprints/${source._id}/related`);
+      expect(response.body.blueprints[0].name).to.equal('New Power');
     });
 
     it('never includes the source blueprint itself', async function () {

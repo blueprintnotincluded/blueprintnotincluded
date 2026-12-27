@@ -16,7 +16,8 @@ import { ACTIVE_USER, UserModel } from './models/user';
 export const LEGACY_ARCHIVE_USER = {
   // Fixed, so a rerun finds the same account. The profile's "Member since"
   // comes from an id's timestamp: this one says midday UTC on 1 November 2019, the month of
-  // the oldest blueprint in the backup.
+  // the oldest blueprint in the backup. Discover's archive tab names it too
+  // (ARCHIVE_USER_ID in browse-page.component.ts).
   _id: new mongoose.Types.ObjectId('5dbc1e400000000000000001'),
   username: 'legacy-archive',
   email: 'legacy-archive@blueprintnotincluded.invalid',

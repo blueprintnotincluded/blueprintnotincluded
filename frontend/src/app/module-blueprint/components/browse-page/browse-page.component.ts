@@ -67,6 +67,14 @@ const MIN_PLACEHOLDER_MS = 300;
  * absent or invalid. */
 const DEFAULT_SORT: BlueprintSort = "trending";
 
+/** The tabs above the list: the sorts, and the archive, which is one account's
+ * blueprints rather than an order. It shares the sort's place in the URL. */
+type BrowseTab = BlueprintSort | "archive";
+
+/** The account that owns what was imported from the original site
+ * (app/api/legacy-archive.ts; the id is fixed). */
+const ARCHIVE_USER_ID = "5dbc1e400000000000000001";
+
 @Component({
   selector: "app-browse-page",
   templateUrl: "./browse-page.component.html",
@@ -197,7 +205,7 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
   filterForkedFrom: string | null = null;
   filterRooms: string | null = null;
   remaining = 0;
-  sort: BlueprintSort = DEFAULT_SORT;
+  sort: BrowseTab = DEFAULT_SORT;
   skipCount = 0;
   /** Consecutive auto-fills since the last reset. Bounds the "keep loading
    * until the viewport overflows" loop so a page that somehow never grows
@@ -228,7 +236,7 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
   private awaitingFade = false;
   private placeholdersShownAt = 0;
 
-  readonly sortOptions: { label: string; value: BlueprintSort }[] = [
+  readonly sortOptions: { label: string; value: BrowseTab }[] = [
     // Trending is the default (DEFAULT_SORT) — listed first.
     { label: $localize`:browse.sortTrending:Trending`, value: "trending" },
     { label: $localize`:browse.sortNewest:Newest`, value: "recent" },
@@ -245,6 +253,7 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
       label: $localize`:browse.sortMostDownloaded:Most downloaded`,
       value: "mostDownloaded",
     },
+    { label: $localize`:browse.archive:From the archive`, value: "archive" },
   ];
 
   // Labels come from lib (checked against the game's own strings), never from
@@ -514,10 +523,10 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
     // Only the opt-out is ever in the URL, so a missing param means "on".
     const collapse = params.get("collapse") !== "false";
     const rawSort = params.get("sort");
-    const sort: BlueprintSort = this.sortOptions.some(
+    const sort: BrowseTab = this.sortOptions.some(
       (option) => option.value === rawSort,
     )
-      ? (rawSort as BlueprintSort)
+      ? (rawSort as BrowseTab)
       : DEFAULT_SORT;
 
     const changed =
@@ -668,7 +677,7 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
     this.onRoomsChange();
   }
 
-  selectSort(value: BlueprintSort) {
+  selectSort(value: BrowseTab) {
     if (this.sort === value) return;
     this.sort = value;
     this.onSortChange();
@@ -916,6 +925,11 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
     return thumbnail !== "svg" && thumbnail !== "svg_nothing";
   }
 
+  /** Whose blueprints to list: everybody's, except on the archive tab. */
+  private get ownerFilter(): string | null {
+    return this.sort === "archive" ? ARCHIVE_USER_ID : null;
+  }
+
   getBlueprints() {
     this.loadError = false;
     const requestId = ++this.requestId;
@@ -926,11 +940,12 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
           this.userService.getFeed(this.oldestDate ?? new Date())
         : this.blueprintService.getBlueprints(
             this.oldestDate,
-            null,
+            this.ownerFilter,
             this.filterName.trim() || null,
             this.filterCategory,
             this.filterSubcategory,
-            this.sort,
+            // Best rated first, so what visitors like rises; newest until then.
+            this.sort === "archive" ? "popular" : this.sort,
             // Count sorts and name searches both paginate by offset
             this.sort !== "recent" || this.filterName.trim()
               ? this.skipCount
@@ -962,6 +977,7 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
   private fetchFacetCounts() {
     if (this.viewMode === "feed") return;
     const filters = {
+      filterUserId: this.ownerFilter,
       filterName: this.filterName.trim() || null,
       filterCategory: this.filterCategory,
       filterSubcategory: this.filterSubcategory,
@@ -972,7 +988,7 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
       filterExcludeDlcs:
         this.excludeDlcs.length > 0 ? this.excludeDlcs.join(",") : null,
     };
-    // Counts depend on the filters alone. A change of sort, of the
+    // Counts depend on the filters (and the archive tab, which is one) alone. A change of sort, of the
     // identical-copies toggle or back from the feed tab runs through
     // transitionList too, and would only ask for the answer already on
     // screen (or already on its way).
@@ -985,8 +1001,12 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
         if (requestId === this.facetRequestId) this.facetCounts = counts;
       },
       error: () => {
-        // Ask again at the next transition rather than keep no counts.
-        if (requestId === this.facetRequestId) this.facetRequestKey = null;
+        if (requestId !== this.facetRequestId) return;
+        // Ask again at the next transition. Until then no counts, which leaves
+        // every filter enabled: the old ones answer other filters, or the
+        // archive tab, and would disable filters that do have results.
+        this.facetRequestKey = null;
+        this.facetCounts = null;
       },
     });
   }
