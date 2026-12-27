@@ -2,7 +2,7 @@
 // Direction A). Renders a master PNG in a child worker process (see
 // preview-render-worker.ts) and derives the served variants with sharp:
 //
-//   card.webp  480x480   browse/profile cards
+//   card.webp  480x300   browse/profile cards, cropped to the build
 //   hero.webp  1200x1200 details page hero
 //   og.png     1200x630  Open Graph unfurl (on the board ground and grid)
 //
@@ -31,7 +31,19 @@ export type PreviewVariant = 'card.webp' | 'hero.webp' | 'og.png';
 export const PREVIEW_VARIANTS: PreviewVariant[] = ['card.webp', 'hero.webp', 'og.png'];
 
 const MASTER_SIZE = 1200;
-const CARD_SIZE = 480;
+// A card's picture box is 16:10 (.bni-card__thumb). The card used to be the
+// square master scaled down, which that box then cropped: a small build sat
+// in a frame six cells wide and floated in grey grid, and a build taller than
+// about five eighths of its frame lost its top and bottom rows. The card is
+// now the master's content trimmed of its transparent framing and fitted to
+// the box, the way the Open Graph image always was.
+const CARD_WIDTH = 480;
+const CARD_HEIGHT = 300;
+const CARD_MARGIN = 12;
+// The most a master pixel is enlarged in a card, for a full-size master. The
+// master draws a cell at up to 200 px from art that holds about that much, so
+// a one-cell build stops here instead of filling the card with blur.
+const CARD_MAX_UPSCALE = 1.25;
 const OG_WIDTH = 1200;
 const OG_HEIGHT = 630;
 const OG_MARGIN = 30;
@@ -723,30 +735,33 @@ export class PreviewImageService {
   }
 
   /**
-   * The Open Graph unfurl: the master's content, trimmed of its transparent
-   * framing, fitted into a 1200x630 card with a margin, on the site's own
-   * board ground and cell grid. A card and the details hero get that ground
-   * from CSS behind a transparent image; an unfurl has no CSS, so it is baked
-   * in. It was white until 2026-11, which washed out the translucent pipes
-   * and read as a blank page in Discord's dark theme.
+   * The master's content, trimmed of its transparent framing and fitted into
+   * a width x height box with a margin: the artwork at its new size, where it
+   * goes, and the cell grid for the whole box. A master with nothing drawn on
+   * it comes back whole (sharp's trim leaves a blank image alone).
    */
-  private async renderOg(
+  private async fitTrimmed(
     master: ReturnType<typeof sharp>,
-    framing: PreviewFraming | undefined
-  ): Promise<Buffer> {
+    framing: PreviewFraming | undefined,
+    boxWidth: number,
+    boxHeight: number,
+    margin: number,
+    maxScale = Infinity
+  ): Promise<{ input: Buffer; left: number; top: number }[]> {
     const { data, info } = await master
       .clone()
       .trim({ background: TRANSPARENT, threshold: 1 })
       .raw()
       .toBuffer({ resolveWithObject: true });
     const scale = Math.min(
-      (OG_WIDTH - OG_MARGIN * 2) / info.width,
-      (OG_HEIGHT - OG_MARGIN * 2) / info.height
+      (boxWidth - margin * 2) / info.width,
+      (boxHeight - margin * 2) / info.height,
+      maxScale
     );
     const width = Math.max(1, Math.round(info.width * scale));
     const height = Math.max(1, Math.round(info.height * scale));
-    const left = Math.round((OG_WIDTH - width) / 2);
-    const top = Math.round((OG_HEIGHT - height) / 2);
+    const left = Math.round((boxWidth - width) / 2);
+    const top = Math.round((boxHeight - height) / 2);
     const artwork = await sharp(data, {
       raw: { width: info.width, height: info.height, channels: info.channels as 4 },
     })
@@ -759,18 +774,60 @@ export class PreviewImageService {
     // fall on cell boundaries.
     const layers: { input: Buffer; left: number; top: number }[] = [];
     if (framing) {
-      const ogFraming: PreviewFraming = {
+      const fitted: PreviewFraming = {
         tileSize: framing.tileSize,
         offsetPx: {
           x: framing.offsetPx.x + (info.trimOffsetLeft ?? 0) + left / scale,
           y: framing.offsetPx.y + (info.trimOffsetTop ?? 0) + top / scale,
         },
       };
-      const svg = buildPreviewGridSvg(OG_WIDTH, OG_HEIGHT, ogFraming, scale);
+      const svg = buildPreviewGridSvg(boxWidth, boxHeight, fitted, scale);
       if (svg) layers.push({ input: Buffer.from(svg), left: 0, top: 0 });
     }
     layers.push({ input: artwork, left, top });
+    return layers;
+  }
 
+  /**
+   * The card: the build itself, as large as a 480x300 card holds it, on a
+   * transparent ground (the page's CSS paints the board behind it).
+   */
+  private async renderCard(
+    master: ReturnType<typeof sharp>,
+    framing: PreviewFraming | undefined,
+    masterSize: number
+  ): Promise<Buffer> {
+    const layers = await this.fitTrimmed(
+      master,
+      framing,
+      CARD_WIDTH,
+      CARD_HEIGHT,
+      CARD_MARGIN,
+      // Stated for a full-size master; a smaller one (a test double) is
+      // allowed the enlargement that brings it to the same size first.
+      (CARD_MAX_UPSCALE * MASTER_SIZE) / masterSize
+    );
+    return sharp({
+      create: { width: CARD_WIDTH, height: CARD_HEIGHT, channels: 4, background: TRANSPARENT },
+    })
+      .composite(layers)
+      .webp({ quality: 82 })
+      .toBuffer();
+  }
+
+  /**
+   * The Open Graph unfurl: the master's content, trimmed of its transparent
+   * framing, fitted into a 1200x630 card with a margin, on the site's own
+   * board ground and cell grid. A card and the details hero get that ground
+   * from CSS behind a transparent image; an unfurl has no CSS, so it is baked
+   * in. It was white until 2026-11, which washed out the translucent pipes
+   * and read as a blank page in Discord's dark theme.
+   */
+  private async renderOg(
+    master: ReturnType<typeof sharp>,
+    framing: PreviewFraming | undefined
+  ): Promise<Buffer> {
+    const layers = await this.fitTrimmed(master, framing, OG_WIDTH, OG_HEIGHT, OG_MARGIN);
     return sharp({
       create: { width: OG_WIDTH, height: OG_HEIGHT, channels: 4, background: OG_GROUND },
     })
@@ -824,13 +881,7 @@ export class PreviewImageService {
     const masterMeta = await master.clone().metadata();
     const masterSize = masterMeta.width ?? MASTER_SIZE;
 
-    const card = this.compositeGrid(
-      master.clone().resize(CARD_SIZE, CARD_SIZE, { fit: 'contain', background: TRANSPARENT }),
-      CARD_SIZE,
-      CARD_SIZE,
-      framing,
-      CARD_SIZE / masterSize
-    ).then(buf => sharp(buf).webp({ quality: 82 }).toBuffer());
+    const card = this.renderCard(master, framing, masterSize);
     const hero = this.compositeGrid(master.clone(), masterSize, masterSize, framing, 1).then(buf =>
       sharp(buf).webp({ quality: 82 }).toBuffer()
     );

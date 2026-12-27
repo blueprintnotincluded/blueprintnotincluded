@@ -5,7 +5,6 @@ import { By } from "@angular/platform-browser";
 import { Location } from "@angular/common";
 import { ActivatedRoute, Router, convertToParamMap } from "@angular/router";
 import { of, throwError, Subject } from "rxjs";
-import { FittedImageDirective } from "../../directives/fitted-image.directive";
 
 import { MessageService } from "primeng/api";
 
@@ -123,7 +122,6 @@ describe("BlueprintDetailsPageComponent", () => {
 
     await TestBed.configureTestingModule({
       declarations: [BlueprintDetailsPageComponent],
-      imports: [FittedImageDirective],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: BlueprintService, useValue: blueprintService },

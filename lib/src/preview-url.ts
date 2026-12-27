@@ -18,7 +18,10 @@
 // 6: skins and artworks. A building whose blueprint stores a skin
 // (`BuildingFacade`) or an artwork (`Artable`) is drawn wearing it; images
 // rendered before drew the building's own icon.
-export const PREVIEW_RENDER_VERSION = 6;
+// 7: card.webp is cropped to the build (480x300) instead of being the square
+// frame scaled down. The hero and the Open Graph image are unchanged, but all
+// three variants of a blueprint share one version.
+export const PREVIEW_RENDER_VERSION = 7;
 
 export type PreviewImageVariant = 'card.webp' | 'hero.webp' | 'og.png';
 
