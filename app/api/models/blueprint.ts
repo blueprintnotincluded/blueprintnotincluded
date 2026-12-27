@@ -88,10 +88,9 @@ export interface Blueprint extends Document {
   // where this is null/absent and leave a stored module alone.
   rocketInterior?: RocketInteriorModule | null;
   // The hull's template origin cell, resolved by the editor when the module
-  // was chosen and kept so the hull never moves as the blueprint grows. A
-  // blueprint with exactly one control station is aligned on it regardless;
-  // this is what anchors the others. null = none stored (pre-origin docs
-  // fall back to centring, which is what moved).
+  // was chosen and kept so the hull never moves as the blueprint grows or its
+  // control station is moved. null = none stored: pre-origin docs are aligned
+  // on their one control station, or centred without one.
   rocketInteriorOrigin?: RocketInteriorCell | null;
   currentVersionId?: mongoose.Types.ObjectId | null;
   forkedFrom?: {

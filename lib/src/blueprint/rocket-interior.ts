@@ -281,10 +281,9 @@ export function isBlueprintEmpty(blueprint: Blueprint): boolean {
 // (rocket-interior-fit.ts) for a stored blueprint. It wins over the station:
 // most rocket blueprints on the site were drawn by hand, hull and all, with the
 // station wherever the author liked, and there the station would put the hull
-// in the wrong place. A capture's stored origin is its station's anyway, and
-// the editor moves the stored origin along with a moved station
-// (BlueprintService.followStation). Without a stored origin the station
-// aligns; without either the hull is centred on the blueprint.
+// in the wrong place. The station is a building the player can move, so the
+// hull does not go with it. Without a stored origin the station aligns;
+// without either the hull is centred on the blueprint.
 export function placeRocketInterior(
   module: RocketInteriorModule,
   blueprint: Blueprint,
