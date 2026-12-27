@@ -1,5 +1,11 @@
 import { CommonModule } from "@angular/common";
-import { Component, ElementRef, Input, ViewChild } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  Input,
+  ViewChild,
+} from "@angular/core";
 
 /** Where the picture is: its magnification and its offset from centre, in CSS px. */
 export interface LightboxView {
@@ -88,7 +94,14 @@ export class PreviewLightboxComponent {
 
   // Pointers down on the stage, by id: one pans, two pinch.
   private readonly pointers = new Map<number, { x: number; y: number }>();
-  private pinchStart: { distance: number; scale: number } | null = null;
+  // Where a pinch began: the fingers' distance and midpoint, and the view
+  // then. Every frame of the pinch is worked out from this, not from the
+  // frame before, so the picture under each finger stays under it.
+  private pinchStart: {
+    distance: number;
+    centre: [number, number];
+    view: LightboxView;
+  } | null = null;
 
   static readonly BUTTON_STEP = 1.5;
   static readonly KEY_PAN_PX = 80;
@@ -164,7 +177,8 @@ export class PreviewLightboxComponent {
     if (this.pointers.size === 2)
       this.pinchStart = {
         distance: this.pinchDistance(),
-        scale: this.view.scale,
+        centre: this.pinchCentre(),
+        view: this.view,
       };
   }
 
@@ -174,11 +188,23 @@ export class PreviewLightboxComponent {
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.pointers.size === 2 && this.pinchStart != null) {
       if (this.pinchStart.distance === 0) return;
-      const scale =
-        (this.pinchStart.scale * this.pinchDistance()) /
-        this.pinchStart.distance;
+      const start = this.pinchStart;
+      const scale = (start.view.scale * this.pinchDistance()) / start.distance;
+      // Zoom about where the fingers' midpoint was, then carry the picture
+      // along with the midpoint: the point that was between the fingers is
+      // still between them.
+      const zoomed = zoomAbout(
+        start.view,
+        scale,
+        start.centre[0],
+        start.centre[1],
+      );
       const [px, py] = this.pinchCentre();
-      this.apply(zoomAbout(this.view, scale, px, py));
+      this.apply({
+        scale: zoomed.scale,
+        x: zoomed.x + px - start.centre[0],
+        y: zoomed.y + py - start.centre[1],
+      });
       return;
     }
     this.apply({
@@ -216,6 +242,14 @@ export class PreviewLightboxComponent {
       });
     } else return;
     event.preventDefault();
+  }
+
+  // The stage follows the window, and the pan bounds follow the stage: a
+  // picture dragged to the edge of a wide window would otherwise be left
+  // outside a narrow one (a phone turned on its side).
+  @HostListener("window:resize")
+  onResize(): void {
+    if (this.dialog?.nativeElement.open) this.apply(this.view);
   }
 
   private apply(view: LightboxView): void {

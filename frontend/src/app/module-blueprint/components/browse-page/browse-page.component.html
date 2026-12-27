@@ -42,7 +42,7 @@
     <div id="open-blueprint-panel" [hidden]="!openBoxShown">
       <app-open-blueprint-box
         #openBox
-        (failed)="openBoxShown = true"
+        (failed)="showOpenBoxError()"
       ></app-open-blueprint-box>
     </div>
 

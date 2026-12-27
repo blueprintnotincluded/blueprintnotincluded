@@ -43,6 +43,8 @@ export class OpenBlueprintBoxComponent {
   }
 
   constructor(
+    /** The box's own element, for a page that needs to bring it into view. */
+    readonly host: ElementRef<HTMLElement>,
     private router: Router,
     private pendingImport: PendingImportService,
   ) {}

@@ -1455,6 +1455,18 @@ describe("BrowsePageComponent", () => {
       expect(component.fileDragging).toBe(false);
     });
 
+    it("unfolds the box and brings it into view when a file is refused", () => {
+      vi.useFakeTimers();
+      const scrollIntoView = vi.fn();
+      component.openBox = {
+        host: { nativeElement: { scrollIntoView } },
+      } as any;
+      component.showOpenBoxError();
+      expect(component.openBoxShown).toBe(true);
+      vi.runAllTimers();
+      expect(scrollIntoView).toHaveBeenCalled();
+    });
+
     it("drops the veil when the drag leaves the page", () => {
       component.onWindowDragEnter(fileDrag());
       component.onWindowDragEnter(fileDrag()); // a child element

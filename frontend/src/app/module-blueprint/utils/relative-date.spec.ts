@@ -19,6 +19,15 @@ describe("relativeDate", () => {
     expect(relativeDate(at(2024, 6, 1), "en", now)).toBe("2 years ago");
   });
 
+  it("never says zero of the unit it has just switched to", () => {
+    const back = (n: number) => new Date(2026, 11, 26 - n, 12);
+    expect(relativeDate(back(7), "en", now)).toBe("last week");
+    expect(relativeDate(back(30), "en", now)).toBe("last month");
+    expect(relativeDate(back(31), "en", now)).toBe("last month");
+    expect(relativeDate(back(365), "en", now)).toBe("last year");
+    expect(relativeDate(back(366), "en", now)).toBe("last year");
+  });
+
   it("reads a date in the future as today", () => {
     expect(relativeDate(at(2026, 12, 28), "en", now)).toBe("today");
   });
