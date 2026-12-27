@@ -365,6 +365,104 @@ describe('Blueprint preview images', function () {
       expect(maxActive).to.equal(1);
     });
 
+    it('derives the variants of one blueprint at a time, inside the render queue', async function () {
+      // The sharp work is the larger half of a render. Run outside the queue
+      // it stacked up behind a burst of masters and slowed the whole API.
+      const cacheDir = tempCacheDir('preview-derive-');
+      const fakeMaster = await sharp({
+        create: { width: 8, height: 8, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } },
+      })
+        .png()
+        .toBuffer();
+      const events: string[] = [];
+      const service = new PreviewImageService({
+        cacheDir,
+        disabled: false,
+        renderMasterFn: async () => {
+          events.push('master');
+          return fakeMaster;
+        },
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const internals = service as any;
+      const deriveVariants = internals.deriveVariants.bind(service);
+      let deriving = 0;
+      let maxDeriving = 0;
+      internals.deriveVariants = async (master: unknown) => {
+        events.push('derive');
+        deriving++;
+        maxDeriving = Math.max(maxDeriving, deriving);
+        // Long enough for the next master to start, were it free to.
+        await new Promise(resolve => setTimeout(resolve, 20));
+        try {
+          return await deriveVariants(master);
+        } finally {
+          deriving--;
+        }
+      };
+
+      const ids = [new Types.ObjectId(), new Types.ObjectId(), new Types.ObjectId()];
+      const results = await Promise.all(
+        ids.map(id =>
+          service.getVariant(id.toString(), null, 'card.webp', async () => ({ items: [] }))
+        )
+      );
+
+      results.forEach(result => expect(result).to.not.be.null);
+      expect(maxDeriving).to.equal(1);
+      // The next master waits for the previous blueprint's variants.
+      expect(events).to.deep.equal(['master', 'derive', 'master', 'derive', 'master', 'derive']);
+    });
+
+    it('keeps the queue slot until every variant has settled, when one fails', async function () {
+      const cacheDir = tempCacheDir('preview-derive-fail-');
+      const fakeMaster = await sharp({
+        create: { width: 8, height: 8, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } },
+      })
+        .png()
+        .toBuffer();
+      const events: string[] = [];
+      const service = new PreviewImageService({
+        cacheDir,
+        disabled: false,
+        renderMasterFn: async () => {
+          events.push('master');
+          return fakeMaster;
+        },
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const internals = service as any;
+      const renderOg = internals.renderOg.bind(service);
+      let failCard = true;
+      const renderCard = internals.renderCard.bind(service);
+      internals.renderCard = async (...args: unknown[]) => {
+        if (failCard) {
+          failCard = false;
+          throw new Error('card exploded');
+        }
+        return renderCard(...args);
+      };
+      internals.renderOg = async (...args: unknown[]) => {
+        // Outlives the card's rejection by a wide margin.
+        await new Promise(resolve => setTimeout(resolve, 40));
+        events.push('og settled');
+        return renderOg(...args);
+      };
+      const loadMdb = async () => ({ items: [] });
+      const failedId = new Types.ObjectId().toString();
+
+      const [failed, next] = await Promise.all([
+        service.getVariant(failedId, null, 'card.webp', loadMdb),
+        service.getVariant(new Types.ObjectId().toString(), null, 'card.webp', loadMdb),
+      ]);
+
+      expect(failed).to.be.null;
+      expect(next).to.not.be.null;
+      expect(events).to.deep.equal(['master', 'og settled', 'master', 'og settled']);
+      // A sharp failure says nothing about the blueprint: it stays retryable.
+      expect(service.failedRenderCount).to.equal(0);
+    });
+
     it('fails fast (fallback, not hang) when the render queue is full', async function () {
       const cacheDir = tempCacheDir('preview-queue-');
       const fakeMaster = await sharp({

@@ -73,6 +73,9 @@ menubar opt out with `.bni-skin--editor` (`frontend/src/bni-skin.css`).
     `PREVIEW_RENDER_VERSION` 7): small builds no longer float in grid and tall ones are
     no longer cut off. **After deploy, run `npm run backfill-previews` in production**, or
     browse traffic pays for the re-renders one request at a time.
+    A whole render (master, then the sharp variants) holds one slot of the render queue, so
+    a burst of re-renders waits or is shed to the legacy thumbnail instead of slowing the
+    API; the backfill is still what spares visitors the wait.
   - *Details page.* The preview is the main element of a 1280 px page and opens in a
     lightbox with zoom and pan (`components/preview-lightbox/`). "Build it" has one
     leading action (`VISITOR_LEAD_ACTION` in the details component; the editor leads for
