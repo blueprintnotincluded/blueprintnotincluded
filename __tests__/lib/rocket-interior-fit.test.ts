@@ -299,9 +299,16 @@ describe('Rocket interior fit', function () {
       expect(
         rocketInteriorOriginFromStation(rocketInteriorLayout('small'), blueprint.blueprintItems)
       ).to.deep.equal({ x: 2, y: 6 });
-      expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({ x: 2, y: 3 });
-      // Roomier: it comes down no further than the floor the build stands on.
-      expect(fitRocketInteriorAround('medium', blueprint)).to.deep.equal({ x: 2, y: 4 });
+      expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({
+        origin: { x: 2, y: 3 },
+        unique: true,
+      });
+      // Roomier: it comes down no further than the floor the build stands on,
+      // and could sit elsewhere.
+      expect(fitRocketInteriorAround('medium', blueprint)).to.deep.equal({
+        origin: { x: 2, y: 4 },
+        unique: false,
+      });
     });
 
     it('lets pipes and wires cross the hull', () => {
@@ -310,7 +317,7 @@ describe('Rocket interior fit', function () {
         ['LiquidConduit', 3, 0],
         ['LiquidConduit', 3, -1]
       );
-      expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({ x: 2, y: 3 });
+      expect(fitRocketInteriorAround('small', blueprint)!.origin).to.deep.equal({ x: 2, y: 3 });
     });
 
     it('leaves a build spread in and out of the rocket to the station', () => {
@@ -323,7 +330,7 @@ describe('Rocket interior fit', function () {
     it('agrees with the station where the game puts it', () => {
       for (const module of ['small', 'medium'] as const) {
         const alone = build([ROCKET_CONTROL_STATION_ID, 7, 7]);
-        expect(fitRocketInteriorAround(module, alone)).to.deep.equal(
+        expect(fitRocketInteriorAround(module, alone)!.origin).to.deep.equal(
           rocketInteriorOriginFromStation(rocketInteriorLayout(module), alone.blueprintItems)
         );
       }
@@ -332,9 +339,11 @@ describe('Rocket interior fit', function () {
     it('works without a station', () => {
       const blueprint = build(['Ladder', 0, 0], ['Ladder', 5, 0]);
       // Six cells apart: only the nose cone's three bottom rows are that wide.
-      const { x, y } = fitRocketInteriorAround('small', blueprint)!;
+      const { origin, unique } = fitRocketInteriorAround('small', blueprint)!;
+      const { x, y } = origin;
       expect(x).to.equal(2);
       expect([0, 1, 2]).to.include(y);
+      expect(unique).to.equal(false);
     });
 
     it('has no answer for nothing, or for more than a room holds', () => {

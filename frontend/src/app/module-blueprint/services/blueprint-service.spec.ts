@@ -7,6 +7,7 @@ import {
   Vector2,
   decodeBniShareString,
   encodeBniShareString,
+  rocketInteriorLayout,
 } from "../../../../../lib/index";
 import { config, of, Subject, throwError } from "rxjs";
 
@@ -298,6 +299,49 @@ describe("BlueprintService", () => {
 
       // On the station it would be (2, 6), with the ladders under the floor.
       expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 2, y: 3 });
+    });
+  });
+
+  describe("an uncertain rocket position", () => {
+    let notices: number;
+    const use = (...positions: [number, number][]) => {
+      vi.spyOn(service.blueprint, "toMdbBlueprint").mockReturnValue(oneItem());
+      (service.blueprint as any).blueprintItems = positions.map(([x, y]) => ({
+        id: "Ladder",
+        position: { x, y },
+      }));
+    };
+
+    beforeEach(() => {
+      notices = 0;
+      service.rocketPositionUncertain$.subscribe(() => notices++);
+    });
+
+    it("opens the arrows and says so, once while they are out", () => {
+      use([0, 0]);
+      service.setRocketInterior("medium");
+      expect(service.rocketPositionOpen).toBe(true);
+      expect(notices).toBe(1);
+
+      service.setRocketInterior("medium");
+      expect(notices).toBe(1);
+    });
+
+    it("stays quiet when only one position holds the build", () => {
+      const { room } = rocketInteriorLayout("small");
+      use(...room.map(({ x, y }): [number, number] => [x, y]));
+      service.setRocketInterior("small");
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 0, y: 0 });
+      expect(service.rocketPositionOpen).toBe(false);
+      expect(notices).toBe(0);
+    });
+
+    it("stays quiet on an empty blueprint, and for a position it is given", () => {
+      service.setRocketInterior("small");
+      use([0, 0]);
+      service.setRocketInterior("small", { x: 4, y: 3 });
+      expect(service.rocketPositionOpen).toBe(false);
+      expect(notices).toBe(0);
     });
   });
 

@@ -20,5 +20,9 @@ export declare function fitRocketInterior(items: RocketInteriorAnchorItem[], dig
     y: number;
 }[] | null | undefined, options?: RocketInteriorFitOptions): RocketInteriorFit | null;
 export declare function fitRocketInteriorModule(module: RocketInteriorModule, items: RocketInteriorAnchorItem[], options?: RocketInteriorFitOptions): RocketInteriorCell | null;
-export declare function fitRocketInteriorAround(module: RocketInteriorModule, blueprint: Blueprint): RocketInteriorCell | null;
+export interface RocketInteriorPlacementAround {
+    origin: RocketInteriorCell;
+    unique: boolean;
+}
+export declare function fitRocketInteriorAround(module: RocketInteriorModule, blueprint: Blueprint): RocketInteriorPlacementAround | null;
 //# sourceMappingURL=rocket-interior-fit.d.ts.map

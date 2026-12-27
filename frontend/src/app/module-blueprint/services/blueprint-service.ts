@@ -1159,19 +1159,30 @@ export class BlueprintService implements IObsBlueprintChange {
     origin?: RocketInteriorCell,
   ) {
     this.metadata.rocketInterior = module;
-    this.metadata.rocketInteriorOrigin =
-      module == null
-        ? null
-        : origin != null
-          ? { x: origin.x, y: origin.y }
-          : this.resolveRocketInteriorOrigin(module);
+    let certain = true;
+    if (module == null) this.metadata.rocketInteriorOrigin = null;
+    else if (origin != null)
+      this.metadata.rocketInteriorOrigin = { x: origin.x, y: origin.y };
+    else {
+      const resolved = this.resolveRocketInteriorOrigin(module);
+      this.metadata.rocketInteriorOrigin = resolved?.origin ?? null;
+      certain = resolved?.certain ?? true;
+    }
     this.stationOrigin = this.currentStationOrigin();
     if (module == null) this.rocketPositionOpen = false;
     this.rocketInteriorChanged$.next(module);
+    // A guess: hand the author the arrows. Silent when they are already out.
+    if (!certain && !this.rocketPositionOpen) {
+      this.rocketPositionOpen = true;
+      this.rocketPositionUncertain$.next();
+    }
   }
 
   // Whether the panel that moves the rocket by hand is open.
   rocketPositionOpen = false;
+
+  // The rocket was just placed where it could as well be elsewhere.
+  readonly rocketPositionUncertain$ = new Subject<void>();
 
   // Moves the hull behind the blueprint by whole cells (y up). Stored like the
   // choice itself, so a saved blueprint keeps it.
@@ -1244,7 +1255,7 @@ export class BlueprintService implements IObsBlueprintChange {
 
   private resolveRocketInteriorOrigin(
     module: RocketInteriorModule,
-  ): RocketInteriorCell | null {
+  ): { origin: RocketInteriorCell; certain: boolean } | null {
     if (this.blueprint == null) return null;
     // A hull the author drew out of tiles: put the template on it. Most rocket
     // blueprints stored before the facade existed are drawn like this, with
@@ -1254,34 +1265,43 @@ export class BlueprintService implements IObsBlueprintChange {
         module,
         this.blueprint.blueprintItems,
       );
-      if (drawn != null) return drawn;
+      if (drawn != null) return { origin: drawn, certain: true };
     }
     // An empty blueprint has nothing to centre on, so the hull goes in the
     // middle of the view the author is looking at — not the world origin,
     // which, with the hull spanning negative cells, lands wherever the camera
     // happens to be and read as "stuck in the top-left corner".
-    if (isBlueprintEmpty(this.blueprint)) {
+    // Nothing to get wrong either, so nothing to check.
+    const empty = isBlueprintEmpty(this.blueprint);
+    if (empty) {
       const centre = BlueprintService.viewportCentreCell();
       if (centre != null)
-        return rocketInteriorOriginCentredOnPoint(
-          rocketInteriorLayout(module),
-          centre,
-        );
+        return {
+          origin: rocketInteriorOriginCentredOnPoint(
+            rocketInteriorLayout(module),
+            centre,
+          ),
+          certain: true,
+        };
     }
     // Around everything built, before the station: it may have been moved.
     const around = fitRocketInteriorAround(module, this.blueprint);
-    if (around != null) return around;
+    if (around != null)
+      return { origin: around.origin, certain: around.unique };
     const fromStation = rocketInteriorOriginFromStation(
       rocketInteriorLayout(module),
       this.blueprint.blueprintItems,
     );
-    if (fromStation != null) return fromStation;
+    if (fromStation != null) return { origin: fromStation, certain: false };
     const placement = placeRocketInterior(
       module,
       this.blueprint,
       this.metadata.rocketInteriorOrigin ?? null,
     );
-    return { x: placement.origin.x, y: placement.origin.y };
+    return {
+      origin: { x: placement.origin.x, y: placement.origin.y },
+      certain: empty,
+    };
   }
 
   // The world point (cell units) at the middle of the editor canvas, or null

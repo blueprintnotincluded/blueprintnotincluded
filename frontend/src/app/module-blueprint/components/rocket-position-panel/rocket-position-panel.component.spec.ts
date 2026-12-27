@@ -1,13 +1,18 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MessageService } from "primeng/api";
+import { Subject } from "rxjs";
 import { BlueprintService } from "../../services/blueprint-service";
 import { RocketPositionPanelComponent } from "./rocket-position-panel.component";
 
 describe("RocketPositionPanelComponent", () => {
   let fixture: ComponentFixture<RocketPositionPanelComponent>;
   let service: any;
+  let messages: { add: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
+    messages = { add: vi.fn() };
     service = {
+      rocketPositionUncertain$: new Subject<void>(),
       rocketPositionOpen: true,
       metadata: { rocketInterior: "small" },
       moveRocketInterior: vi.fn(),
@@ -15,7 +20,10 @@ describe("RocketPositionPanelComponent", () => {
     };
     await TestBed.configureTestingModule({
       declarations: [RocketPositionPanelComponent],
-      providers: [{ provide: BlueprintService, useValue: service }],
+      providers: [
+        { provide: BlueprintService, useValue: service },
+        { provide: MessageService, useValue: messages },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(RocketPositionPanelComponent);
     fixture.detectChanges();
@@ -39,6 +47,16 @@ describe("RocketPositionPanelComponent", () => {
   it("goes back to the automatic position by picking the module again", () => {
     find(".rocket-panel-auto")!.click();
     expect(service.setRocketInterior).toHaveBeenCalledExactlyOnceWith("small");
+  });
+
+  it("tells the author when the position is a guess", () => {
+    expect(messages.add).not.toHaveBeenCalled();
+    service.rocketPositionUncertain$.next();
+    expect(messages.add).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    service.rocketPositionUncertain$.next();
+    expect(messages.add).toHaveBeenCalledTimes(1);
   });
 
   it("shows only while open, on a blueprint with a rocket", () => {
