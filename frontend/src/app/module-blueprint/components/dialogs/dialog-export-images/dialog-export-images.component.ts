@@ -91,22 +91,34 @@ export class DialogExportImagesComponent implements OnInit {
   }
 
   ngOnInit() {
-    const overlayList: Overlay[] = [
-      Overlay.Base,
-      Overlay.Power,
-      Overlay.Liquid,
-      Overlay.Gas,
-      Overlay.Automation,
-      Overlay.Conveyor,
+    // The texts of the overlay menu, so they share its translations. The file
+    // names keep the English ones of DrawHelpers.overlayString.
+    this.overlayOptions = [
+      {
+        value: Overlay.Base,
+        label: $localize`:overlay switch on the menu:Buildings`,
+      },
+      {
+        value: Overlay.Power,
+        label: $localize`:overlay switch on the menu:Power`,
+      },
+      {
+        value: Overlay.Liquid,
+        label: $localize`:overlay switch on the menu:Plumbing`,
+      },
+      {
+        value: Overlay.Gas,
+        label: $localize`:overlay switch on the menu:Ventilation`,
+      },
+      {
+        value: Overlay.Automation,
+        label: $localize`:overlay switch on the menu:Automation`,
+      },
+      {
+        value: Overlay.Conveyor,
+        label: $localize`:overlay switch on the menu:Shipment`,
+      },
     ];
-
-    this.overlayOptions = [];
-    overlayList.map((overlay) => {
-      this.overlayOptions.push({
-        label: DrawHelpers.overlayString[overlay],
-        value: overlay,
-      });
-    });
   }
 
   getOverlayUrl(overlay: Overlay) {
