@@ -41,11 +41,23 @@ export function resolveOpenBlueprintTarget(
   return { kind: "import", text };
 }
 
-// The shortest thing treated as a share string when it turns up in the
-// search field. A share string is base64 of a compressed blueprint: hundreds
-// of characters with no space in them. No search is 120 characters without
-// one.
-const SHARE_STRING_MIN_LENGTH = 120;
+/**
+ * Whether text is a BlueprintsV2 share string: base64 of a four-byte length
+ * followed by a gzip stream (lib/src/io/bni/bni-share-string.ts). The gzip
+ * magic number, bytes 4 and 5, is what is checked. Not a length: the smallest
+ * blueprints encode to barely a hundred characters, and a long word is not
+ * one.
+ */
+export function isShareString(raw: string): boolean {
+  const text = raw.trim();
+  if (text.length < 12 || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return false;
+  try {
+    const head = atob(text.slice(0, 8));
+    return head.charCodeAt(4) === 0x1f && head.charCodeAt(5) === 0x8b;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What a paste into the *search* field should open, or null when it is just
@@ -57,7 +69,5 @@ export function resolveSearchPaste(raw: string): OpenBlueprintTarget | null {
   if (target == null || target.kind === "saved") return target;
   const text = target.text;
   const looksLikeFile = text.startsWith("{") && text.endsWith("}");
-  const looksLikeShareString =
-    text.length >= SHARE_STRING_MIN_LENGTH && !/\s/.test(text);
-  return looksLikeFile || looksLikeShareString ? target : null;
+  return looksLikeFile || isShareString(text) ? target : null;
 }

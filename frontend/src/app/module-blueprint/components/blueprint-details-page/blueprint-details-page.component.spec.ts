@@ -1158,8 +1158,13 @@ describe("BlueprintDetailsPageComponent", () => {
   });
 
   it("shows how long ago it was posted, with the date itself on hover", () => {
+    // The calendar day before, at local midday: not 24 hours ago, which is
+    // the same day or two days back across a daylight-saving change.
+    const yesterday = new Date();
+    yesterday.setHours(12, 0, 0, 0);
+    yesterday.setDate(yesterday.getDate() - 1);
     blueprintService.getBlueprintDetails.mockReturnValue(
-      of(makeDetails({ createdAt: new Date(Date.now() - 86400000) })),
+      of(makeDetails({ createdAt: yesterday })),
     );
     fixture.detectChanges();
     const date = fixture.nativeElement.querySelector(".details-date");

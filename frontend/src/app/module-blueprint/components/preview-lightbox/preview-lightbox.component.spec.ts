@@ -114,6 +114,54 @@ describe("PreviewLightboxComponent", () => {
     expect(component.view.x).toBe(30);
   });
 
+  it("keeps the picture under a finger that stays still during a pinch", () => {
+    component.open();
+    // a 600x600 stage whose centre is at (300, 300)
+    component.stage = {
+      nativeElement: {
+        getBoundingClientRect: () => ({
+          left: 0,
+          top: 0,
+          width: 600,
+          height: 600,
+        }),
+      },
+    } as any;
+    const finger = (id: number, x: number) =>
+      ({ pointerId: id, clientX: x, clientY: 300, target: null }) as any;
+    component.onPointerDown(finger(1, 200)); // 100 left of centre
+    component.onPointerDown(finger(2, 400)); // 100 right of centre
+    component.onPointerMove(finger(2, 450));
+    component.onPointerMove(finger(2, 500)); // now 200 right: 1.5x
+    expect(component.view.scale).toBe(1.5);
+    // the picture point under finger 1 (-100 from centre) is drawn at
+    // x + (-100 * 1.5), and finger 1 has not moved from -100
+    expect(component.view.x + -100 * component.view.scale).toBe(-100);
+  });
+
+  it("brings the picture back inside the stage when the window shrinks", () => {
+    component.open();
+    let width = 1000;
+    component.stage = {
+      nativeElement: {
+        getBoundingClientRect: () => ({
+          left: 0,
+          top: 0,
+          width,
+          height: 1000,
+        }),
+      },
+    } as any;
+    component.zoomBy(4);
+    component.onPointerDown({ pointerId: 1, clientX: 0, clientY: 0 } as any);
+    component.onPointerMove({ pointerId: 1, clientX: 5000, clientY: 0 } as any);
+    expect(component.view.x).toBe(1500);
+    width = 300;
+    component.onResize();
+    // 300 px stage side at 4x is 1200: 450 px to spare each side
+    expect(component.view.x).toBe(450);
+  });
+
   it("zooms on the wheel without scrolling the page", () => {
     component.open();
     const event = {

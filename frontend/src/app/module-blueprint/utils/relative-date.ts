@@ -50,8 +50,11 @@ export function relativeDate(
   }
   if (days < 7) return format.format(-days, "day");
   if (days < 30) return format.format(-Math.floor(days / 7), "week");
-  if (days < 365) return format.format(-Math.floor(days / 30.44), "month");
-  return format.format(-Math.floor(days / 365.25), "year");
+  // At least one of the unit it has just switched to: 30 days is "last
+  // month", not the "this month" that zero months ago would be.
+  if (days < 365)
+    return format.format(-Math.max(1, Math.floor(days / 30.44)), "month");
+  return format.format(-Math.max(1, Math.floor(days / 365.25)), "year");
 }
 
 /** The date itself, `2026-12-25` in the reader's time zone: what the relative words stand for. */

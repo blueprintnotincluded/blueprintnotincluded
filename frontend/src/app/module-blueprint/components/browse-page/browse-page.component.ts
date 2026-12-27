@@ -87,6 +87,22 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
     if (this.openBoxShown) setTimeout(() => this.openBox?.focus());
   }
 
+  /**
+   * A dropped file was refused. The reason is printed in the box, which is
+   * folded away and, for a reader who has scrolled, off the top of the
+   * screen: unfold it and bring it into view.
+   */
+  showOpenBoxError(): void {
+    this.openBoxShown = true;
+    // After the panel is unhidden and the message rendered.
+    setTimeout(() =>
+      this.openBox?.host.nativeElement.scrollIntoView?.({
+        block: "center",
+        behavior: "smooth",
+      }),
+    );
+  }
+
   // ---- a file dropped anywhere on the page ----
   // The box used to be the only drop target, and it is now folded away. The
   // window listens instead, so "drag the file onto the site" works wherever

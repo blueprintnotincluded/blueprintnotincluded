@@ -399,7 +399,14 @@ describe("BlueprintCardComponent", () => {
     expect(chip.nativeElement.textContent).toContain("85");
   });
   describe("date, newness and category colour", () => {
-    const daysBack = (n: number) => new Date(Date.now() - n * 86400000);
+    // Calendar days back at local midday, not multiples of 24 hours: the
+    // card counts calendar days, and a day is 23 or 25 hours long twice a year.
+    const daysBack = (n: number) => {
+      const date = new Date();
+      date.setHours(12, 0, 0, 0);
+      date.setDate(date.getDate() - n);
+      return date;
+    };
 
     it("shows how long ago it was posted, with the date itself on hover", () => {
       component.item = makeItem({ createdAt: daysBack(1) });

@@ -1,3 +1,4 @@
+import { encodeBniShareString } from "../../../../../../lib/index";
 import {
   resolveOpenBlueprintTarget,
   resolveSearchPaste,
@@ -91,12 +92,19 @@ describe("resolveSearchPaste", () => {
     ).toBeNull();
   });
 
-  it("opens a share string or a .blueprint file's text", () => {
-    const shareString = "H4sIAAAAAAAA".padEnd(200, "Ab9+/");
+  it("opens a share string or a .blueprint file's text", async () => {
+    // A real one, and a short one: the smallest blueprints encode to barely
+    // a hundred characters.
+    const shareString = await encodeBniShareString(
+      '{"friendlyname":"T","buildings":[],"digcommands":[{"x":0,"y":0}]}',
+    );
+    expect(shareString.length).toBeLessThan(130);
     expect(resolveSearchPaste(shareString)).toEqual({
       kind: "import",
       text: shareString,
     });
+    // Long, base64-shaped, and not gzip inside: a word, to the search.
+    expect(resolveSearchPaste("Supercalifragilistic".repeat(8))).toBeNull();
     const file = '{\n  "friendlyname": "x"\n}';
     expect(resolveSearchPaste(file)).toEqual({ kind: "import", text: file });
   });
