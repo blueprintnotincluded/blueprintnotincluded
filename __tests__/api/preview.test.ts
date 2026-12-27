@@ -425,21 +425,24 @@ describe('Blueprint preview images', function () {
       const service = new PreviewImageService({
         cacheDir,
         disabled: false,
-        renderMasterFn: async () => {
+        // The two requests reach the queue in either order, so the card that
+        // fails is the one of the blueprint being rendered, not the first one
+        // drawn. The slot lasts the whole render: the card drawn next belongs
+        // to the master rendered last.
+        renderMasterFn: async mdb => {
           events.push('master');
+          failCard = mdb === failingMdb;
           return fakeMaster;
         },
       });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const internals = service as any;
       const renderOg = internals.renderOg.bind(service);
-      let failCard = true;
+      const failingMdb = { items: [] };
+      let failCard = false;
       const renderCard = internals.renderCard.bind(service);
       internals.renderCard = async (...args: unknown[]) => {
-        if (failCard) {
-          failCard = false;
-          throw new Error('card exploded');
-        }
+        if (failCard) throw new Error('card exploded');
         return renderCard(...args);
       };
       internals.renderOg = async (...args: unknown[]) => {
@@ -452,7 +455,7 @@ describe('Blueprint preview images', function () {
       const failedId = new Types.ObjectId().toString();
 
       const [failed, next] = await Promise.all([
-        service.getVariant(failedId, null, 'card.webp', loadMdb),
+        service.getVariant(failedId, null, 'card.webp', async () => failingMdb),
         service.getVariant(new Types.ObjectId().toString(), null, 'card.webp', loadMdb),
       ]);
 
