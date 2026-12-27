@@ -397,7 +397,11 @@ export class ComponentSaveDialogComponent implements OnDestroy {
       if (!("rocketInterior" in this.blueprintService.metadata)) {
         const fit = this.blueprintService.suggestRocketInterior();
         if (fit != null) {
-          this.blueprintService.setRocketInterior(fit.module, fit.origin);
+          // Without a hull or digs to go by, the station says which module it
+          // is but not where the hull is: the setter works that out.
+          if (fit.evidence === "station")
+            this.blueprintService.setRocketInterior(fit.module);
+          else this.blueprintService.setRocketInterior(fit.module, fit.origin);
           this.saveBlueprintForm.patchValue({ rocketInterior: fit.module });
         }
       }

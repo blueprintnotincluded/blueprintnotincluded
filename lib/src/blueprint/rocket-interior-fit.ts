@@ -1,5 +1,7 @@
 import { BuildLocationRule } from '../enums/build-location-rule';
+import { DrawHelpers } from '../drawing/draw-helpers';
 import { OniItem } from '../oni-item';
+import { Blueprint } from './blueprint';
 import {
   ROCKET_CONTROL_STATION_ID,
   ROCKET_INTERIOR_MODULES,
@@ -8,6 +10,7 @@ import {
   RocketInteriorLayout,
   RocketInteriorModule,
   rocketInteriorLayout,
+  rocketInteriorOriginCentred,
   rocketInteriorOriginFromStation,
 } from './rocket-interior';
 
@@ -363,4 +366,59 @@ export function fitRocketInteriorModule(
   if (drawn.length === 0) return null;
   drawn.sort(better);
   return { ...drawn[0].origin };
+}
+
+// Where one given module holds what was built: the placement that leaves the
+// fewest cells outside the room, the nearest to where the station would put it
+// (or, without one station, to the middle of the build). The station alone is
+// only right while it stands where the game first put it; an author who moved
+// it up would see the hull go up with it and the rest end up under the floor.
+//
+// Cells are whole footprints, and the dig commands of a capture, which are
+// room cells too. Pipes and wires run through walls and do not count. Null
+// when there is nothing to hold, or no placement holds it.
+export function fitRocketInteriorAround(
+  module: RocketInteriorModule,
+  blueprint: Blueprint
+): RocketInteriorCell | null {
+  const layout = rocketInteriorLayout(module);
+  const cells = new Map<string, RocketInteriorCell>();
+  const add = ({ x, y }: RocketInteriorCell) => cells.set(key(x, y), { x, y });
+  for (const item of blueprint.blueprintItems) {
+    if (item.oniItem?.isWire) continue;
+    if (item.tileIndexes == null) add(item.position);
+    else for (const index of item.tileIndexes) add(DrawHelpers.getTilePosition(index));
+  }
+  for (const dig of blueprint.digCommands ?? []) add(dig);
+
+  const limit = strayLimit(cells.size);
+  if (cells.size === 0 || cells.size - limit > layout.room.length) return null;
+
+  const extent = (list: RocketInteriorCell[]) => ({
+    min: { x: Math.min(...list.map(c => c.x)), y: Math.min(...list.map(c => c.y)) },
+    max: { x: Math.max(...list.map(c => c.x)), y: Math.max(...list.map(c => c.y)) },
+  });
+  const built = extent([...cells.values()]);
+  const room = extent(layout.room);
+  const roomCells = new Set(layout.room.map(c => key(c.x, c.y)));
+  const wanted =
+    rocketInteriorOriginFromStation(layout, blueprint.blueprintItems) ??
+    rocketInteriorOriginCentred(layout, built.min, built.max);
+
+  let best: { origin: RocketInteriorCell; outside: number; distance: number } | null = null;
+  // Every placement where the room meets the build.
+  for (let x = built.min.x - room.max.x; x <= built.max.x - room.min.x; x++)
+    for (let y = built.min.y - room.max.y; y <= built.max.y - room.min.y; y++) {
+      let outside = 0;
+      for (const cell of cells.values())
+        if (!roomCells.has(key(cell.x - x, cell.y - y))) outside++;
+      const distance = Math.abs(x - wanted.x) + Math.abs(y - wanted.y);
+      if (
+        best == null ||
+        outside < best.outside ||
+        (outside === best.outside && distance < best.distance)
+      )
+        best = { origin: { x, y }, outside, distance };
+    }
+  return best != null && best.outside <= limit ? best.origin : null;
 }
