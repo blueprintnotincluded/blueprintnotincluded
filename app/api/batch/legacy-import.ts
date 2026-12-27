@@ -178,7 +178,10 @@ export function cleanLegacyData(data: unknown): CleanedData {
     // A copy, position included: correctPositions below moves it in place.
     // Stored positions are plain { x, y } objects, whatever the type says.
     const position = item.position == null ? item.position : ({ ...item.position } as Vector2);
-    kept.push({ ...item, position });
+    // Under the id the site knows the building by (REPLACED_PREFAB_IDS), as
+    // the editor saves it: the content key is over stored ids, so an old id
+    // would make the same layout a different one.
+    kept.push({ ...item, id: currentPrefabId(item.id), position });
   }
 
   // Only the keys the site stores: an old document can carry others
@@ -353,6 +356,30 @@ function argValue(argv: string[], flag: string): string | null {
   return value == null || value.startsWith('--') ? null : value;
 }
 
+// A name as the report prints it. Not String(): a name that is an object can
+// throw on conversion, and one bad document must not end the run.
+export function printableName(name: unknown): string {
+  if (typeof name === 'string') return name;
+  try {
+    return JSON.stringify(name) ?? String(name);
+  } catch {
+    return '(unprintable)';
+  }
+}
+
+/** True when the report would be written over the backup it was read from. */
+export function sameFile(a: string, b: string): boolean {
+  const real = (file: string) => {
+    const resolved = path.resolve(file);
+    try {
+      return fs.realpathSync(resolved);
+    } catch {
+      return resolved;
+    }
+  };
+  return real(a) === real(b);
+}
+
 function tally<K>(counts: Map<K, number>, key: K, by = 1) {
   counts.set(key, (counts.get(key) ?? 0) + by);
 }
@@ -363,19 +390,32 @@ function ranked<K>(counts: Map<K, number>): [K, number][] {
 
 const SAMPLE = 12;
 
-async function readSiteState(ids: string[]): Promise<SiteState & { idsOnSite: Set<string> }> {
+/** What the site holds: read from the connected database, models initialised. */
+export async function readSiteState(
+  ids: string[]
+): Promise<SiteState & { idsOnSite: Set<string> }> {
   const published = { deletedAt: null, isPublished: { $in: [true, null] } };
 
+  // What is published is read from `blueprints`, for names and content
+  // alike: a search row's own status is patched after the fact and can be
+  // stale, and a row left "published" for a draft must not keep a blueprint out.
   const nameKeys = new Set<string>();
+  const publishedIds = new Set<string>();
   const names = BlueprintModel.model.find(published).select('name').lean().cursor();
-  for await (const doc of names) if (typeof doc.name === 'string') nameKeys.add(nameKey(doc.name));
+  for await (const doc of names) {
+    publishedIds.add(String(doc._id));
+    if (typeof doc.name === 'string') nameKeys.add(nameKey(doc.name));
+  }
 
-  const keys: (string | null)[] = await BlueprintSearchModel.model.distinct('clusterKey', {
-    lang: 'en',
-    deletedAt: null,
-    isPublished: true,
-  });
-  const clusterKeys = new Set(keys.filter((key): key is string => key != null));
+  const clusterKeys = new Set<string>();
+  const rows = BlueprintSearchModel.model
+    .find({ lang: 'en', clusterKey: { $ne: null } })
+    .select('blueprintId clusterKey')
+    .lean()
+    .cursor();
+  for await (const row of rows)
+    if (row.clusterKey != null && publishedIds.has(String(row.blueprintId)))
+      clusterKeys.add(row.clusterKey);
 
   // Any state: a deleted or draft document still holds its id.
   const idsOnSite = new Set<string>();
@@ -426,7 +466,7 @@ async function run(file: string, out: string | null) {
   const skip = (record: LegacyRecord, reason: SkipReason, detail?: string) => {
     tally(reasons, reason);
     const list = samples.get(reason) ?? [];
-    if (list.length < SAMPLE) list.push(String(record.name));
+    if (list.length < SAMPLE) list.push(printableName(record.name));
     samples.set(reason, list);
     if (detail != null) tally(details, `${reason}: ${detail}`);
     decisions.push({
@@ -586,7 +626,12 @@ if (require.main === module) {
     );
     process.exit(1);
   }
-  run(file, argValue(process.argv, '--out')).catch(err => {
+  const out = argValue(process.argv, '--out');
+  if (out != null && sameFile(file, out)) {
+    console.error('--out names the backup itself: the report would replace it.');
+    process.exit(1);
+  }
+  run(file, out).catch(err => {
     console.error(err);
     process.exit(1);
   });
