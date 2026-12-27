@@ -37,11 +37,16 @@ export function drawGridLines(
     }
   };
 
-  forEachLine(camera.cameraOffset.x, width, (x) => {
+  // Aimed at the centre of a pixel. A line between two pixels goes to either,
+  // and a texture (an export), drawn upside down, does not pick the row the
+  // screen does. These are the pixels the screen picks.
+  forEachLine(camera.cameraOffset.x, width, (position) => {
+    const x = Math.ceil(position) - 0.5;
     graphics.moveTo(x, 0);
     graphics.lineTo(x, height);
   });
-  forEachLine(camera.cameraOffset.y, height, (y) => {
+  forEachLine(camera.cameraOffset.y, height, (position) => {
+    const y = Math.floor(position) + 0.5;
     graphics.moveTo(0, y);
     graphics.lineTo(width, y);
   });
