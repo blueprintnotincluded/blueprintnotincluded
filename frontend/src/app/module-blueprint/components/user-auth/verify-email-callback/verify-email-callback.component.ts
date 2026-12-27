@@ -37,10 +37,12 @@ export class VerifyEmailCallbackComponent implements OnInit {
     this.errorMessage = "";
 
     this.authService.resendVerification(this.userId).subscribe({
+      // The server answers the same whether or not a code went out (it does
+      // not say whether the id is an account), so neither does this.
       next: () => {
         this.resending = false;
         this.resendMessage =
-          "We sent a new code. It can take a minute to arrive; check your spam folder too.";
+          "If this address still needs verifying, a new code is on its way. It can take a minute to arrive; check your spam folder too.";
       },
       error: () => {
         this.resending = false;

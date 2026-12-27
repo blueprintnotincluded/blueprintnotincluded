@@ -115,6 +115,8 @@ describe("VerifyEmailCallbackComponent", () => {
       component.resend();
       expect(mockAuth.resendVerification).toHaveBeenCalledWith("u123");
       expect(component.resendMessage).toContain("new code");
+      // The server's 200 does not mean a code went out.
+      expect(component.resendMessage).not.toContain("We sent");
       expect(component.errorMessage).toBe("");
       expect(component.resending).toBe(false);
     });
