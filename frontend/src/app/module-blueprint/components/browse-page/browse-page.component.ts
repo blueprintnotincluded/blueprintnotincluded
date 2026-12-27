@@ -212,6 +212,25 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
   // failed). See fetchFacetCounts.
   private facetRequestKey: string | null = null;
 
+  /** Today's blueprints from the legacy archive; empty until they load, and
+   * for good if they do not (the row is an extra, so a failure is silent). */
+  archivePicks: BlueprintListItem[] = [];
+  /** The row sits under this many cards: two rows of the usual three, so new
+   * work is always what the page opens with. */
+  readonly archiveRowAfter = 6;
+
+  /** Only on the front page: someone who searched, filtered or picked a sort
+   * asked for something else. Hidden packs do not count, since they are an
+   * account setting and the picks are base game only. */
+  get showArchiveRow(): boolean {
+    return (
+      this.archivePicks.length > 0 &&
+      this.viewMode === "discover" &&
+      this.sort === DEFAULT_SORT &&
+      this.activeFilterCount === this.excludeDlcs.length
+    );
+  }
+
   viewMode: "discover" | "feed" = "discover";
   followingCount = 0;
   /** mobile-only: whether the facet sidebar disclosure is open */
@@ -375,6 +394,11 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
       } else if (changed) {
         this.transitionList();
       }
+    });
+
+    this.blueprintService.getArchivePicks().subscribe({
+      next: (response) => (this.archivePicks = response.blueprints),
+      error: () => {},
     });
 
     if (this.loggedIn) {

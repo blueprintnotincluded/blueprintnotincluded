@@ -366,6 +366,71 @@
     transform 160ms ease-out;
 }
 
+/* "From the archive": a full-width band between two rows of the grid. dense
+ * lets the cards after it fill the row above when the column count does not
+ * divide the cards before it. */
+.blueprint-grid {
+  grid-auto-flow: row dense;
+}
+
+.archive-row {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 16px 0 10px;
+  border-block: var(--bni-line-w) dashed var(--bni-rule-hi);
+}
+
+.archive-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.archive-row__head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.archive-row__head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--bni-muted);
+}
+
+.archive-row__head a {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Fits its four cards on a wide screen and scrolls sideways on a narrow one.
+ * The padding keeps the cards' drop edge from being clipped. */
+.archive-row__cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(205px, 1fr);
+  gap: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 4px 4px 10px;
+  margin: 0 -4px;
+}
+
+.archive-row__cards:focus-visible {
+  outline: 2px solid var(--bni-mark);
+  outline-offset: 2px;
+  border-radius: var(--bni-radius);
+}
+
+.archive-row__cards > * {
+  scroll-snap-align: start;
+}
+
 .blueprint-grid--leaving {
   opacity: 0;
   transform: translateY(6px);

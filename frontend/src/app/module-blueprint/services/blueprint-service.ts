@@ -928,6 +928,13 @@ export class BlueprintService implements IObsBlueprintChange {
     );
   }
 
+  // Today's "From the archive" row on Discover.
+  getArchivePicks() {
+    return this.http.get<RelatedBlueprintsResponse>(
+      this.contentLocale.appendToUrl("/api/archive-picks"),
+    );
+  }
+
   // "You might also like" shelf for the details page. Token is optional; the
   // backend uses it to personalize myRating/ownedByMe on the returned cards.
   getRelatedBlueprints(id: string) {

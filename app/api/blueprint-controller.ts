@@ -84,6 +84,8 @@ import {
   PUBLISHED_FILTER,
   ParsedBlueprintFilters,
 } from './services/blueprint-filter-service';
+import { isLegacyArchiveUser } from './legacy-archive';
+import { archivePickIds } from './services/archive-picks-service';
 import { facetsCache, facetsCacheKey } from './services/facets-cache';
 import { facetRows, facetRowsCanAnswer } from './services/facet-rows-service';
 import mongoose from 'mongoose';
@@ -1371,6 +1373,76 @@ export class BlueprintController {
     };
   }
 
+  // A short row of cards outside the main list: the related shelf and the
+  // archive picks.
+  private static async shelfResponse(
+    req: Request,
+    page: Blueprint[]
+  ): Promise<RelatedBlueprintsResponse> {
+    let commentCounts = new Map<string, number>();
+    try {
+      commentCounts = await BlueprintController.getCommentCounts(
+        page.map(blueprint => blueprint._id as mongoose.Types.ObjectId)
+      );
+    } catch (err) {
+      console.log('shelf comment count aggregate error');
+      console.log(err);
+    }
+
+    let forkedFromNames = new Map<string, string | null>();
+    try {
+      forkedFromNames = await BlueprintController.getForkedFromNames(
+        page
+          .filter(blueprint => blueprint.forkedFrom != null)
+          .map(blueprint => blueprint.forkedFrom!.blueprintId)
+      );
+    } catch (err) {
+      console.log('shelf forkedFrom name lookup error');
+      console.log(err);
+    }
+
+    const resolvedTitles = await resolveTitles(
+      page.map(titleSourceOf),
+      BlueprintController.viewerContentLang(req)
+    );
+
+    return {
+      blueprints: page.map(blueprint =>
+        BlueprintController.buildListItem(
+          blueprint,
+          commentCounts,
+          forkedFromNames,
+          new Map(),
+          resolvedTitles
+        )
+      ),
+    };
+  }
+
+  /** Today's "From the archive" row on Discover; empty when there is no archive. */
+  public async getArchivePicks(req: Request, res: Response): Promise<void> {
+    if (BlueprintModel.model == null) {
+      res.status(503).send();
+      return;
+    }
+    try {
+      const ids = await archivePickIds();
+      const found = await BlueprintModel.model
+        .find({ _id: { $in: ids }, deletedAt: null, isPublished: PUBLISHED_FILTER })
+        .select('-data -thumbnail -rawSource')
+        .populate('owner');
+      const byId = new Map(found.map(blueprint => [blueprint.id as string, blueprint]));
+      const page = ids.flatMap(id => byId.get(id) ?? []);
+      const response = await BlueprintController.shelfResponse(req, page);
+      setFeedCacheControl(req, res);
+      res.json(response);
+    } catch (err) {
+      console.log('getArchivePicks error');
+      console.log(err);
+      res.status(500).json(apiError(500, 'Failed to retrieve archive picks'));
+    }
+  }
+
   // "You might also like": same category/subcategory/DLC requirements, or same
   // author, scored simply and merged. Two cheap indexed queries + in-memory
   // scoring — plenty at this catalog's size, and avoids an aggregation with
@@ -1399,7 +1471,9 @@ export class BlueprintController {
         return;
       }
 
-      const sourceOwnerId = ownerIdOf(source);
+      // "Same author" says nothing about an archive blueprint: the archive owns
+      // thousands of unrelated ones, which would fill the shelf by themselves.
+      const sourceOwnerId = isLegacyArchiveUser(ownerIdOf(source)) ? null : ownerIdOf(source);
 
       const pools = await Promise.all([
         source.category != null
@@ -1415,17 +1489,19 @@ export class BlueprintController {
               .select('-data -thumbnail -rawSource')
               .populate('owner')
           : Promise.resolve([]),
-        BlueprintModel.model
-          .find({
-            deletedAt: null,
-            isPublished: PUBLISHED_FILTER,
-            owner: source.owner,
-            _id: { $ne: blueprintId },
-          })
-          .sort({ createdAt: -1 })
-          .limit(RELATED_LIMIT * 4)
-          .select('-data -thumbnail -rawSource')
-          .populate('owner'),
+        sourceOwnerId != null
+          ? BlueprintModel.model
+              .find({
+                deletedAt: null,
+                isPublished: PUBLISHED_FILTER,
+                owner: source.owner,
+                _id: { $ne: blueprintId },
+              })
+              .sort({ createdAt: -1 })
+              .limit(RELATED_LIMIT * 4)
+              .select('-data -thumbnail -rawSource')
+              .populate('owner')
+          : Promise.resolve([]),
       ]);
 
       const candidates = new Map<string, Blueprint>();
@@ -1464,45 +1540,7 @@ export class BlueprintController {
       });
 
       const page = scored.slice(0, RELATED_LIMIT).map(s => s.candidate);
-
-      let commentCounts = new Map<string, number>();
-      try {
-        commentCounts = await BlueprintController.getCommentCounts(
-          page.map(blueprint => blueprint._id as mongoose.Types.ObjectId)
-        );
-      } catch (err) {
-        console.log('related comment count aggregate error');
-        console.log(err);
-      }
-
-      let forkedFromNames = new Map<string, string | null>();
-      try {
-        forkedFromNames = await BlueprintController.getForkedFromNames(
-          page
-            .filter(blueprint => blueprint.forkedFrom != null)
-            .map(blueprint => blueprint.forkedFrom!.blueprintId)
-        );
-      } catch (err) {
-        console.log('related forkedFrom name lookup error');
-        console.log(err);
-      }
-
-      const resolvedTitles = await resolveTitles(
-        page.map(titleSourceOf),
-        BlueprintController.viewerContentLang(req)
-      );
-
-      const response: RelatedBlueprintsResponse = {
-        blueprints: page.map(blueprint =>
-          BlueprintController.buildListItem(
-            blueprint,
-            commentCounts,
-            forkedFromNames,
-            new Map(),
-            resolvedTitles
-          )
-        ),
-      };
+      const response = await BlueprintController.shelfResponse(req, page);
       setFeedCacheControl(req, res);
       res.json(response);
     } catch (err) {

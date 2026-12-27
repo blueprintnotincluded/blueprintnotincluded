@@ -46,6 +46,7 @@ describe("BrowsePageComponent", () => {
     blueprintService = {
       getBlueprints: vi.fn().mockReturnValue(of(makeResponse())),
       getBlueprintFacets: vi.fn().mockReturnValue(of(makeFacets())),
+      getArchivePicks: vi.fn().mockReturnValue(of({ blueprints: [] })),
     };
 
     authService = {
@@ -105,6 +106,71 @@ describe("BrowsePageComponent", () => {
   function settleListTransition() {
     vi.advanceTimersByTime(600);
   }
+
+  describe("From the archive", () => {
+    const cards = (count: number, ownerName = "alice") =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `${ownerName}-${i}`,
+        name: `Blueprint ${i}`,
+        ownerName,
+      }));
+    const row = () => fixture.debugElement.query(By.css(".archive-row"));
+
+    // The loading placeholders stay up for a moment before the cards land.
+    function load() {
+      fixture.detectChanges();
+      settleListTransition();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      blueprintService.getArchivePicks.mockReturnValue(
+        of({ blueprints: cards(4, "legacy-archive") }),
+      );
+      blueprintService.getBlueprints.mockReturnValue(
+        of(makeResponse(cards(10), 20)),
+      );
+    });
+
+    it("sits under the first six cards of the front page", () => {
+      load();
+      const grid = fixture.debugElement.query(By.css(".blueprint-grid"));
+      expect(grid.children.indexOf(row())).toBe(6);
+      expect(row().queryAll(By.css("app-blueprint-card")).length).toBe(4);
+    });
+
+    it("makes way for a search, a filter, another sort and the feed", () => {
+      fixture.detectChanges();
+      expect(component.showArchiveRow).toBe(true);
+      component.filterName = "spom";
+      expect(component.showArchiveRow).toBe(false);
+      component.filterName = "";
+      component.filterDlcs = ["EXPANSION1_ID"];
+      expect(component.showArchiveRow).toBe(false);
+      component.filterDlcs = [];
+      component.sort = "recent";
+      expect(component.showArchiveRow).toBe(false);
+      component.sort = "trending";
+      component.viewMode = "feed";
+      expect(component.showArchiveRow).toBe(false);
+    });
+
+    it("stays for someone whose account hides a pack", () => {
+      fixture.detectChanges();
+      component.excludeDlcs = ["EXPANSION1_ID"];
+      expect(component.showArchiveRow).toBe(true);
+    });
+
+    it("is left out when the picks do not load", () => {
+      blueprintService.getArchivePicks.mockReturnValue(
+        throwError(() => new Error("network")),
+      );
+      load();
+      expect(row()).toBeNull();
+      expect(component.blueprintListItems[0].id).toBe("alice-0");
+    });
+  });
 
   describe("getBlueprints error handling", () => {
     it("clears working, sets loadError, and strips loading placeholders on failure", () => {
