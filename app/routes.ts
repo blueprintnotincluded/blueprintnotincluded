@@ -72,6 +72,7 @@ export class Routes {
         '/api/auth/login',
         '/api/auth/register',
         '/api/auth/verify-email',
+        '/api/auth/resend-verification',
         '/api/auth/send-magic',
         '/api/auth/verify-magic',
         '/api/auth/forgot-password',
@@ -85,6 +86,7 @@ export class Routes {
     app.route('/api/auth/login').post(this.authController.login);
     app.route('/api/auth/register').post(this.authController.register);
     app.route('/api/auth/verify-email').post(this.authController.verifyEmail);
+    app.route('/api/auth/resend-verification').post(this.authController.resendVerification);
     app.route('/api/auth/send-magic').post(this.authController.sendMagic);
     app.route('/api/auth/verify-magic').post(this.authController.verifyMagic);
     app.route('/api/auth/forgot-password').post(this.authController.forgotPassword);

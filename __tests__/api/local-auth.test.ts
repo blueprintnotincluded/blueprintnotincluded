@@ -249,6 +249,7 @@ describe('Local auth mode', function () {
 
   describe('Workos mode leaves local auth untouched', function () {
     it('never checks a stored password when WorkOS auth fails', async function () {
+      sinon.stub(console, 'error');
       sinon.stub(WorkOSService, 'authenticateWithPassword').rejects(new Error('workos down'));
       const validPasswordSpy = sinon.spy(UserModel.model.prototype, 'validPassword');
 
@@ -257,7 +258,7 @@ describe('Local auth mode', function () {
         .post('/api/auth/login')
         .send({ email: legacyUser.email, password: 'any-password' });
 
-      expect(response.status).to.equal(401);
+      expect(response.status).to.equal(503);
       expect(validPasswordSpy.called).to.equal(false);
     });
   });

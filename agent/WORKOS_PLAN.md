@@ -56,6 +56,31 @@ credentials in its `.env`.
 - `npm run migrate:workos` (`scripts/migrate-to-workos.ts`) — atomic per-user migration.
 - `GET /api/migration/status` (admin-only) reports migrated/unmigrated counts.
 
+## Errors WorkOS sends
+
+Seen in production or read from the installed SDK (8.13.0); the WorkOS reference documents
+almost none of them. `app/api/utils/workos-errors.ts` is where they are read.
+
+- **Password refused** (Create User; assumed the same on reset): 400, `code:
+  'password_strength_error'`, `errors[]` of `password_too_short` (`minimum_length`),
+  `password_pwned` (`occurrences`), `password_too_weak` (`warning`, `suggestions`), any
+  subset. Thrown as `BadRequestException` with `code` and `errors` on it. The API answers
+  422 with every reason in one sentence.
+- **Unverified email at password login**: `code: 'email_verification_required'` with a
+  `pending_authentication_token` and `email_verification_id` (documented, status not).
+  The body has `code` and no `errors`, so the SDK throws `GenericServerException` and the
+  code is under `rawData`. Login answers 403 `{ error: 'email_verification_required',
+  userId }` and the login page goes to `/auth/verify-email`, which can send a new code
+  (`POST /api/auth/resend-verification`).
+- **No status on the error, a 5xx or a 429** is not an answer about the person: login
+  answers 503 `auth_unavailable` and logs it.
+- WorkOS writes the email address into some messages ("One-time code for '<address>' has
+  expired"), so log lines for expected refusals carry the exception name, status, code and
+  request id only (`describeWorkosError`).
+- These cannot be reproduced in the dev container (`AUTH_MODE=local` never calls WorkOS)
+  and must not be reproduced on staging, which shares production's WorkOS environment:
+  stub `WorkOSService` in tests.
+
 ## Next steps
 
 - Monitor `GET /api/migration/status`; once all active users are migrated, retire the

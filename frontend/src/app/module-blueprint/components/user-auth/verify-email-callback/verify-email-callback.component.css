@@ -44,3 +44,67 @@
   padding: 1rem 0;
   text-align: center;
 }
+
+/* The form's own rules were never copied to this page: its error text was
+   unstyled and its field had no spacing. Same values as the register page. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.field label {
+  font-weight: 500;
+}
+
+.auth-error {
+  color: var(--red-500, #ef4444);
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+
+.auth-notice {
+  color: var(--green-500, #22c55e);
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+
+.auth-actions {
+  margin-top: 0.5rem;
+}
+
+.auth-links {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.auth-links a,
+.verify-lost a {
+  color: var(--primary-500, #007ad9);
+  text-decoration: none;
+}
+
+.auth-links a:hover,
+.verify-lost a:hover {
+  text-decoration: underline;
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0 0 0 0.25rem;
+  font: inherit;
+  color: var(--primary-500, #007ad9);
+  cursor: pointer;
+}
+
+.link-button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.link-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

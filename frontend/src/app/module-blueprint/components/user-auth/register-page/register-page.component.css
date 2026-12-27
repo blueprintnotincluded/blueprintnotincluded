@@ -81,3 +81,8 @@
   border-radius: 4px;
   padding: 0.4rem;
 }
+
+.field-hint {
+  color: var(--text-color-secondary);
+  font-size: 0.8125rem;
+}

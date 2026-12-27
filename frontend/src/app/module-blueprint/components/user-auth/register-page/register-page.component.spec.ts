@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { RouterTestingModule } from "@angular/router/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { of, throwError } from "rxjs";
+import { PasswordModule } from "primeng/password";
 
 import { RegisterPageComponent } from "./register-page.component";
 import { AuthenticationService } from "../../../services/authentification-service";
@@ -24,11 +25,24 @@ describe("RegisterPageComponent", () => {
         .fn()
         .mockReturnValue(of({ mode: "workos", devUsers: [] })),
     };
-    mockRouter = { navigate: vi.fn(), navigateByUrl: vi.fn() };
+    mockRouter = {
+      navigate: vi.fn(),
+      navigateByUrl: vi.fn(),
+      // What a rendered routerLink asks of the router.
+      events: of(),
+      createUrlTree: vi.fn(() => ({})),
+      serializeUrl: vi.fn(() => "/"),
+    };
 
     await TestBed.configureTestingModule({
       declarations: [RegisterPageComponent],
-      imports: [FormsModule, RouterTestingModule.withRoutes([])],
+      // PasswordModule: the template binds ngModel to p-password, which
+      // needs the real control to render.
+      imports: [
+        FormsModule,
+        PasswordModule,
+        RouterTestingModule.withRoutes([]),
+      ],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: AuthenticationService, useValue: mockAuth },
@@ -136,6 +150,29 @@ describe("RegisterPageComponent", () => {
       );
       component.ngOnInit();
       expect(component.authMode).toBe("workos");
+    });
+  });
+
+  describe("password requirements", () => {
+    it("states the minimum length before anything is submitted", () => {
+      fixture.detectChanges();
+      const hint = fixture.nativeElement.querySelector("#password-hint");
+      expect(hint.textContent).toContain("At least 10 characters");
+    });
+
+    it("shows every reason the server gives for refusing a password", () => {
+      component.email = "a@b.com";
+      component.password = "hunter2";
+      component.username = "alice";
+      const title =
+        "Please choose a different password. It needs at least 10 characters. It has appeared in a data breach, so it is not safe to use.";
+      mockAuth.registerWithPassword.mockReturnValue(
+        throwError(() => ({ status: 422, error: { errors: [{ title }] } })),
+      );
+      component.submit();
+      fixture.detectChanges();
+      const shown = fixture.nativeElement.querySelector(".auth-error");
+      expect(shown.textContent.trim()).toBe(title);
     });
   });
 });

@@ -3,6 +3,7 @@ import { isLegacyArchiveUser } from './legacy-archive';
 import { UserModel } from './models/user';
 import { WorkOSService } from './services/workos-service';
 import { apiError } from './utils/apiError';
+import { describeWorkosError, isWorkosOutage, passwordPolicyMessage, workosErrorCode } from './utils/workos-errors';
 import { AvatarService } from './services/avatar-service';
 import { authMode } from './auth-mode';
 import { BOOT_DEV_USERS, DEV_PASSWORD, isDevUserProvisioningInFlight } from './dev-users';
@@ -29,6 +30,14 @@ export async function generateUniqueUsername(
 }
 
 /**
+ * A sign-in WorkOS accepted and this site refuses on purpose. The caller
+ * answers it like a wrong password, and it is not a fault to log.
+ */
+class SignInRefused extends Error {}
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
  * Resolve a WorkOS user to a local user record.
  * Handles three cases:
  *   1. Existing WorkOS-linked user → return it
@@ -49,7 +58,7 @@ async function resolveLocalUser(workosUser: {
   // it gets no session — not for the tombstone, and not for a new, empty
   // account made in its place.
   if (localUser?.deletedAt != null) {
-    throw new Error('account deleted');
+    throw new SignInRefused('account deleted');
   }
 
   if (!localUser) {
@@ -58,7 +67,7 @@ async function resolveLocalUser(workosUser: {
     // Nobody owns the archive's address, so an identity that has it is not the
     // archive's: linking it would hand over every imported blueprint.
     if (localUser && isLegacyArchiveUser(localUser._id)) {
-      throw new Error('the legacy archive account cannot be signed in to');
+      throw new SignInRefused('the legacy archive account cannot be signed in to');
     }
 
     if (localUser) {
@@ -122,6 +131,7 @@ export class AuthController {
     this.login = this.login.bind(this);
     this.register = this.register.bind(this);
     this.verifyEmail = this.verifyEmail.bind(this);
+    this.resendVerification = this.resendVerification.bind(this);
     this.sendMagic = this.sendMagic.bind(this);
     this.verifyMagic = this.verifyMagic.bind(this);
     this.forgotPassword = this.forgotPassword.bind(this);
@@ -191,27 +201,74 @@ export class AuthController {
       return;
     }
 
+    let workosUser;
     try {
-      const { user: workosUser } = await WorkOSService.authenticateWithPassword(email, password);
+      ({ user: workosUser } = await WorkOSService.authenticateWithPassword(email, password));
+    } catch (err) {
+      await this.answerFailedLogin(email, err, res);
+      return;
+    }
 
+    try {
       const localUser = await resolveLocalUser(workosUser);
       const role = await WorkOSService.getPlatformRole(workosUser.id);
       const token = localUser.generateJwt(role ?? undefined);
 
       res.json({ token });
-    } catch {
-      // WorkOS auth failed — check whether this is a legacy account
-      try {
-        const existingUser = await UserModel.model.findOne({ email });
-        if (existingUser && existingUser.authProvider !== 'workos') {
-          res.status(401).json({ error: 'legacy_account' });
-          return;
-        }
-      } catch (dbErr) {
-        console.error('DB lookup error during login fallback:', dbErr);
+    } catch (err) {
+      if (err instanceof SignInRefused) {
+        res.status(401).json({ error: 'invalid_credentials' });
+        return;
       }
-      res.status(401).json({ error: 'invalid_credentials' });
+      // The password was right; what failed is ours.
+      console.error('Login error after WorkOS accepted the password:', err);
+      res.status(500).json({ error: 'login_failed' });
     }
+  }
+
+  /**
+   * Answer a password login WorkOS did not accept. Three different things
+   * used to leave here as "invalid_credentials" with no log line: a wrong
+   * password, an account whose email was never verified, and WorkOS being
+   * unreachable.
+   */
+  private async answerFailedLogin(email: string, err: unknown, res: Response): Promise<void> {
+    if (isWorkosOutage(err)) {
+      console.error('Login could not reach WorkOS:', err);
+      res.status(503).json({ error: 'auth_unavailable' });
+      return;
+    }
+
+    // Expected, so one line and no stack; the code is what tells a wrong
+    // password from anything else WorkOS may answer.
+    console.log(`Login refused by WorkOS: ${describeWorkosError(err)}`);
+
+    if (workosErrorCode(err) === 'email_verification_required') {
+      // Registered, never entered the emailed code. The verify page needs
+      // the WorkOS user id; an account whose local row was never written
+      // (registration failed half way) is looked up in WorkOS instead.
+      let userId: string | undefined;
+      try {
+        const localUser = await UserModel.model.findOne({ email });
+        userId = localUser?.workosUserId ?? (await WorkOSService.findUserIdByEmail(email)) ?? undefined;
+      } catch (lookupErr) {
+        console.error('Lookup error for an unverified login:', lookupErr);
+      }
+      res.status(403).json({ error: 'email_verification_required', ...(userId ? { userId } : {}) });
+      return;
+    }
+
+    // WorkOS auth failed — check whether this is a legacy account
+    try {
+      const existingUser = await UserModel.model.findOne({ email });
+      if (existingUser && existingUser.authProvider !== 'workos') {
+        res.status(401).json({ error: 'legacy_account' });
+        return;
+      }
+    } catch (dbErr) {
+      console.error('DB lookup error during login fallback:', dbErr);
+    }
+    res.status(401).json({ error: 'invalid_credentials' });
   }
 
   /**
@@ -241,6 +298,10 @@ export class AuthController {
     }
     if (username.length > 30) {
       res.status(400).json(apiError(400, 'Username must be 30 characters or fewer'));
+      return;
+    }
+    if (!EMAIL_SHAPE.test(email)) {
+      res.status(400).json(apiError(400, 'Please enter a valid email address'));
       return;
     }
 
@@ -282,16 +343,26 @@ export class AuthController {
       return;
     }
 
+    // Set once WorkOS has the user, so a failure after that can undo it.
+    let createdWorkosUserId: string | undefined;
     try {
-      // Check username uniqueness before calling WorkOS
+      // Check uniqueness before calling WorkOS
       const existingUsername = await UserModel.model.findOne({ username });
       if (existingUsername) {
         res.status(409).json(apiError(409, 'Username is already taken'));
         return;
       }
+      // A legacy account has no WorkOS user yet, so WorkOS would accept the
+      // address and the local insert below would then fail on it.
+      const existingEmail = await UserModel.model.findOne({ email });
+      if (existingEmail) {
+        res.status(409).json(apiError(409, 'An account with that email already exists'));
+        return;
+      }
 
-      // Create WorkOS user (unverified — they must click the email link)
+      // Create WorkOS user (unverified — they must enter the emailed code)
       const workosUser = await WorkOSService.createUser(email, password, false);
+      createdWorkosUserId = workosUser.id;
 
       // Create local user
       const localUser = new UserModel.model({
@@ -301,6 +372,8 @@ export class AuthController {
         authProvider: 'workos',
       });
       await localUser.save();
+      // From here the account exists on both sides: nothing below undoes it.
+      createdWorkosUserId = undefined;
       AvatarService.instance.tryAssignOnSignup((localUser._id as any).toString());
 
       // Write externalId back to WorkOS
@@ -310,12 +383,47 @@ export class AuthController {
         console.error('Failed to write externalId to WorkOS (non-fatal):', err);
       }
 
-      // Send verification email — the user must verify before they can log in
-      await WorkOSService.sendVerificationEmail(workosUser.id);
+      // Send verification email — the user must verify before they can log in.
+      // A failure here is not a failed registration: the account exists, and
+      // the verify page can send the code again.
+      try {
+        await WorkOSService.sendVerificationEmail(workosUser.id);
+      } catch (err) {
+        console.error(`Failed to send the verification email at registration: ${describeWorkosError(err)}`);
+      }
 
       res.status(201).json({ message: 'Account created. Please check your email to verify your address before logging in.', userId: workosUser.id });
     } catch (err: any) {
-      if (err?.status === 422 || err?.code === 'user_email_taken') {
+      if (createdWorkosUserId) {
+        // WorkOS has the user and this site does not. Left there, the
+        // address would be "already taken" on every retry.
+        try {
+          await WorkOSService.deleteUser(createdWorkosUserId);
+        } catch (deleteErr) {
+          console.error(`Failed to remove the WorkOS user of a failed registration: ${describeWorkosError(deleteErr)}`);
+        }
+        // A concurrent registration got past the checks above.
+        if (err?.code === 11000) {
+          const title = err?.keyPattern?.username
+            ? 'Username is already taken'
+            : 'An account with that email already exists';
+          res.status(409).json(apiError(409, title));
+          return;
+        }
+      }
+
+      // WorkOS refused the password: expected, and the person needs the reason.
+      const passwordMessage = passwordPolicyMessage(err);
+      if (passwordMessage) {
+        console.log(`Register refused by WorkOS: ${describeWorkosError(err)}`);
+        res.status(422).json(apiError(422, passwordMessage));
+        return;
+      }
+
+      if (err?.status === 422 || workosErrorCode(err) === 'user_email_taken') {
+        // Which 422s WorkOS sends here is not documented; the line below is
+        // how to find out whether one of them is not a taken address.
+        console.log(`Register refused by WorkOS: ${describeWorkosError(err)} ${String(err?.message ?? '').replace(/\s+/g, ' ')}`);
         res.status(409).json(apiError(409, 'An account with that email already exists'));
         return;
       }
@@ -369,6 +477,33 @@ export class AuthController {
       console.error('verifyEmail error:', err);
       res.status(400).json(apiError(400, 'Invalid or expired verification code'));
     }
+  }
+
+  /**
+   * POST /api/auth/resend-verification
+   * Send the verification code again. The verify page had no way to ask for
+   * one, so a code that expired or never arrived was the end of the road.
+   * Always returns 200: the answer must not say whether the id is an account.
+   */
+  public async resendVerification(req: Request, res: Response): Promise<void> {
+    if (authMode() === 'local') {
+      res.status(501).json({ error: 'not_available_in_local_mode' });
+      return;
+    }
+    const { userId } = req.body ?? {};
+
+    if (!userId || typeof userId !== 'string') {
+      res.status(400).json(apiError(400, 'userId is required'));
+      return;
+    }
+
+    try {
+      await WorkOSService.sendVerificationEmail(userId);
+    } catch (err) {
+      console.error(`resendVerification error (non-fatal): ${describeWorkosError(err)}`);
+    }
+
+    res.json({ message: 'If that account still needs verifying, a new code has been sent.' });
   }
 
   /**
@@ -486,23 +621,22 @@ export class AuthController {
       await WorkOSService.resetPassword(token, newPassword);
       res.json({ message: 'Password reset successfully' });
     } catch (err: any) {
-      console.error('resetPassword error:', err);
-
-      if (err?.code === 'password_reset_token_not_found') {
+      if (workosErrorCode(err) === 'password_reset_token_not_found') {
+        console.log(`resetPassword refused by WorkOS: ${describeWorkosError(err)}`);
         res.status(400).json(apiError(400, 'Reset link is invalid or has expired. Please request a new one.'));
         return;
       }
 
-      if (err?.code === 'password_reset_error') {
-        // Password policy violation — surface WorkOS detail if available
-        const detail: string =
-          err?.errors?.[0]?.message ||
-          err?.errors?.[0]?.code ||
-          'Password does not meet the requirements. Please try a different password.';
-        res.status(422).json(apiError(422, detail));
+      // Password policy violation, under either code WorkOS may use for it.
+      // The 422 is what keeps the reset page's form on screen.
+      const passwordMessage = passwordPolicyMessage(err);
+      if (passwordMessage) {
+        console.log(`resetPassword refused by WorkOS: ${describeWorkosError(err)}`);
+        res.status(422).json(apiError(422, passwordMessage));
         return;
       }
 
+      console.error('resetPassword error:', err);
       res.status(400).json(apiError(400, 'Could not reset password. Please request a new reset link.'));
     }
   }

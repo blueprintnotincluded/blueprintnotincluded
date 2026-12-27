@@ -148,6 +148,15 @@ export class WorkOSService {
   }
 
   /**
+   * The id of the WorkOS user with this email, or null when there is none.
+   */
+  static async findUserIdByEmail(email: string): Promise<string | null> {
+    const workos = getWorkOSClient();
+    const list = await workos.userManagement.listUsers({ email });
+    return list.data[0]?.id ?? null;
+  }
+
+  /**
    * Send an email verification link to a WorkOS user.
    */
   static async sendVerificationEmail(userId: string) {

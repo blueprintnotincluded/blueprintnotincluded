@@ -281,7 +281,23 @@ Deferred — no active sprint. (Email verification shipped with WorkOS in-app au
 limiting is Cloudflare's job — do not add express-rate-limit.)
 
 - **Account Lockout** — track failed attempts; lock 15 min after 5 failures
-- **Password Strength** — enforce complexity; consider `zxcvbn`
+- **Password Strength** — enforced by WorkOS, not by this site (minimum length, breached
+  passwords, strength score: a setting of the WorkOS environment). Register and reset
+  answer a refusal with a 422 that names every reason (`app/api/utils/workos-errors.ts`),
+  and both forms state the 10-character minimum, which is copied by hand from that
+  setting: change it in WorkOS and the two hints need the same edit. No `zxcvbn` here.
+- **Login flow, left open** (found while fixing the sign-up errors, 2026-12-27; none
+  confirmed in production):
+  - Which 422s WorkOS sends on Create User is undocumented, and register still reads every
+    one as "email already exists". It now logs the code (`Register refused by WorkOS: ...`);
+    read those lines before narrowing the rule.
+  - What WorkOS answers a wrong password with is undocumented too. Login logs it
+    (`Login refused by WorkOS: ...`); a 401 there would mean a wrong password is
+    indistinguishable from a bad API key.
+  - The verify page still needs `userId` in its URL. Someone who closes the tab gets back
+    by logging in (an unverified login now goes to the verify page), which is the only route.
+  - `verify-magic` and `verify-email` log the whole WorkOS error, whose message can hold
+    the person's email address.
 - **JWT Hardening** — refresh mechanism, logout blacklisting
 - **HTTPS Enforcement** — HTTPS redirect middleware + HSTS header in production
 - **Input Sanitization** — strengthen beyond current username regex; XSS protection for user content
