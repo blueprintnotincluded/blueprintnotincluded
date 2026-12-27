@@ -116,7 +116,12 @@ function portMouthCells(layout: RocketInteriorLayout): RocketInteriorCell[] {
   const found = new Map<string, RocketInteriorCell>();
   for (const piece of layout.pieces) {
     if (!piece.id.endsWith('Port')) continue;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
       const cell = { x: piece.x + dx, y: piece.y + dy };
       if (!taken.has(key(cell.x, cell.y))) found.set(key(cell.x, cell.y), cell);
     }
@@ -368,6 +373,13 @@ export function fitRocketInteriorModule(
   return { ...drawn[0].origin };
 }
 
+export interface RocketInteriorPlacementAround {
+  origin: RocketInteriorCell;
+  // False when the module holds the build just as well somewhere else: the
+  // origin is then a guess for the author to check.
+  unique: boolean;
+}
+
 // Where one given module holds what was built: the placement that leaves the
 // fewest cells outside the room, the nearest to where the station would put it
 // (or, without one station, to the middle of the build). The station alone is
@@ -380,7 +392,7 @@ export function fitRocketInteriorModule(
 export function fitRocketInteriorAround(
   module: RocketInteriorModule,
   blueprint: Blueprint
-): RocketInteriorCell | null {
+): RocketInteriorPlacementAround | null {
   const layout = rocketInteriorLayout(module);
   const cells = new Map<string, RocketInteriorCell>();
   const add = ({ x, y }: RocketInteriorCell) => cells.set(key(x, y), { x, y });
@@ -406,12 +418,14 @@ export function fitRocketInteriorAround(
     rocketInteriorOriginCentred(layout, built.min, built.max);
 
   let best: { origin: RocketInteriorCell; outside: number; distance: number } | null = null;
+  let ties = 0;
   // Every placement where the room meets the build.
   for (let x = built.min.x - room.max.x; x <= built.max.x - room.min.x; x++)
     for (let y = built.min.y - room.max.y; y <= built.max.y - room.min.y; y++) {
       let outside = 0;
-      for (const cell of cells.values())
-        if (!roomCells.has(key(cell.x - x, cell.y - y))) outside++;
+      for (const cell of cells.values()) if (!roomCells.has(key(cell.x - x, cell.y - y))) outside++;
+      if (best == null || outside < best.outside) ties = 1;
+      else if (outside === best.outside) ties++;
       const distance = Math.abs(x - wanted.x) + Math.abs(y - wanted.y);
       if (
         best == null ||
@@ -420,5 +434,5 @@ export function fitRocketInteriorAround(
       )
         best = { origin: { x, y }, outside, distance };
     }
-  return best != null && best.outside <= limit ? best.origin : null;
+  return best != null && best.outside <= limit ? { origin: best.origin, unique: ties === 1 } : null;
 }

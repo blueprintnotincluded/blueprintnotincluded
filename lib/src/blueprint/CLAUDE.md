@@ -437,6 +437,8 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   blueprint has nothing to centre on, so the service centres the hull on the middle of the
   editor viewport (`viewportCentreCell`). The author can correct it: "Adjust position…" in the
   Rocket interior menu opens arrows (`RocketPositionPanelComponent`) that edit this field.
+  They open by themselves, with a notice, when the resolved origin is a guess (`unique` false,
+  or the station/bounds fallback).
 - **Fitting stored blueprints** (`rocket-interior-fit.ts`) — `fitRocketInterior(items, digs)`
   says which habitat a blueprint was built in and where its hull sits, or null. Only a
   blueprint with a control station is considered (without one, any tile-walled 12×10 room
