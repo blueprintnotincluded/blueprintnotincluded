@@ -1,16 +1,10 @@
-<form
-  class="open-box"
-  [class.open-box--dragging]="dragging"
-  (submit)="open(); $event.preventDefault()"
-  (dragover)="onDragOver($event)"
-  (dragleave)="onDragLeave()"
-  (drop)="onDrop($event)"
->
+<form class="open-box" (submit)="open(); $event.preventDefault()">
   <label class="open-box__label" for="open-blueprint-input" i18n
     >Open a blueprint</label
   >
   <div class="open-box__row">
     <input
+      #textInput
       id="open-blueprint-input"
       class="open-box__input"
       type="text"
@@ -41,7 +35,8 @@
     />
   </div>
   <p class="open-box__hint" *ngIf="!error" i18n>
-    Or drop a .blueprint file here. Nothing to install, no account needed.
+    Or drop a .blueprint file anywhere on this page. Nothing to install, no
+    account needed.
   </p>
   <p class="open-box__hint open-box__hint--error" *ngIf="error" role="alert">
     {{ error }}

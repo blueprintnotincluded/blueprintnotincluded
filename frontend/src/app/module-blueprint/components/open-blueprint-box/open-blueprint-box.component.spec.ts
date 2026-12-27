@@ -82,27 +82,21 @@ describe("OpenBlueprintBoxComponent", () => {
 
   it("refuses a file too large to be a blueprint without reading it", () => {
     const file = { size: 17 * 1024 * 1024, text: vi.fn() } as unknown as File;
-    component.onDrop({
-      preventDefault: vi.fn(),
-      dataTransfer: { files: [file] },
-    } as unknown as DragEvent);
+    const failed = vi.fn();
+    component.failed.subscribe(failed);
+    component.openFiles([file] as unknown as FileList);
     expect((file as any).text).not.toHaveBeenCalled();
     expect(component.error).toContain("too large");
+    // the page unfolds the box on this, so the reason can be read
+    expect(failed).toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it("reads a dropped .blueprint file and parks its text", async () => {
+  it("reads a .blueprint file handed to it and parks its text", async () => {
     const file = new File(['{"friendlyname":"dropped"}'], "x.blueprint", {
       type: "application/json",
     });
-    const event = {
-      preventDefault: vi.fn(),
-      dataTransfer: { files: [file] },
-    } as unknown as DragEvent;
-    component.onDragOver({ preventDefault: vi.fn() } as unknown as DragEvent);
-    expect(component.dragging).toBe(true);
-    component.onDrop(event);
-    expect(component.dragging).toBe(false);
+    component.openFiles([file] as unknown as FileList);
     await vi.waitFor(() =>
       expect(router.navigate).toHaveBeenCalledWith(["/editor"]),
     );

@@ -50,7 +50,9 @@
           item.ownerName
         }}</a></span
       >
-      <span class="card-date">{{ item.createdAt | date: "yyyy-MM-dd" }}</span>
+      <time class="card-date" [attr.datetime]="dateTitle" [title]="dateTitle">{{
+        dateLabel
+      }}</time>
     </div>
     <div class="card-badges">
       <span
@@ -61,9 +63,20 @@
         i18n
         >Draft</span
       >
+      <!-- Said only while it is news. "No ratings yet" on every unrated
+           card would be on most of the board, the row of zeros again. -->
+      <span
+        *ngIf="isNew"
+        class="bni-chip bni-chip--new"
+        i18n-title
+        title="Posted in the last week and not rated yet"
+        i18n
+        >New</span
+      >
       <a
         *ngIf="item.category"
         class="bni-chip bni-chip--cat"
+        [attr.data-cat]="item.category"
         [routerLink]="['/discover']"
         [queryParams]="{ category: item.category }"
         [title]="categoryTooltip(item.category)"

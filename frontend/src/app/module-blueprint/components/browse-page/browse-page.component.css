@@ -29,13 +29,51 @@
   white-space: nowrap;
 }
 
-.create-cta {
+.browse-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-left: auto;
+}
+
+.create-cta,
+.open-toggle {
   white-space: nowrap;
 }
 
-.create-cta .pi {
+.create-cta .pi,
+.open-toggle .pi {
   font-size: 12px;
+}
+
+/* ---- a file dragged over the page ----
+ * The whole page is the drop target. The veil never takes pointer events:
+ * the drag has to keep reaching the window underneath. */
+.browse-drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bni-board-deep) 72%, transparent);
+}
+
+.browse-drop-veil__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 28px;
+  font-family: var(--bni-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--bni-mark-ink);
+  background: var(--bni-mark);
+  border: var(--bni-line-w) dashed var(--bni-outline);
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
 }
 
 .view-mode-tabs {
@@ -75,15 +113,24 @@
 }
 
 /* ---- DLC row: one pack, two intents ----
- * The label is not itself a button: with an include and an exclude tick on the
- * same line, a clickable label would have to silently mean one of them. */
+ * The label is not itself a button: with an "Only" and a "Hide" on the same
+ * pack, a clickable label would have to silently mean one of them. Two lines:
+ * the pack and its count, then the two worded buttons under it, because the
+ * sidebar is too narrow for a pack's name and two words side by side. */
 .dlc-row {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 6px 2px 8px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px 6px 8px;
   font-size: 13px;
   color: var(--bni-body);
+  border-radius: var(--bni-radius-sm);
+}
+
+.dlc-row__name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .dlc-row__label {
@@ -96,6 +143,11 @@
 
 .dlc-row .bni-facet-count {
   flex: none;
+}
+
+.dlc-row__ticks {
+  display: flex;
+  gap: 6px;
 }
 
 .dlc-row--included {
@@ -126,14 +178,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 9px 0 7px;
   cursor: pointer;
+  font-family: var(--p-font-family);
+  font-size: 11.5px;
+  font-weight: 600;
   border: 1px solid var(--bni-rule);
-  border-radius: 5px;
+  border-radius: var(--bni-radius-pill);
   background: transparent;
-  color: var(--bni-faint);
+  color: var(--bni-muted);
   transition:
     color 0.13s ease,
     border-color 0.13s ease,
@@ -152,7 +207,7 @@
 
 .dlc-tick--include.on {
   background: var(--bni-mark);
-  border-color: var(--bni-mark);
+  border-color: var(--bni-outline);
   color: var(--bni-mark-ink);
 }
 
@@ -383,8 +438,31 @@
     flex: 1 1 100%;
   }
 
-  .create-cta {
+  .browse-header {
+    margin-bottom: 14px;
+  }
+
+  .browse-header__actions {
     margin-left: 0;
+    gap: 8px;
+  }
+
+  /* two buttons side by side on a phone: tighter and without their glyphs,
+     so they share one row at 360 px */
+  .browse-header__actions {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  .browse-header__actions .bni-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 12.5px;
+  }
+
+  .browse-header__actions .bni-btn .pi {
+    display: none;
   }
 
   /* Six sorts don't fit a phone: one row that scrolls sideways, rather than
