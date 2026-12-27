@@ -435,7 +435,8 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   and an unmoved one changes nothing), else the station, else the bounds — and `followStation` keeps an origin *the station gave* moving with the station
   (undo included), so a capture behaves as it did when the station won outright. An *empty*
   blueprint has nothing to centre on, so the service centres the hull on the middle of the
-  editor viewport (`viewportCentreCell`). A future nudge UI edits this field.
+  editor viewport (`viewportCentreCell`). The author can correct it: "Adjust position…" in the
+  Rocket interior menu opens arrows (`RocketPositionPanelComponent`) that edit this field.
 - **Fitting stored blueprints** (`rocket-interior-fit.ts`) — `fitRocketInterior(items, digs)`
   says which habitat a blueprint was built in and where its hull sits, or null. Only a
   blueprint with a control station is considered (without one, any tile-walled 12×10 room

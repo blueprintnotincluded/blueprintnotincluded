@@ -399,6 +399,7 @@ export class BlueprintService implements IObsBlueprintChange {
     this.nbRatings = 0;
     this.metadata = {};
     this.stationOrigin = null;
+    this.rocketPositionOpen = false;
     this.requiredDlcs = null;
     this.clearRawSource();
   }
@@ -1165,7 +1166,26 @@ export class BlueprintService implements IObsBlueprintChange {
           ? { x: origin.x, y: origin.y }
           : this.resolveRocketInteriorOrigin(module);
     this.stationOrigin = this.currentStationOrigin();
+    if (module == null) this.rocketPositionOpen = false;
     this.rocketInteriorChanged$.next(module);
+  }
+
+  // Whether the panel that moves the rocket by hand is open.
+  rocketPositionOpen = false;
+
+  // Moves the hull behind the blueprint by whole cells (y up). Stored like the
+  // choice itself, so a saved blueprint keeps it.
+  moveRocketInterior(x: number, y: number) {
+    const module = this.metadata.rocketInterior;
+    if (module == null) return;
+    // A record from before the origin was stored has none: start from what is drawn.
+    const { origin } = placeRocketInterior(
+      module,
+      this.blueprint,
+      this.metadata.rocketInteriorOrigin,
+    );
+    this.metadata.rocketInteriorOrigin = { x: origin.x + x, y: origin.y + y };
+    this.persistUnsavedWork();
   }
 
   // The module and hull origin the blueprint itself makes plain (a capture, a

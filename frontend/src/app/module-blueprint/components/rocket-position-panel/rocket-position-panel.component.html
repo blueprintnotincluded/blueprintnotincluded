@@ -1,0 +1,61 @@
+<div class="rocket-panel" *ngIf="visible">
+  <div class="rocket-panel-header">
+    <span class="rocket-panel-title" i18n>Rocket position</span>
+    <button
+      type="button"
+      class="rocket-panel-close"
+      (click)="close()"
+      aria-label="Close"
+      i18n-aria-label
+    >
+      ×
+    </button>
+  </div>
+
+  <div class="rocket-panel-body">
+    <div class="rocket-panel-arrows">
+      <button
+        type="button"
+        class="rocket-panel-up"
+        (click)="move(0, 1)"
+        aria-label="Move the rocket up"
+        i18n-aria-label
+      >
+        <i class="pi pi-arrow-up"></i>
+      </button>
+      <button
+        type="button"
+        class="rocket-panel-left"
+        (click)="move(-1, 0)"
+        aria-label="Move the rocket left"
+        i18n-aria-label
+      >
+        <i class="pi pi-arrow-left"></i>
+      </button>
+      <button
+        type="button"
+        class="rocket-panel-right"
+        (click)="move(1, 0)"
+        aria-label="Move the rocket right"
+        i18n-aria-label
+      >
+        <i class="pi pi-arrow-right"></i>
+      </button>
+      <button
+        type="button"
+        class="rocket-panel-down"
+        (click)="move(0, -1)"
+        aria-label="Move the rocket down"
+        i18n-aria-label
+      >
+        <i class="pi pi-arrow-down"></i>
+      </button>
+    </div>
+    <button type="button" class="rocket-panel-auto" (click)="automatic()" i18n>
+      Automatic position
+    </button>
+    <p class="rocket-panel-hint" i18n>
+      Only the rocket moves, your buildings stay in place.
+    </p>
+  </div>
+</div>
