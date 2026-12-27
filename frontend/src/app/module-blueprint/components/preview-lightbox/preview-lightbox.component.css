@@ -1,0 +1,118 @@
+/* The preview, large. The dialog element is the backdrop's parent and takes
+ * the whole viewport; the frame inside it is the visible surface, so a click
+ * that lands on the dialog itself is a click outside. */
+.lightbox {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: var(--bni-body);
+}
+
+.lightbox:not([open]) {
+  display: none;
+}
+
+.lightbox::backdrop {
+  background: color-mix(in srgb, var(--bni-board-deep) 86%, transparent);
+}
+
+.lightbox__frame {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  background: var(--bni-mount);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
+  overflow: hidden;
+}
+
+/* the same ground the preview sits on everywhere else: the render is
+ * transparent around the build */
+.lightbox__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: var(--bni-thumbbg);
+  cursor: grab;
+  /* the stage handles its own gestures: no page scroll or browser zoom */
+  touch-action: none;
+  user-select: none;
+}
+
+.lightbox__stage--dragging {
+  cursor: grabbing;
+}
+
+.lightbox__img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  transform-origin: center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.lightbox__bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: var(--bni-line-w) solid var(--bni-outline);
+}
+
+.lightbox__btn {
+  padding: 8px 10px;
+}
+
+.lightbox__zoom {
+  min-width: 4ch;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--bni-muted);
+}
+
+.lightbox__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--bni-faint);
+}
+
+.lightbox__close {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .lightbox {
+    padding: 0;
+  }
+
+  .lightbox__frame {
+    border-radius: 0;
+    border-width: 0;
+    box-shadow: none;
+  }
+
+  .lightbox__hint {
+    display: none;
+  }
+}

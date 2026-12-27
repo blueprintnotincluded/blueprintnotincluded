@@ -1,0 +1,103 @@
+<dialog
+  #dialog
+  class="lightbox"
+  i18n-aria-label
+  aria-label="Blueprint preview, enlarged"
+  (click)="onDialogClick($event)"
+  (keydown)="onKeydown($event)"
+>
+  <div class="lightbox__frame">
+    <div
+      #stage
+      class="lightbox__stage"
+      [class.lightbox__stage--dragging]="dragging"
+      (wheel)="onWheel($event)"
+      (dblclick)="onDoubleClick($event)"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerUp($event)"
+    >
+      <img
+        *ngIf="opened && src"
+        class="lightbox__img"
+        [src]="src"
+        [alt]="alt"
+        [style.transform]="transform"
+        draggable="false"
+      />
+    </div>
+
+    <div class="lightbox__bar">
+      <button
+        type="button"
+        class="bni-btn lightbox__btn"
+        [disabled]="!canZoomOut"
+        i18n-aria-label
+        aria-label="Zoom out"
+        i18n-title
+        title="Zoom out (-)"
+        (click)="zoomBy(1 / 1.5)"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M5 12h14"></path>
+        </svg>
+      </button>
+      <span class="lightbox__zoom" aria-live="polite">{{ zoomPercent }}%</span>
+      <button
+        type="button"
+        class="bni-btn lightbox__btn"
+        [disabled]="!canZoomIn"
+        i18n-aria-label
+        aria-label="Zoom in"
+        i18n-title
+        title="Zoom in (+)"
+        (click)="zoomBy(1.5)"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14"></path>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="bni-btn lightbox__reset"
+        [disabled]="!canZoomOut"
+        i18n-title
+        title="Fit to the window (0)"
+        (click)="reset()"
+        i18n
+      >
+        Fit
+      </button>
+      <span class="lightbox__hint" i18n
+        >Scroll or pinch to zoom, drag to move</span
+      >
+      <button
+        type="button"
+        class="bni-btn bni-btn--primary lightbox__close"
+        (click)="close()"
+        i18n
+      >
+        Close
+      </button>
+    </div>
+  </div>
+</dialog>

@@ -1088,4 +1088,137 @@ describe("BlueprintDetailsPageComponent", () => {
       expect(component.loading).toBe(false);
     });
   });
+  describe("the order of the actions", () => {
+    const text = (selector: string) =>
+      fixture.nativeElement.querySelector(selector) as HTMLElement | null;
+
+    it("leads a visitor with the configured action and demotes the other", () => {
+      fixture.detectChanges();
+      const lead = BlueprintDetailsPageComponent.VISITOR_LEAD_ACTION;
+      expect(component.leadAction).toBe(lead);
+      const leading =
+        lead === "copy" ? ".details-copy-share-string" : ".details-open-editor";
+      const other =
+        lead === "copy" ? ".details-open-editor" : ".details-copy-share-string";
+      expect(text(leading)!.classList.contains("details-lead")).toBe(true);
+      expect(text(other)!.classList.contains("details-lead")).toBe(false);
+      expect(text(other)!.classList.contains("p-button-outlined")).toBe(true);
+      // exactly one leader, and the download is never it
+      expect(
+        fixture.nativeElement.querySelectorAll(".details-lead").length,
+      ).toBe(1);
+      expect(text(".details-download")).not.toBeNull();
+    });
+
+    it("leads the author with the editor", () => {
+      blueprintService.getBlueprintDetails.mockReturnValue(
+        of(makeDetails({ ownedByMe: true })),
+      );
+      fixture.detectChanges();
+      expect(component.leadAction).toBe("editor");
+      expect(
+        text(".details-open-editor")!.classList.contains("details-lead"),
+      ).toBe(true);
+    });
+
+    it("tells a logged-out visitor why rate, save and fork are off, with a way in", () => {
+      authService.isLoggedIn.mockReturnValue(false);
+      fixture.detectChanges();
+      const note = text(".details-member-note")!;
+      expect(note.textContent).toContain("to rate, save or fork");
+      const login = fixture.debugElement.query(By.css(".details-login"));
+      expect(login.attributes["routerLink"]).toBe("/login");
+      // and brings them back here afterwards
+      expect(login.properties["queryParams"]).toEqual({
+        returnTo: "/blueprint/bp1",
+      });
+    });
+
+    it("says nothing of logging in to a member", () => {
+      fixture.detectChanges();
+      expect(text(".details-member-note")).toBeNull();
+    });
+
+    it("tells the author why they cannot rate", () => {
+      blueprintService.getBlueprintDetails.mockReturnValue(
+        of(makeDetails({ ownedByMe: true })),
+      );
+      fixture.detectChanges();
+      expect(text(".details-member-note")!.textContent).toContain(
+        "your blueprint",
+      );
+      expect(text(".details-login")).toBeNull();
+    });
+
+    it("says so when nobody has rated it yet", () => {
+      blueprintService.getBlueprintDetails.mockReturnValue(
+        of(makeDetails({ nbRatings: 0, rating: 0 })),
+      );
+      fixture.detectChanges();
+      expect(text(".details-unrated")).not.toBeNull();
+    });
+  });
+
+  it("shows how long ago it was posted, with the date itself on hover", () => {
+    blueprintService.getBlueprintDetails.mockReturnValue(
+      of(makeDetails({ createdAt: new Date(Date.now() - 86400000) })),
+    );
+    fixture.detectChanges();
+    const date = fixture.nativeElement.querySelector(".details-date");
+    expect(date.textContent.trim()).toBe("yesterday");
+    expect(date.getAttribute("title")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("opens the lightbox from the preview", () => {
+    fixture.detectChanges();
+    const lightbox = fixture.nativeElement.querySelector(
+      "app-preview-lightbox",
+    );
+    lightbox.open = vi.fn();
+    fixture.nativeElement.querySelector(".details-thumbnail__open").click();
+    expect(lightbox.open).toHaveBeenCalled();
+  });
+
+  describe("the related row's buttons", () => {
+    function row(scrollLeft: number, scrollWidth = 1000, clientWidth = 400) {
+      const element = {
+        scrollLeft,
+        scrollWidth,
+        clientWidth,
+        scrollBy: vi.fn(),
+      };
+      component.relatedRow = { nativeElement: element } as any;
+      return element;
+    }
+
+    it("are not offered when every card fits", () => {
+      row(0, 400, 400);
+      component.measureRelated();
+      expect(component.relatedOverflows).toBe(false);
+    });
+
+    it("know which end the row is at", () => {
+      row(0);
+      component.measureRelated();
+      expect(component.relatedOverflows).toBe(true);
+      expect(component.relatedAtStart).toBe(true);
+      expect(component.relatedAtEnd).toBe(false);
+      row(600);
+      component.measureRelated();
+      expect(component.relatedAtStart).toBe(false);
+      expect(component.relatedAtEnd).toBe(true);
+    });
+
+    it("move the row most of a screenful", () => {
+      const element = row(0);
+      component.scrollRelated(1);
+      expect(element.scrollBy).toHaveBeenCalledWith(
+        expect.objectContaining({ left: 340 }),
+      );
+      component.scrollRelated(-1);
+      expect(element.scrollBy).toHaveBeenCalledWith(
+        expect.objectContaining({ left: -340 }),
+      );
+    });
+  });
 });
