@@ -9,6 +9,7 @@ import { RouterTestingModule } from "@angular/router/testing";
 
 import { DialogExportImagesComponent } from "./dialog-export-images.component";
 import { Overlay } from "../../../../../../../lib/index";
+import { BlueprintService } from "src/app/module-blueprint/services/blueprint-service";
 import { AuthenticationService } from "src/app/module-blueprint/services/authentification-service";
 
 describe("DialogExportImagesComponent", () => {
@@ -77,5 +78,35 @@ describe("DialogExportImagesComponent", () => {
     expect(copied).toHaveBeenCalledExactlyOnceWith(expected);
     expect(saved).toHaveBeenCalledExactlyOnceWith(expected);
     expect(component.exportOptions.selectedOverlays).toEqual([Overlay.Base]);
+  });
+
+  it("leaves the empty overlays out of the list and the zip on demand", () => {
+    const saved = vi.fn();
+    component.saveImages.subscribe(saved);
+    // Buildings says empty too: it must be offered all the same.
+    vi.spyOn(
+      TestBed.inject(BlueprintService).blueprint,
+      "isOverlayEmpty",
+    ).mockImplementation((overlay) => overlay != Overlay.Power);
+    const all = [...component.exportOptions.selectedOverlays];
+    const shown = () => component.shownOverlays.map((option) => option.value);
+
+    component.showDialog();
+    expect(shown()).toEqual(all);
+    const fullSize = component.finalSizeMb;
+
+    component.hideEmptyOverlays = true;
+    expect(shown()).toEqual([Overlay.Base, Overlay.Power]);
+    expect(component.finalSizeMb).toBeCloseTo(fullSize / 3);
+    component.downloadImages();
+    expect(saved.mock.calls[0][0].selectedOverlays).toEqual([
+      Overlay.Base,
+      Overlay.Power,
+    ]);
+
+    // Unchecking the box brings everything back, still checked.
+    component.hideEmptyOverlays = false;
+    expect(shown()).toEqual(all);
+    expect(component.overlaysToExport).toEqual(all);
   });
 });

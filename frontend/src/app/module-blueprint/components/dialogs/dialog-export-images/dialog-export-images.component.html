@@ -21,6 +21,19 @@
       <label for="exportGridLines" class="grid-lines-label" i18n
         >Export with grid lines</label
       ><br /><br />
+      <p-checkbox
+        binary="true"
+        inputId="exportHideEmpty"
+        [(ngModel)]="hideEmptyOverlays"
+      ></p-checkbox>
+      <label
+        for="exportHideEmpty"
+        class="grid-lines-label"
+        i18n
+        i18n-pTooltip
+        pTooltip="Overlays with no pipe, wire, rail or port in this blueprint"
+        >Hide empty overlays</label
+      ><br /><br />
       <p-select
         [options]="pixelPerTile"
         [(ngModel)]="exportOptions.pixelsPerTile"
@@ -34,7 +47,7 @@
       >
     </div>
     <div class="three">
-      <div *ngFor="let overlay of overlayOptions" class="overlay-row">
+      <div *ngFor="let overlay of shownOverlays" class="overlay-row">
         <p-checkbox
           [inputId]="'exportOverlay' + overlay.value"
           [value]="overlay.value"

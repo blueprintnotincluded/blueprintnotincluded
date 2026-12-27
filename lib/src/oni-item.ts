@@ -466,6 +466,18 @@ export class OniItem {
     return overlay == this.overlay;
   }
 
+  // Whether this building is part of the overlay's network: a pipe, wire or rail
+  // of it, or a building with one of its ports. Being solid in the overlay is not
+  // enough: a few buildings have its viewMode without a port to connect.
+  public isInOverlayNetwork(overlay: Overlay): boolean {
+    return (
+      this.isOverlayPrimary(overlay) ||
+      this.utilityConnections.some(
+        connection => ConnectionHelper.getConnectionOverlay(connection.type) == overlay
+      )
+    );
+  }
+
   public getCategoryFromItem(): BuildMenuCategory {
     if (BuildMenuItem.buildMenuItems != null)
       for (let buildMenuItem of BuildMenuItem.buildMenuItems)
