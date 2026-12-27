@@ -138,14 +138,14 @@ in the exported `buildings` array (a geyser written as a building resolves to a 
   so catalogue edits silently do not reach the browser — run
   `node frontend/scripts/build-database-zip.js` or use `npm start`.
 - **Unknown ids survive**: single-cell footprint, placeholder glyph, raw id shown in the panel.
-- **Known gap (Planning Tool shapes)**: the durable server-side preview
-  (`app/api/services/preview-render-worker.ts`) now draws `blueprintItems`, terrain features
-  and world notes (z-order: dig cells, buildings, then terrain, then notes on top), using the
-  same footprint/icon geometry as the editor overlay (`lib/src/drawing/terrain-markers.ts`)
-  with no selection state. Planning Tool shapes are still missing from this render; the live
-  canvas, the client-side thumbnail and the image export draw them. The worker also still
-  rejects a blueprint with zero `blueprintItems` (even if it has terrain), so an
-  annotation-only blueprint gets no stored preview.
+- **Server-side preview**: the durable preview
+  (`app/api/services/preview-render-worker.ts`) draws `blueprintItems`, terrain features,
+  world notes and Planning Tool shapes (z-order: dig cells, buildings, terrain, notes, then
+  shapes on top), using the same geometry as the editor overlays
+  (`lib/src/drawing/terrain-markers.ts`, `planning-markers.ts`) with no selection state.
+  `PREVIEW_RENDER_VERSION` went to 7 for the shapes. The worker still rejects a blueprint
+  with zero `blueprintItems` (even if it has terrain), so an annotation-only blueprint gets
+  no stored preview.
 
 ### World notes (annotations)
 

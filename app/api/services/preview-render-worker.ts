@@ -56,6 +56,7 @@ import {
   terrainIconUrl,
   drawDigCells,
   DIG_AT_REST_ALPHA,
+  drawPlanningShape,
   RocketInteriorPlacement,
   isRocketInteriorModule,
   isRocketInteriorCell,
@@ -396,6 +397,27 @@ async function drawWorldNotes(
   }
 }
 
+// Planning Tool shapes, drawn over the notes as they are in the editor and the
+// client-side exports (lib/src/drawing/planning-markers.ts).
+function drawPlanningShapes(
+  pixi: PixiNodeUtil,
+  blueprint: SharedBlueprint,
+  camera: CameraService
+): void {
+  if (blueprint.planningToolShapes.length === 0) return;
+
+  const graphics = pixi.getNewGraphics();
+  // Above the world-note pins container's 1e6.
+  graphics.zIndex = 1e6 + 1;
+  camera.container.addChild(graphics);
+
+  const zoom = camera.currentZoom;
+  const originX = camera.cameraOffset.x * zoom;
+  const originY = camera.cameraOffset.y * zoom;
+  for (const plan of blueprint.planningToolShapes)
+    drawPlanningShape(graphics, plan, zoom, originX, originY);
+}
+
 // Backdrop art for the rocket-interior facade (star field, moon, vignette,
 // door), decoded on first use and kept for the life of the worker — a fixed
 // set of six images, like the note markers. Not ImageSource-registered ids,
@@ -701,13 +723,15 @@ async function renderMaster(
   }
 
   // Everything that belongs above the buildings, in one final pass: ports
-  // (200), terrain annotations (5e5), then world notes (1e6).
+  // (200), terrain annotations (5e5), world notes (1e6), then Planning Tool
+  // shapes (1e6 + 1).
   const overlayContainer = pixi.getNewContainer();
   overlayContainer.sortableChildren = true;
   exportCamera.container = overlayContainer;
   overlayContainer.addChild(utilityLayer);
   await drawTerrainFeatures(pixi, assetBaseDir, blueprint, exportCamera);
   await drawWorldNotes(pixi, assetBaseDir, blueprint, exportCamera);
+  drawPlanningShapes(pixi, blueprint, exportCamera);
   pixi.pixiApp.renderer.render(overlayContainer, renderTexture, false);
 
   // Raw RGBA straight out of getImageData (non-premultiplied): no PNG encode.

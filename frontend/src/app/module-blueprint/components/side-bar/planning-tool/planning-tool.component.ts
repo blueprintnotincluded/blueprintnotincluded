@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { PlanningTool } from "../../../common/tools/planning-tool";
-import { PLANNING_COLORS } from "../../../drawing/draw-planning-overlay";
+import { PLANNING_COLORS } from "../../../../../../../lib/index";
 
 @Component({
   selector: "app-planning-tool",

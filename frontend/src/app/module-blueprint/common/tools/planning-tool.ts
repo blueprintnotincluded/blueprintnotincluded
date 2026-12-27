@@ -3,11 +3,11 @@ import {
   BniPlanShape,
   CameraService,
   DrawHelpers,
+  drawPlanningShape,
   Vector2,
 } from "../../../../../../lib/index";
 import { BlueprintService } from "../../services/blueprint-service";
 import { DrawPixi } from "../../drawing/draw-pixi";
-import { drawPlanningShape } from "../../drawing/draw-planning-overlay";
 import { ITool, ToolType } from "./tool";
 import {
   ShortcutAction,
@@ -100,7 +100,9 @@ export class PlanningTool implements ITool {
       drawPlanningShape(
         preview,
         { ...this.hoverTile!, shape: this.shape, color: this.color },
-        camera,
+        camera.currentZoom,
+        camera.cameraOffset.x * camera.currentZoom,
+        camera.cameraOffset.y * camera.currentZoom,
         0.55,
       );
   }

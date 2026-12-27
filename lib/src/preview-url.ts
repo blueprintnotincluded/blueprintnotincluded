@@ -18,7 +18,8 @@
 // 6: skins and artworks. A building whose blueprint stores a skin
 // (`BuildingFacade`) or an artwork (`Artable`) is drawn wearing it; images
 // rendered before drew the building's own icon.
-export const PREVIEW_RENDER_VERSION = 6;
+// 7: Planning Tool shapes are drawn.
+export const PREVIEW_RENDER_VERSION = 7;
 
 export type PreviewImageVariant = 'card.webp' | 'hero.webp' | 'og.png';
 
