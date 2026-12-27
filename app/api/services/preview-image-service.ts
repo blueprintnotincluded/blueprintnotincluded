@@ -891,11 +891,16 @@ export class PreviewImageService {
     );
     const og = this.renderOg(master, framing);
 
-    const [cardBuf, heroBuf, ogBuf] = await Promise.all([card, hero, og]);
+    // allSettled, not all: when one variant fails the other two are still
+    // running, and returning then would free the slot under them.
+    const [cardRes, heroRes, ogRes] = await Promise.allSettled([card, hero, og]);
+    if (cardRes.status === 'rejected') throw cardRes.reason;
+    if (heroRes.status === 'rejected') throw heroRes.reason;
+    if (ogRes.status === 'rejected') throw ogRes.reason;
     return [
-      { variant: 'card.webp', buffer: cardBuf },
-      { variant: 'hero.webp', buffer: heroBuf },
-      { variant: 'og.png', buffer: ogBuf },
+      { variant: 'card.webp', buffer: cardRes.value },
+      { variant: 'hero.webp', buffer: heroRes.value },
+      { variant: 'og.png', buffer: ogRes.value },
     ];
   }
 
