@@ -2,12 +2,7 @@ import { expect } from 'chai';
 import { loadGameDatabase } from '../helpers/roomFixtures';
 import fs from 'fs';
 import path from 'path';
-import {
-  CATEGORIES,
-  SUBCATEGORIES,
-  buildCategoryLookup,
-  deriveCategory,
-} from '../../lib';
+import { CATEGORIES, SUBCATEGORIES, buildCategoryLookup, deriveCategory } from '../../lib';
 
 describe('deriveCategory: context signals', function () {
   // The tamer signal reads the terrain catalogue to tell a geyser from a plant.
@@ -111,5 +106,66 @@ describe('deriveCategory: context signals', function () {
     for (const specific of ['tamer', 'boiler', 'water', 'storage'] as const) {
       expect(CATEGORIES.indexOf(specific), specific).to.be.below(CATEGORIES.indexOf('cooling'));
     }
+  });
+  // Production blueprint 6b2ec579ed16fcdd7c596fd5, filed under Transit: 33
+  // hydroponic farms, a ranch and a short travel tube at the entrance, and
+  // conveyor rails to carry the harvest out. Its 22 distinct buildings.
+  const WHEAT_FARM = [
+    'InsulatedLiquidConduit',
+    'InsulationTile',
+    'MetalTile',
+    'HydroponicFarm',
+    'ThermalBlock',
+    'SolidTransferArm',
+    'WireRefined',
+    'SolidConduit',
+    'SolidConduitOutbox',
+    'SolidConduitInbox',
+    'LogicWire',
+    'LogicTemperatureSensor',
+    'PlasticTile',
+    'CritterDropOff',
+    'Door',
+    'RanchStation',
+    'StorageLocker',
+    'LiquidLogicValve',
+    'ContactConductivePipeBridge',
+    'CreatureFeeder',
+    'TravelTube',
+    'TravelTubeWallBridge',
+  ];
+
+  describe('a farm is named by its crop', function () {
+    it('files "Wheat Farm (Left Entry)" under food, not transit', function () {
+      expect(deriveCategory(WHEAT_FARM, lookup, { title: 'Wheat Farm (Left Entry)' })).to.equal(
+        'food'
+      );
+    });
+
+    it('no longer calls the same buildings transit without the title', function () {
+      // The rails do not add to the tube's vote, so the ranch at the door
+      // (4) is what the buildings alone say.
+      expect(deriveCategory(WHEAT_FARM, lookup)).to.equal('ranching');
+    });
+
+    it('leaves a ranch that calls itself a farm a ranch', function () {
+      expect(
+        deriveCategory(['RanchStation', 'CreatureFeeder', 'FarmTile'], lookup, {
+          title: 'Hatch Farm',
+        })
+      ).to.equal('ranching');
+    });
+
+    it('beats the cooling loop a chilled farm is built around', function () {
+      expect(
+        deriveCategory([...COOLING_LOOP, 'HydroponicFarm'], lookup, { title: 'Sleet Wheat farm' })
+      ).to.equal('food');
+    });
+
+    it('reads the crop, not a word that contains it', function () {
+      expect(deriveCategory(COOLING_LOOP, lookup, { title: 'Buckwheats cooler' })).to.equal(
+        'cooling'
+      );
+    });
   });
 });

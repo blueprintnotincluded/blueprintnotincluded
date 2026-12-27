@@ -238,6 +238,22 @@ describe("deriveCategory", () => {
       );
     });
 
+    it("does not top up a travel tube's vote with the rails beside it", () => {
+      // Tube 3 + conveyance fallback 2 used to be 5 and beat the ranch's 4.
+      expect(
+        deriveCategory(
+          [
+            ...LOGISTICS,
+            "SolidConduitOutbox",
+            "TravelTube",
+            "RanchStation",
+            "CreatureFeeder",
+          ],
+          lookup,
+        ),
+      ).toBe("ranching");
+    });
+
     it("still tags a blueprint that is nothing but logistics", () => {
       // The conveyance fallback survives at the capped 2, so a pure rail
       // network is transit — it just can't outrank an appliance any more.
