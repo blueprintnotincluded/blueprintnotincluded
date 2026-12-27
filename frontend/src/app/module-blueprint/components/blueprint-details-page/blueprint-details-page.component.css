@@ -1,5 +1,5 @@
 .details-page {
-  max-width: 960px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 24px 22px 48px;
 }
@@ -14,90 +14,16 @@
   color: var(--bni-muted);
 }
 
-/* hero banner (Effect D): artwork left, copy right, joined by a
- * horizontal gradient so the image melts into the panel */
-.details-header {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-  margin-bottom: 30px;
-  /* Tokens, not fixed charcoal, so the hero follows the palette — the light
-   * Paper palette would otherwise keep a dark slab here. */
-  background: linear-gradient(
-    90deg,
-    var(--bni-mount-hi) 0%,
-    var(--bni-mount) 55%,
-    var(--bni-board-deep) 100%
-  );
-  border: var(--bni-line-w) solid var(--bni-outline);
-  border-radius: var(--bni-radius);
-  box-shadow: var(--bni-drop);
-  overflow: hidden;
+/* ---- the title block: what it is, who made it, what kind of thing ---- */
+.details-title {
+  margin-bottom: 18px;
 }
 
-/* No decorative grid here: the server-rendered hero now bakes a real grid at
- * the blueprint's own cell pitch into its transparent regions. --bni-thumbbg
- * stays the ground colour behind the (still-transparent) image. */
-.details-thumbnail {
-  flex: 1 1 340px;
-  max-width: 100%;
-  position: relative;
-  overflow: hidden;
-  background-color: var(--bni-thumbbg);
-}
-
-.details-thumbnail img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-}
-
-/* Shown in place of the hero <img> while there is no real thumbnail yet —
- * genuinely a placeholder, so it keeps the old decorative fixed-pitch grid. */
-.thumbnail-placeholder {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  background-image:
-    linear-gradient(var(--bni-thumbgrid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--bni-thumbgrid) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-
-/* the melt: art fades into the hero gradient instead of a hard edge */
-.thumbnail-melt {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent 62%, var(--bni-mount) 100%);
-}
-
-/* wrapped hero (narrow viewports): art sits above the copy, so the
- * melt runs downward instead */
-@media (max-width: 740px) {
-  .thumbnail-melt {
-    background: linear-gradient(180deg, transparent 70%, var(--bni-mount) 100%);
-  }
-}
-
-.details-meta {
-  flex: 1 1 340px;
-  min-width: 0;
-  padding: 20px 22px 18px;
-}
-
-.details-meta h1 {
-  margin: 0 0 6px;
-  font-size: 26px;
-  line-height: 1.15;
-  overflow-wrap: break-word;
-}
-
-.details-stars {
-  display: block;
+.details-title h1 {
   margin: 0 0 8px;
+  font-size: clamp(26px, 4vw, 40px);
+  line-height: 1.08;
+  overflow-wrap: break-word;
 }
 
 /* Machine-translation disclosure. Deliberately quiet — the same weight as the
@@ -141,11 +67,11 @@
 
 .details-byline {
   display: flex;
-  gap: 12px;
+  gap: 4px 12px;
   align-items: baseline;
   flex-wrap: wrap;
-  margin-bottom: 6px;
-  font-size: 13.5px;
+  margin-bottom: 8px;
+  font-size: 14px;
   color: var(--bni-muted);
 }
 
@@ -155,13 +81,6 @@
 
 .details-date {
   color: var(--bni-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-.details-views,
-.details-downloads {
-  color: var(--bni-faint);
-  font-variant-numeric: tabular-nums;
 }
 
 .details-forked-from {
@@ -174,12 +93,111 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-bottom: 14px;
+}
+
+/* ---- the hero: the picture, and beside it what to do with it ----
+ * The picture takes all the width the side column does not need; under
+ * about 900 px the column drops beneath it and both run full width. */
+.details-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 30px;
+}
+
+.details-main {
+  flex: 999 1 520px;
+  min-width: 0;
+}
+
+.details-side {
+  flex: 1 1 340px;
+  max-width: 400px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* No decorative grid here: the server-rendered hero bakes a real grid at
+ * the blueprint's own cell pitch into its transparent regions. --bni-thumbbg
+ * is the ground colour behind the (still-transparent) image. */
+.details-thumbnail {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--bni-thumbbg);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
+}
+
+/* the picture is one big button: click anywhere on it to look closer */
+.details-thumbnail__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.details-thumbnail__open:focus-visible {
+  outline: 3px solid var(--bni-mark);
+  outline-offset: -3px;
+}
+
+.details-thumbnail img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+/* Says the picture opens, for a reader who would not guess. Drawn as a
+ * button but it is part of the one above, so it takes no focus of its own. */
+.details-thumbnail__zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  pointer-events: none;
+}
+
+.details-thumbnail__open:hover .details-thumbnail__zoom {
+  background: var(--bni-mount-hi);
+  color: var(--bni-ink);
+}
+
+.details-thumbnail__size {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--bni-body);
+  background: var(--bni-board-deep);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius-sm);
+  pointer-events: none;
+}
+
+/* Shown in place of the hero <img> while there is no real thumbnail yet —
+ * genuinely a placeholder, so it keeps the old decorative fixed-pitch grid. */
+.thumbnail-placeholder {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background-image:
+    linear-gradient(var(--bni-thumbgrid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bni-thumbgrid) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 .details-description {
-  margin: 0 0 12px;
-  max-width: 56ch;
+  margin: 18px 0 12px;
+  max-width: 70ch;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -219,21 +237,157 @@
   font-style: italic;
 }
 
-.details-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+/* ---- side panels ---- */
+.details-panel {
+  background: var(--bni-mount);
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: var(--bni-radius);
+  box-shadow: var(--bni-drop);
+  overflow: hidden;
 }
 
-.details-fork-count {
+/* a header band in the tag's mark form: readable on every palette, where
+ * the mark itself (pale on Asteroid) would not carry light lettering */
+.details-panel__head {
+  margin: 0;
+  padding: 9px 16px;
+  font-family: var(--bni-display);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: var(--bni-tag-ink);
+  background: var(--bni-tag);
+  border-bottom: var(--bni-line-w) solid var(--bni-outline);
+}
+
+.details-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+/* ---- the three things to do with a blueprint ----
+ * One leads at full width and full weight; the other two share a row at the
+ * same size as each other. Every button fills its cell, so nothing wraps
+ * raggedly at any width. */
+.details-actions .p-button {
+  width: 100%;
+  justify-content: center;
+}
+
+.details-actions .details-lead {
+  min-height: 52px;
+  font-family: var(--bni-display);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.details-actions__hint {
+  margin: -4px 0 2px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--bni-muted);
+}
+
+.details-actions__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.details-actions__pair .p-button {
+  padding-left: 8px;
+  padding-right: 8px;
   font-size: 13px;
+  white-space: nowrap;
+}
+
+/* ---- the numbers ---- */
+.details-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+}
+
+.details-stat {
+  display: flex;
+  flex-direction: column;
   color: var(--bni-muted);
   text-decoration: none;
 }
 
-a.details-fork-count:hover {
+.details-stat__n {
+  font-family: var(--bni-display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--bni-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.details-stat__label {
+  font-size: 12.5px;
+}
+
+.bni-skin a.details-stat:hover .details-stat__label {
+  color: var(--bni-link);
   text-decoration: underline;
+}
+
+.details-rating {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+  border-top: var(--bni-line-w) dashed var(--bni-rule);
+  font-size: 13px;
+}
+
+.details-unrated {
+  color: var(--bni-faint);
+}
+
+/* rate on its own row, save and fork sharing the next */
+.details-member {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* (the buttons inside are other components' elements: bni-skin.css makes
+ * them fill these cells) */
+.details-member > * {
+  display: flex;
+  min-width: 0;
+}
+
+.details-rate {
+  grid-column: 1 / -1;
+}
+
+.details-member-note {
+  margin: -2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--bni-muted);
+}
+
+.details-login {
+  font-weight: 700;
+}
+
+.details-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0 -8px;
+}
+
+.details-owner-links {
+  padding-top: 8px;
+  margin-top: -4px;
+  border-top: var(--bni-line-w) dashed var(--bni-rule);
 }
 
 /* ---- the spec sheet ----
@@ -371,12 +525,87 @@ a.details-fork-count:hover {
   margin: 0 0 14px;
 }
 
+.details-related__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.details-related__head h2 {
+  margin: 0;
+}
+
+.related-nav {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.related-nav__btn {
+  padding: 8px 10px;
+}
+
+/* One row that scrolls sideways and comes to rest on a card. The native
+ * scrollbar is hidden: it was white on every dark palette. Touch, a
+ * trackpad, the arrow keys (the row takes focus) and the two buttons all
+ * still move it. The padding keeps the cards' drop edge and hover lift from
+ * being clipped by the scroll box. */
 .related-grid {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 220px;
+  grid-auto-columns: minmax(220px, 260px);
   gap: 16px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 4px;
+  scrollbar-width: none;
+  padding: 4px 4px 10px;
+  margin: 0 -4px;
+}
+
+.related-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.related-grid:focus-visible {
+  outline: 2px solid var(--bni-mark);
+  outline-offset: 2px;
+  border-radius: var(--bni-radius);
+}
+
+.related-grid > * {
+  scroll-snap-align: start;
+}
+
+@media (max-width: 640px) {
+  .details-page {
+    padding: 16px 12px 40px;
+  }
+
+  .details-hero {
+    gap: 18px;
+  }
+
+  /* beneath the picture the side column runs the full width */
+  .details-side {
+    max-width: none;
+  }
+
+  .details-thumbnail__zoom {
+    right: 8px;
+    bottom: 8px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+
+  .details-thumbnail__size {
+    left: 8px;
+    bottom: 8px;
+  }
+
+  .related-grid {
+    grid-auto-columns: 78%;
+  }
 }
