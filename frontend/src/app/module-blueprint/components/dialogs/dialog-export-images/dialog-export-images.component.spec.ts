@@ -46,6 +46,14 @@ describe("DialogExportImagesComponent", () => {
     expect(label?.textContent.trim()).toBe("Export with grid lines");
   });
 
+  it("offers the blueprint background, off by default", () => {
+    const label = fixture.nativeElement.querySelector(
+      "label[for=exportBlueprintBackground]",
+    );
+    expect(label?.textContent.trim()).toBe("Blueprint background");
+    expect(component.exportOptions.blueprintBackground).toBe(false);
+  });
+
   it("gives every overlay a checkbox and its own copy and download", () => {
     const copied = vi.fn();
     const saved = vi.fn();

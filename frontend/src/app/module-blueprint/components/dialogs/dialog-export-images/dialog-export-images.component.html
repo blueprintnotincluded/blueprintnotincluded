@@ -23,6 +23,14 @@
       ><br /><br />
       <p-checkbox
         binary="true"
+        inputId="exportBlueprintBackground"
+        [(ngModel)]="exportOptions.blueprintBackground"
+      ></p-checkbox>
+      <label for="exportBlueprintBackground" class="grid-lines-label" i18n
+        >Blueprint background</label
+      ><br /><br />
+      <p-checkbox
+        binary="true"
         inputId="exportHideEmpty"
         [(ngModel)]="hideEmptyOverlays"
       ></p-checkbox>
