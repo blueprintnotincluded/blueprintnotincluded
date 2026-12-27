@@ -1,4 +1,4 @@
-export declare const PREVIEW_RENDER_VERSION = 7;
+export declare const PREVIEW_RENDER_VERSION = 8;
 export type PreviewImageVariant = 'card.webp' | 'hero.webp' | 'og.png';
 /**
  * The immutable url of one preview variant: it changes whenever the blueprint

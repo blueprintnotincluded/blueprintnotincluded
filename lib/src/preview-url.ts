@@ -21,7 +21,8 @@
 // 7: card.webp is cropped to the build (480x300) instead of being the square
 // frame scaled down. The hero and the Open Graph image are unchanged, but all
 // three variants of a blueprint share one version.
-export const PREVIEW_RENDER_VERSION = 7;
+// 8: Planning Tool shapes are drawn.
+export const PREVIEW_RENDER_VERSION = 8;
 
 export type PreviewImageVariant = 'card.webp' | 'hero.webp' | 'og.png';
 
