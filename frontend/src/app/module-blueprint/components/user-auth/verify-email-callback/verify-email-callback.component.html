@@ -9,11 +9,23 @@
       <div class="auth-site-name">Blueprint Not Included</div>
     </a>
     <p-card header="Verify your email">
-      <p class="verify-hint">
+      <div *ngIf="!userId" class="verify-lost">
+        <p>
+          We can't tell which account this is for. Log in with your email and
+          password and we'll bring you back here to enter your code.
+        </p>
+        <a routerLink="/login">Go to log in</a>
+      </div>
+
+      <p class="verify-hint" *ngIf="userId && !fromLogin">
         Enter the verification code we sent to your email address.
       </p>
+      <p class="verify-hint" *ngIf="userId && fromLogin">
+        Your email address hasn't been verified yet. Enter the code we emailed
+        you when you signed up, or send a new one below.
+      </p>
 
-      <form (ngSubmit)="submit()" #verifyForm="ngForm">
+      <form (ngSubmit)="submit()" #verifyForm="ngForm" *ngIf="userId">
         <div class="field">
           <label for="code">Verification code</label>
           <input
@@ -33,6 +45,10 @@
           {{ errorMessage }}
         </div>
 
+        <div *ngIf="resendMessage" class="auth-notice" role="status">
+          {{ resendMessage }}
+        </div>
+
         <div class="auth-actions">
           <button
             pButton
@@ -43,6 +59,18 @@
             [disabled]="!code"
             class="w-full"
           ></button>
+        </div>
+
+        <div class="auth-links">
+          <span>Didn't get a code?</span>
+          <button
+            type="button"
+            class="link-button"
+            [disabled]="resending"
+            (click)="resend()"
+          >
+            {{ resending ? "Sending…" : "Send a new code" }}
+          </button>
         </div>
       </form>
     </p-card>

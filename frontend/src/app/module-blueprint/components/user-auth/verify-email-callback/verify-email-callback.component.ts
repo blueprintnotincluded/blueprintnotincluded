@@ -13,6 +13,11 @@ export class VerifyEmailCallbackComponent implements OnInit {
   userId = "";
   loading = false;
   errorMessage = "";
+  // Arrived from the login page: the account exists and the code was sent
+  // at sign-up, possibly long ago.
+  fromLogin = false;
+  resending = false;
+  resendMessage = "";
 
   constructor(
     private authService: AuthenticationService,
@@ -22,12 +27,34 @@ export class VerifyEmailCallbackComponent implements OnInit {
 
   ngOnInit() {
     this.userId = this.route.snapshot.queryParams["userId"] ?? "";
+    this.fromLogin = this.route.snapshot.queryParams["from"] === "login";
+  }
+
+  resend() {
+    if (!this.userId || this.resending) return;
+    this.resending = true;
+    this.resendMessage = "";
+    this.errorMessage = "";
+
+    this.authService.resendVerification(this.userId).subscribe({
+      next: () => {
+        this.resending = false;
+        this.resendMessage =
+          "We sent a new code. It can take a minute to arrive; check your spam folder too.";
+      },
+      error: () => {
+        this.resending = false;
+        this.errorMessage =
+          "We could not send a new code right now. Please try again in a few minutes.";
+      },
+    });
   }
 
   submit() {
     if (!this.code || !this.userId) return;
     this.loading = true;
     this.errorMessage = "";
+    this.resendMessage = "";
 
     this.authService.verifyEmail(this.code, this.userId).subscribe({
       next: (res) => {
@@ -36,7 +63,8 @@ export class VerifyEmailCallbackComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
-        this.errorMessage = "Invalid or expired code. Please try again.";
+        this.errorMessage =
+          "That code is wrong or has expired. Check it, or send a new code below.";
       },
     });
   }

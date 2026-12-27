@@ -229,7 +229,7 @@ describe("AuthenticationService", () => {
       expect(result).toEqual({ kind: "invalid_credentials" });
     });
 
-    it("returns invalid_credentials on network error", () => {
+    it("returns unavailable, not a wrong password, on network error", () => {
       let result: any;
       service
         .loginWithPassword("a@b.com", "pass")
@@ -237,7 +237,50 @@ describe("AuthenticationService", () => {
       httpMock
         .expectOne("/api/auth/login")
         .error(new ErrorEvent("network error"));
-      expect(result).toEqual({ kind: "invalid_credentials" });
+      expect(result).toEqual({ kind: "unavailable" });
+    });
+
+    it.each([500, 502, 503, 429])(
+      "returns unavailable when the server answers %i",
+      (status) => {
+        let result: any;
+        service
+          .loginWithPassword("a@b.com", "pass")
+          .subscribe((r) => (result = r));
+        httpMock
+          .expectOne("/api/auth/login")
+          .flush({ error: "auth_unavailable" }, { status, statusText: "x" });
+        expect(result).toEqual({ kind: "unavailable" });
+      },
+    );
+
+    it("returns email_verification_required with the account to verify", () => {
+      let result: any;
+      service
+        .loginWithPassword("a@b.com", "pass")
+        .subscribe((r) => (result = r));
+      httpMock
+        .expectOne("/api/auth/login")
+        .flush(
+          { error: "email_verification_required", userId: "user_1" },
+          { status: 403, statusText: "Forbidden" },
+        );
+      expect(result).toEqual({
+        kind: "email_verification_required",
+        userId: "user_1",
+      });
+    });
+  });
+
+  describe("resendVerification", () => {
+    it("posts the account to send a new code to", () => {
+      let done = false;
+      service.resendVerification("user_1").subscribe(() => (done = true));
+      const req = httpMock.expectOne("/api/auth/resend-verification");
+      expect(req.request.method).toBe("POST");
+      expect(req.request.body).toEqual({ userId: "user_1" });
+      req.flush({ message: "sent" });
+      expect(done).toBe(true);
     });
   });
 

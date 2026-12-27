@@ -6,6 +6,9 @@ import {
   DevUserInfo,
 } from "../../../services/authentification-service";
 
+const LOGIN_UNAVAILABLE =
+  "We could not sign you in right now. This is a problem on our side, not with your password. Please try again in a few minutes.";
+
 @Component({
   selector: "app-login-page",
   templateUrl: "./login-page.component.html",
@@ -96,13 +99,25 @@ export class LoginPageComponent implements OnInit {
           this.router.navigateByUrl(this.authService.consumeReturnTo());
         } else if (result.kind === "legacy_account") {
           this.showLegacyHint = true;
+        } else if (result.kind === "email_verification_required") {
+          if (result.userId) {
+            // The password was right; what is missing is the emailed code.
+            this.router.navigate(["/auth/verify-email"], {
+              queryParams: { userId: result.userId, from: "login" },
+            });
+          } else {
+            this.errorMessage =
+              "Your email address has not been verified yet. Use “Sign in with a code instead” below to finish signing in.";
+          }
+        } else if (result.kind === "unavailable") {
+          this.errorMessage = LOGIN_UNAVAILABLE;
         } else {
           this.errorMessage = "Incorrect email or password.";
         }
       },
       error: () => {
         this.loading = false;
-        this.errorMessage = "Incorrect email or password.";
+        this.errorMessage = LOGIN_UNAVAILABLE;
       },
     });
   }

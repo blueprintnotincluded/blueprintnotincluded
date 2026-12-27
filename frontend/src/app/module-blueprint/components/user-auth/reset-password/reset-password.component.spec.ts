@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { RouterTestingModule } from "@angular/router/testing";
 import { ActivatedRoute, Router } from "@angular/router";
 import { of, throwError } from "rxjs";
+import { PasswordModule } from "primeng/password";
 
 import { ResetPasswordComponent } from "./reset-password.component";
 import { AuthenticationService } from "../../../services/authentification-service";
@@ -17,12 +18,24 @@ describe("ResetPasswordComponent", () => {
 
   beforeEach(async () => {
     mockAuth = { resetPasswordWithToken: vi.fn() };
-    mockRouter = { navigate: vi.fn() };
+    mockRouter = {
+      navigate: vi.fn(),
+      // What a rendered routerLink asks of the router.
+      events: of(),
+      createUrlTree: vi.fn(() => ({})),
+      serializeUrl: vi.fn(() => "/"),
+    };
     mockRoute = { snapshot: { queryParams: { token: "valid-token" } } };
 
     await TestBed.configureTestingModule({
       declarations: [ResetPasswordComponent],
-      imports: [FormsModule, RouterTestingModule.withRoutes([])],
+      // PasswordModule: the template binds ngModel to p-password, which
+      // needs the real control to render.
+      imports: [
+        FormsModule,
+        PasswordModule,
+        RouterTestingModule.withRoutes([]),
+      ],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: AuthenticationService, useValue: mockAuth },
@@ -110,6 +123,15 @@ describe("ResetPasswordComponent", () => {
       component.submit();
       expect(component.tokenError).toBe(false);
       expect(component.errorMessage).toBe("Too short");
+    });
+  });
+
+  describe("password requirements", () => {
+    it("states the minimum length before anything is submitted", () => {
+      component.ngOnInit();
+      fixture.detectChanges();
+      const hint = fixture.nativeElement.querySelector("#new-password-hint");
+      expect(hint.textContent).toContain("At least 10 characters");
     });
   });
 });

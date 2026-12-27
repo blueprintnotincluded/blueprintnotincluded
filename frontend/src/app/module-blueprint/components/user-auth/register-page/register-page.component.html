@@ -53,6 +53,10 @@
             styleClass="w-full"
             inputStyleClass="w-full"
           ></p-password>
+          <small id="password-hint" class="field-hint">
+            At least 10 characters. Passwords that are common or have appeared
+            in a data breach are not accepted.
+          </small>
         </div>
 
         <div *ngIf="errorMessage" class="auth-error">

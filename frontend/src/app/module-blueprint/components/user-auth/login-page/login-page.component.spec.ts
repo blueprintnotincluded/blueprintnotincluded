@@ -177,7 +177,42 @@ describe("LoginPageComponent", () => {
       );
       component.submit();
       expect(component.errorMessage).toBeTruthy();
+      expect(component.errorMessage).not.toContain("Incorrect");
       expect(component.loading).toBe(false);
+    });
+
+    it("does not blame the password when sign-in is unavailable", () => {
+      component.email = "a@b.com";
+      component.password = "pass";
+      mockAuth.loginWithPassword.mockReturnValue(of({ kind: "unavailable" }));
+      component.submit();
+      expect(component.errorMessage).toContain("not with your password");
+      expect(component.errorMessage).not.toContain("Incorrect");
+      expect(component.loading).toBe(false);
+    });
+
+    it("sends an unverified account to the verify page", () => {
+      component.email = "a@b.com";
+      component.password = "pass";
+      mockAuth.loginWithPassword.mockReturnValue(
+        of({ kind: "email_verification_required", userId: "user_1" }),
+      );
+      component.submit();
+      expect(mockRouter.navigate).toHaveBeenCalledWith(["/auth/verify-email"], {
+        queryParams: { userId: "user_1", from: "login" },
+      });
+      expect(component.errorMessage).toBe("");
+    });
+
+    it("says the address is unverified when the server could not name the account", () => {
+      component.email = "a@b.com";
+      component.password = "pass";
+      mockAuth.loginWithPassword.mockReturnValue(
+        of({ kind: "email_verification_required" }),
+      );
+      component.submit();
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+      expect(component.errorMessage).toContain("not been verified");
     });
 
     it("resets showLegacyHint and errorMessage on new submit", () => {

@@ -15,6 +15,12 @@ export interface UserDetails {
 export type LoginResult =
   | { kind: "success"; token: string }
   | { kind: "legacy_account" }
+  // Registered, but the emailed code was never entered. `userId` is what the
+  // verify page needs; absent when the server could not find it.
+  | { kind: "email_verification_required"; userId?: string }
+  // Nothing was said about the password: the server, the sign-in provider or
+  // the network failed.
+  | { kind: "unavailable" }
   | { kind: "invalid_credentials" };
 
 export interface DevUserInfo {
@@ -169,6 +175,26 @@ export class AuthenticationService {
           if (error === "legacy_account") {
             return [{ kind: "legacy_account" as const }];
           }
+          if (error === "email_verification_required") {
+            const userId = err?.error?.userId;
+            return [
+              {
+                kind: "email_verification_required" as const,
+                ...(typeof userId === "string" ? { userId } : {}),
+              },
+            ];
+          }
+          // 0 is a request that never got an answer. A 4xx is the server
+          // saying something about the request; anything else is a fault.
+          const status = err?.status;
+          if (
+            typeof status !== "number" ||
+            status === 0 ||
+            status === 429 ||
+            status >= 500
+          ) {
+            return [{ kind: "unavailable" as const }];
+          }
           return [{ kind: "invalid_credentials" as const }];
         }),
       );
@@ -199,6 +225,14 @@ export class AuthenticationService {
       code,
       userId,
     });
+  }
+
+  // Always succeeds for a well-formed request: the server does not say
+  // whether the id is an account that still needs verifying.
+  public resendVerification(userId: string): Observable<void> {
+    return this.http
+      .post<void>("/api/auth/resend-verification", { userId })
+      .pipe(map(() => undefined));
   }
 
   public sendMagicLink(email: string): Observable<void> {
