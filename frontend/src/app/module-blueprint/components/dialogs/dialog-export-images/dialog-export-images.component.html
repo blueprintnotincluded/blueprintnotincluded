@@ -29,6 +29,18 @@
       <label for="exportBlueprintBackground" class="grid-lines-label" i18n
         >Blueprint background</label
       ><br /><br />
+      <p-select
+        [options]="pixelPerTile"
+        [(ngModel)]="exportOptions.pixelsPerTile"
+        [style]="{ width: '15em' }"
+      ></p-select
+      ><br />
+      <ng-container i18n>Image size: {{ finalSize }}</ng-container>
+      <br />
+      <ng-container i18n
+        >About {{ finalSizeMb | number: "1.2-2" }}Mb</ng-container
+      >
+      <hr class="separator" />
       <p-checkbox
         binary="true"
         inputId="exportHideEmpty"
@@ -41,17 +53,6 @@
         i18n-pTooltip
         pTooltip="Overlays with no pipe, wire, rail or port in this blueprint"
         >Hide empty overlays</label
-      ><br /><br />
-      <p-select
-        [options]="pixelPerTile"
-        [(ngModel)]="exportOptions.pixelsPerTile"
-        [style]="{ width: '15em' }"
-      ></p-select
-      ><br />
-      <ng-container i18n>Image size: {{ finalSize }}</ng-container>
-      <br />
-      <ng-container i18n
-        >About {{ finalSizeMb | number: "1.2-2" }}Mb</ng-container
       >
     </div>
     <div class="three">

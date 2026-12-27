@@ -16,6 +16,13 @@
   margin-left: 0.5em;
 }
 
+/* Above: how each image looks. Below: which images there are. */
+.separator {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
 .three {
   grid-area: three;
 }
