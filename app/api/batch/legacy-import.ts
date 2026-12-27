@@ -455,6 +455,10 @@ export function legacyDates(record: LegacyRecord): { createdAt: Date; modifiedAt
  * blueprint itself goes last: it is what a rerun looks for, so whatever an
  * interruption leaves behind is replaced. No lifecycle event: nobody created
  * or published it today.
+ *
+ * The version has the blueprint's own id, which no other version does. Two
+ * runs at once therefore write the same version rather than delete each
+ * other's, and the undo can find one whose blueprint was never written.
  */
 export async function writeLegacyBlueprint(
   record: LegacyRecord,
@@ -465,9 +469,6 @@ export async function writeLegacyBlueprint(
   const { createdAt, modifiedAt } = legacyDates(record);
   const thumbnail = record.thumbnail ?? 'svg_nothing';
   const mods = deriveMods(data);
-
-  await BlueprintVersionModel.model.deleteMany({ blueprintId: _id });
-  const version = new BlueprintVersionModel.model({ blueprintId: _id, data, thumbnail, createdAt });
 
   const blueprint = new BlueprintModel.model({
     _id,
@@ -480,7 +481,7 @@ export async function writeLegacyBlueprint(
     modifiedAt,
     deletedAt: null,
     isPublished: true,
-    currentVersionId: version._id,
+    currentVersionId: _id,
     category: candidate.category,
     requiredDlcs: candidate.requiredDlcs,
     rooms: candidate.rooms,
@@ -491,7 +492,11 @@ export async function writeLegacyBlueprint(
     hotScore: computeHotScore({ ratingCount: 0, ratingAverage: 0, downloadCount: 0, createdAt }),
   });
   await blueprint.validate();
-  await version.save();
+  await BlueprintVersionModel.model.replaceOne(
+    { _id },
+    { blueprintId: _id, data, thumbnail, createdAt },
+    { upsert: true }
+  );
   await upsertSearchRow(blueprint);
   await blueprint.save();
 }
@@ -503,9 +508,28 @@ export interface UndoReport {
   undone: boolean;
 }
 
-/** Delete everything the archive account owns, and the account. */
-export async function undoLegacyImport(confirm: boolean): Promise<UndoReport> {
+// How long a request that already found a blueprint published gets to finish
+// writing its comment, rating, bookmark or fork before they are counted.
+const DRAIN_MS = 5000;
+
+/**
+ * Delete everything the archive account owns, and the account. The blueprints
+ * are made drafts first: the site then answers 404 to anyone who would comment
+ * on, rate, bookmark or fork one, so the count that allows the deletion still
+ * holds when it happens. They are published again if it does not allow it.
+ */
+export async function undoLegacyImport(
+  confirm: boolean,
+  drainMs: number = DRAIN_MS
+): Promise<UndoReport> {
   const owner = LEGACY_ARCHIVE_USER._id;
+  const setPublished = (isPublished: boolean) =>
+    BlueprintModel.model.updateMany({ owner }, { $set: { isPublished } });
+  if (confirm) {
+    await setPublished(false);
+    await new Promise(resolve => setTimeout(resolve, drainMs));
+  }
+
   const ids = (await BlueprintModel.model.find({ owner }).select('_id').lean()).map(doc => doc._id);
   const ofThese = { blueprintId: { $in: ids } };
   const engagement = {
@@ -516,13 +540,24 @@ export async function undoLegacyImport(confirm: boolean): Promise<UndoReport> {
     followers: await FollowModel.model.countDocuments({ followeeId: owner }),
   };
   const engaged = Object.values(engagement).some(count => count > 0);
-  if (!confirm || engaged) return { blueprints: ids.length, engagement, undone: false };
+  if (!confirm || engaged) {
+    if (confirm) await setPublished(true);
+    return { blueprints: ids.length, engagement, undone: false };
+  }
 
-  // The blueprints after what hangs off them, so an interrupted undo still
-  // finds them; the account last.
-  await PreviewImageModel.model.deleteMany(ofThese);
-  await BlueprintSearchModel.model.deleteMany(ofThese);
-  await BlueprintVersionModel.model.deleteMany(ofThese);
+  // With what an interrupted import wrote before its blueprint: only an
+  // imported version has its blueprint's id (writeLegacyBlueprint).
+  const imported = await BlueprintVersionModel.model
+    .find({ $expr: { $eq: ['$_id', '$blueprintId'] } })
+    .select('_id')
+    .lean();
+  const all = { blueprintId: { $in: [...ids, ...imported.map(version => version._id)] } };
+
+  // Versions after the other rows and blueprints after them, so an interrupted
+  // undo still finds what is left; the account last.
+  await PreviewImageModel.model.deleteMany(all);
+  await BlueprintSearchModel.model.deleteMany(all);
+  await BlueprintVersionModel.model.deleteMany(all);
   await BlueprintModel.model.deleteMany({ owner });
   await UserModel.model.deleteOne({ _id: owner });
   return { blueprints: ids.length, engagement, undone: true };

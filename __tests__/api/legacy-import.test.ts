@@ -391,6 +391,32 @@ describe('legacy import', () => {
       expect(await BlueprintVersionModel.model.countDocuments({ blueprintId: id })).to.equal(1);
     });
 
+    it('keeps the stored version when a second run loses the race to insert', async () => {
+      await ensureLegacyArchiveUser();
+      const { id } = await importOne();
+      let error: unknown;
+      await importOne().catch(err => (error = err));
+      expect(String(error)).to.include('E11000');
+      const stored = await BlueprintModel.model.findById(id).lean();
+      expect(await BlueprintVersionModel.model.findById(stored!.currentVersionId)).to.not.equal(
+        null
+      );
+    });
+
+    it('undoes what an interrupted write left without a blueprint', async () => {
+      await ensureLegacyArchiveUser();
+      const save = sinon.stub(BlueprintModel.model.prototype, 'save').rejects(new Error('cut off'));
+      await importOne().catch(() => {});
+      save.restore();
+      const { id } = record();
+      expect(await BlueprintVersionModel.model.countDocuments({ blueprintId: id })).to.equal(1);
+      const versions = await BlueprintVersionModel.model.countDocuments({});
+
+      expect((await undoLegacyImport(true, 0)).undone).to.equal(true);
+      expect(await BlueprintVersionModel.model.countDocuments({})).to.equal(versions - 1);
+      expect(await BlueprintSearchModel.model.countDocuments({ blueprintId: id })).to.equal(0);
+    });
+
     it('explains the account on its profile, and can be run again', async () => {
       await ensureLegacyArchiveUser();
       await ensureLegacyArchiveUser();
@@ -437,7 +463,7 @@ describe('legacy import', () => {
       expect((await undoLegacyImport(false)).undone).to.equal(false);
       expect(await BlueprintModel.model.countDocuments({ _id: id })).to.equal(1);
 
-      const report = await undoLegacyImport(true);
+      const report = await undoLegacyImport(true, 0);
       expect(report).to.include({ blueprints: 1, undone: true });
       expect(await BlueprintModel.model.countDocuments({})).to.equal(others);
       expect(await BlueprintVersionModel.model.countDocuments({ blueprintId: id })).to.equal(0);
@@ -453,10 +479,27 @@ describe('legacy import', () => {
         userId: testData.users.user1._id,
         createdAt: new Date(),
       });
-      const report = await undoLegacyImport(true);
+      const report = await undoLegacyImport(true, 0);
       expect(report.undone).to.equal(false);
       expect(report.engagement.bookmarks).to.equal(1);
-      expect(await BlueprintModel.model.countDocuments({ _id: id })).to.equal(1);
+      const kept = await BlueprintModel.model.findById(id).lean();
+      expect(kept!.isPublished).to.equal(true);
+    });
+
+    it('sees a bookmark made while the undo is under way', async () => {
+      await ensureLegacyArchiveUser();
+      const { id } = await importOne();
+      const undo = undoLegacyImport(true, 300);
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const during = await BlueprintModel.model.findById(id).lean();
+      expect(during!.isPublished).to.equal(false);
+      await BlueprintBookmarkModel.model.create({
+        blueprintId: id,
+        userId: testData.users.user1._id,
+        createdAt: new Date(),
+      });
+      expect((await undo).undone).to.equal(false);
+      expect((await BlueprintModel.model.findById(id).lean())!.isPublished).to.equal(true);
     });
   });
 });
