@@ -166,7 +166,10 @@ export const SIGNATURE_PREFABS: Record<string, SignatureVote[]> = {
   // cooling
   AirConditioner: [{ category: 'cooling', weight: 3 }],
   LiquidConditioner: [{ category: 'cooling', weight: 3 }],
-  SteamTurbine2: [{ category: 'cooling', weight: 3 }, { category: 'power', weight: 1 }],
+  SteamTurbine2: [
+    { category: 'cooling', weight: 3 },
+    { category: 'power', weight: 1 },
+  ],
   IceCooledFan: [{ category: 'cooling', weight: 3 }],
   IceMachine: [{ category: 'cooling', weight: 3 }],
   ThermalBlock: [{ category: 'cooling', weight: 1 }],
@@ -295,6 +298,15 @@ const MIN_CATEGORY_SCORE = 2;
 // the threshold and tags automation, as do the decor-only fixtures) while
 // guaranteeing a signature building always wins when one is present. Signature
 // votes are deliberately left uncapped — they're curated per prefab.
+//
+// The fallback speaks only for a category nothing curated spoke for; it does
+// not add to a signature or context score. It used to, and the two points
+// decided contests they had no business in: "Wheat Farm (Left Entry)", 33
+// hydroponic farms with a short travel tube at the door and rails to carry
+// the harvest out, scored transit 3 (the tube) + 2 (the rails) = 5 and was
+// filed under Transit, past the ranch at its entrance (4) and its farms (1).
+// The rails are the supporting system the comment on TravelTube describes;
+// they must not top up the tube's vote any more than cast one of their own.
 const MAX_FALLBACK_SCORE = MIN_CATEGORY_SCORE;
 
 // Every habitat interior has exactly one, and the game captures it with the
@@ -366,13 +378,28 @@ export const TITLE_SIGNATURES: readonly TitleSignature[] = [
     pattern: /\b(?:storage|stockpiles?)\b|\binfinite\s+(?:liquid|gas|fluid)s?\b/i,
     weight: 4,
   },
+  // A farm's buildings cannot say it is a farm. A plot is worth 1 however
+  // many there are (prefabs count once), and counting plots instead files
+  // ranches under food: a hatch ranch grows its own feed on dozens of them.
+  // What tells a crop farm with a ranch at the door from a ranch with feed
+  // plots is the crop's name in the title. "Farm" itself is absent for the
+  // same reason: "Hatch Farm" and "Drecko Farm" are ranches. CONTEXT_WEIGHT,
+  // because a cooled farm carries an aquatuner and a steam turbine (6 on
+  // cooling, which precedes food in CATEGORIES), and the plot's own 1 breaks
+  // the tie.
+  {
+    category: 'food',
+    pattern:
+      /\b(?:mealwood|meal\s*lice|bristle\s*(?:blossoms?|berr(?:y|ies))|(?:sleet\s*)?wheat|nosh(?:\s*(?:sprouts?|beans?))?|pincha|pepper(?:nut|plant)?s?|dusk\s*caps?|mushrooms?|waterweed|lettuce|grubfruit|bog\s*buckets?|plume\s*squash|sweatcorn|pikeapples?|crops?|greenhouses?|kitchens?)\b/i,
+    weight: CONTEXT_WEIGHT,
+  },
 ];
 
 function contextVotes(context: CategoryContext | undefined): SignatureVote[] {
   if (context == null) return [];
   const votes: SignatureVote[] = [];
   const tamerIds = (context.terrainFeatureIds ?? []).filter(
-    (id) => TerrainFeature.getFeature(id)?.isPlant !== true
+    id => TerrainFeature.getFeature(id)?.isPlant !== true
   );
   if (tamerIds.length > 0) {
     votes.push({ category: 'tamer', weight: CONTEXT_WEIGHT });
@@ -426,7 +453,8 @@ export function deriveCategory(
   const scores = new Map<Category, number>();
   for (const category of CATEGORIES) {
     const signatureScore = signatureScores.get(category) ?? 0;
-    const fallbackScore = Math.min(fallbackScores.get(category) ?? 0, MAX_FALLBACK_SCORE);
+    const fallbackScore =
+      signatureScore > 0 ? 0 : Math.min(fallbackScores.get(category) ?? 0, MAX_FALLBACK_SCORE);
     if (signatureScore + fallbackScore > 0) scores.set(category, signatureScore + fallbackScore);
   }
 

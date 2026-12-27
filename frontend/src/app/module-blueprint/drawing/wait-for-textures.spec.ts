@@ -24,7 +24,7 @@ describe("waitForTextures", () => {
       { children: textures.map((t) => ({ texture: { baseTexture: t } })) },
     ],
   });
-  const settled = async (promise: Promise<void> | null) => {
+  const settled = async (promise: Promise<boolean> | null) => {
     let done = false;
     void promise!.then(() => (done = true));
     await new Promise((resolve) => setTimeout(resolve));
@@ -43,6 +43,7 @@ describe("waitForTextures", () => {
     b.emit("error");
     expect(await settled(wait)).toBe(true);
     expect([...a.listening, ...b.listening]).toEqual([]);
+    expect(await wait).toBe(false);
   });
 
   it("waits for a loaded image to be decoded", async () => {
@@ -53,24 +54,32 @@ describe("waitForTextures", () => {
     expect(await settled(wait)).toBe(false);
     decoded();
     expect(await settled(wait)).toBe(true);
+    expect(await wait).toBe(true);
   });
 
   it("does not wait for an image that failed earlier", async () => {
     const texture = new FakeBaseTexture(false);
     texture.resource.source = { complete: true, naturalWidth: 0 };
-    expect(await settled(waitForTextures(tree(texture)))).toBe(true);
+    const wait = waitForTextures(tree(texture));
+    expect(await settled(wait)).toBe(true);
+    expect(await wait).toBe(false);
   });
 
   it("gives up on an image that never answers", async () => {
     vi.useFakeTimers();
     try {
       let done = false;
+      let ready: boolean | undefined;
       const texture = new FakeBaseTexture(false);
-      void waitForTextures(tree(texture))!.then(() => (done = true));
+      void waitForTextures(tree(texture))!.then((result) => {
+        done = true;
+        ready = result;
+      });
       await vi.advanceTimersByTimeAsync(14000);
       expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(2000);
       expect(done).toBe(true);
+      expect(ready).toBe(false);
       expect(texture.listening).toEqual([]);
     } finally {
       vi.useRealTimers();

@@ -60,7 +60,7 @@ interface StoredItem {
   orientation?: unknown;
 }
 
-function storedItems(blueprint: Blueprint): StoredItem[] {
+function storedItems(blueprint: Pick<Blueprint, 'data'>): StoredItem[] {
   try {
     return (blueprint.data as { blueprintItems?: StoredItem[] })?.blueprintItems ?? [];
   } catch {
@@ -75,7 +75,7 @@ function coord(value: unknown): number {
 // Stored positions are Vector2 objects; some fixtures (and older writes) use
 // a [x, y] pair. Tolerate both — a position we can't read becomes the origin,
 // which at worst puts two blueprints in different clusters.
-function clusterItems(blueprint: Blueprint): ClusterItem[] {
+function clusterItems(blueprint: Pick<Blueprint, 'data'>): ClusterItem[] {
   const items: ClusterItem[] = [];
   for (const item of storedItems(blueprint)) {
     if (item?.id == null) continue;
@@ -85,6 +85,12 @@ function clusterItems(blueprint: Blueprint): ClusterItem[] {
     items.push({ id: String(item.id), x, y, orientation: coord(item.orientation) });
   }
   return items;
+}
+
+// The key a search row stores for this content, for a caller that has data
+// and no document: the legacy import compares a backup against the rows.
+export function clusterKeyOfData(data: unknown): string | null {
+  return contentClusterKey(clusterItems({ data }));
 }
 
 // Distinct content ids of the blueprint: placed building prefab ids plus
@@ -113,7 +119,7 @@ export function deriveSearchRow(blueprint: Blueprint): SearchRowFields {
 
   const title = blueprint.name ?? '';
   const description = blueprint.description ?? '';
-  const clusterKey = contentClusterKey(clusterItems(blueprint));
+  const clusterKey = clusterKeyOfData(blueprint.data);
   // Freshness key for the backfill: everything the row derives from, cluster
   // key included (buildings move without changing termIds, so a rearranged
   // blueprint must still re-derive).

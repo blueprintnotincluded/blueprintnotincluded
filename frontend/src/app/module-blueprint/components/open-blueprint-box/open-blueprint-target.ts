@@ -40,3 +40,34 @@ export function resolveOpenBlueprintTarget(
 
   return { kind: "import", text };
 }
+
+/**
+ * Whether text is a BlueprintsV2 share string: base64 of a four-byte length
+ * followed by a gzip stream (lib/src/io/bni/bni-share-string.ts). The gzip
+ * magic number, bytes 4 and 5, is what is checked. Not a length: the smallest
+ * blueprints encode to barely a hundred characters, and a long word is not
+ * one.
+ */
+export function isShareString(raw: string): boolean {
+  const text = raw.trim();
+  if (text.length < 12 || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return false;
+  try {
+    const head = atob(text.slice(0, 8));
+    return head.charCodeAt(4) === 0x1f && head.charCodeAt(5) === 0x8b;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What a paste into the *search* field should open, or null when it is just
+ * something to search for. Stricter than the box: there, any text that is not
+ * a link is taken for a blueprint; here only what cannot be a search is.
+ */
+export function resolveSearchPaste(raw: string): OpenBlueprintTarget | null {
+  const target = resolveOpenBlueprintTarget(raw);
+  if (target == null || target.kind === "saved") return target;
+  const text = target.text;
+  const looksLikeFile = text.startsWith("{") && text.endsWith("}");
+  return looksLikeFile || isShareString(text) ? target : null;
+}

@@ -1,4 +1,4 @@
-<div class="bni-skin bni-page bni-cave">
+<div class="bni-skin bni-page bni-cave" [class.browse-dropping]="fileDragging">
   <p-toast position="top-center" [style]="{ marginTop: '40px' }"></p-toast>
 
   <app-site-nav
@@ -14,16 +14,37 @@
   <div class="browse-page bni-float">
     <div class="browse-header">
       <h1 i18n>Browse Blueprints</h1>
-      <a routerLink="/editor" class="bni-btn bni-btn--primary create-cta">
-        <i class="pi pi-plus" aria-hidden="true"></i>
-        <ng-container i18n>Create a new blueprint</ng-container>
-      </a>
+      <div class="browse-header__actions">
+        <button
+          type="button"
+          class="bni-btn open-toggle"
+          aria-controls="open-blueprint-panel"
+          [attr.aria-expanded]="openBoxShown"
+          (click)="toggleOpenBox()"
+        >
+          <i class="pi pi-upload" aria-hidden="true"></i>
+          <ng-container i18n>Open a blueprint</ng-container>
+        </button>
+        <a routerLink="/editor" class="bni-btn bni-btn--primary create-cta">
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          <ng-container i18n>Create a new blueprint</ng-container>
+        </a>
+      </div>
     </div>
 
     <!-- Paste-and-go. The loop starts in the game: a player arriving with a
          share string on the clipboard or a .blueprint in hand should be
-         looking at it before they have read anything else on this page. -->
-    <app-open-blueprint-box></app-open-blueprint-box>
+         looking at it within seconds. It used to be a band across the top of
+         the page for every visitor, which on a phone put the first blueprint
+         below the fold; now it unfolds from the button above, and a file
+         dropped anywhere on the page opens without it. The box stays in the
+         DOM while folded because the drop is handed to it. -->
+    <div id="open-blueprint-panel" [hidden]="!openBoxShown">
+      <app-open-blueprint-box
+        #openBox
+        (failed)="showOpenBoxError()"
+      ></app-open-blueprint-box>
+    </div>
 
     <div
       class="view-mode-tabs bni-seg"
@@ -90,6 +111,9 @@
             type="text"
             i18n-placeholder
             placeholder="Search blueprints"
+            i18n-title
+            title="Search by name, or paste a blueprint link or a share string from the game to open it"
+            (paste)="onSearchPaste($event)"
             [(ngModel)]="filterName"
             (ngModelChange)="filterNameSubject.next($event)"
             pInputText
@@ -112,7 +136,15 @@
             [attr.aria-label]="facetAriaLabel(opt.label, 'category', opt.value)"
             (click)="selectCategory(opt.value)"
           >
-            {{ opt.label }}
+            <span class="facet-name"
+              ><span
+                *ngIf="opt.value"
+                class="bni-cat-dot"
+                [attr.data-cat]="opt.value"
+                aria-hidden="true"
+              ></span
+              >{{ opt.label }}</span
+            >
             <span
               class="bni-facet-count"
               *ngIf="facetCount('category', opt.value) !== null"
@@ -158,9 +190,11 @@
           </button>
         </div>
 
-        <!-- One DLC group. Each pack row carries its own include (+) and
-             exclude (−) tick, so "show only" and "hide" read as two intents on
-             one line instead of the same pack list printed twice. -->
+        <!-- One DLC group. Each pack row carries its own "Only" and "Hide"
+             button, so "show only" and "hide" read as two intents on one pack
+             instead of the same pack list printed twice. The buttons were a
+             bare + and −, which nobody could read; the words are the fix, and
+             the glyphs stay as the quick mark for a returning visitor. -->
         <div class="bni-facet-group">
           <h4 class="bni-facet-label" i18n>DLC</h4>
           <button
@@ -182,6 +216,8 @@
           <div
             *ngFor="let opt of dlcOptions"
             class="dlc-row"
+            role="group"
+            [attr.aria-label]="opt.label"
             [class.dlc-row--included]="isDlcSelected(opt.value)"
             [class.dlc-row--excluded]="isDlcExcluded(opt.value)"
             [class.dlc-row--empty]="
@@ -192,63 +228,81 @@
               )
             "
           >
-            <span class="dlc-row__label">{{ opt.label }}</span>
-            <span
-              class="bni-facet-count"
-              *ngIf="facetCount('dlc', opt.value) !== null"
-              aria-hidden="true"
-              >{{ facetCount("dlc", opt.value) }}</span
-            >
-            <button
-              type="button"
-              class="dlc-tick dlc-tick--include"
-              [class.on]="isDlcSelected(opt.value)"
-              [disabled]="
-                isFacetEmpty('dlc', opt.value, isDlcSelected(opt.value))
-              "
-              [attr.aria-pressed]="isDlcSelected(opt.value)"
-              [attr.aria-label]="dlcIncludeAriaLabel(opt.label)"
-              [title]="dlcIncludeAriaLabel(opt.label)"
-              (click)="toggleDlc(opt.value)"
-            >
-              <svg
-                width="11"
-                height="11"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3.2"
-                stroke-linecap="round"
+            <span class="dlc-row__name">
+              <span class="dlc-row__label">{{ opt.label }}</span>
+              <span
+                class="bni-facet-count"
+                *ngIf="facetCount('dlc', opt.value) !== null"
                 aria-hidden="true"
+                >{{ facetCount("dlc", opt.value) }}</span
               >
-                <path d="M12 5v14M5 12h14"></path>
-              </svg>
-            </button>
-            <button
-              type="button"
-              class="dlc-tick dlc-tick--exclude"
-              [class.on]="isDlcExcluded(opt.value)"
-              [disabled]="
-                isFacetEmpty('dlc', opt.value, isDlcExcluded(opt.value))
-              "
-              [attr.aria-pressed]="isDlcExcluded(opt.value)"
-              [attr.aria-label]="dlcExcludeAriaLabel(opt.label)"
-              [title]="dlcExcludeAriaLabel(opt.label)"
-              (click)="toggleExcludeDlc(opt.value)"
-            >
-              <svg
-                width="11"
-                height="11"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3.2"
-                stroke-linecap="round"
-                aria-hidden="true"
+            </span>
+            <span class="dlc-row__ticks">
+              <button
+                type="button"
+                class="dlc-tick dlc-tick--include"
+                [class.on]="isDlcSelected(opt.value)"
+                [disabled]="
+                  isFacetEmpty('dlc', opt.value, isDlcSelected(opt.value))
+                "
+                [attr.aria-pressed]="isDlcSelected(opt.value)"
+                [attr.aria-label]="dlcIncludeAriaLabel(opt.label)"
+                [title]="dlcIncludeTitle(opt.label)"
+                (click)="toggleDlc(opt.value)"
               >
-                <path d="M5 12h14"></path>
-              </svg>
-            </button>
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3.6"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                <ng-container
+                  i18n="
+                    browse.dlcOnly|DLC filter button: show only blueprints that
+                    need this pack
+                  "
+                  >Only</ng-container
+                >
+              </button>
+              <button
+                type="button"
+                class="dlc-tick dlc-tick--exclude"
+                [class.on]="isDlcExcluded(opt.value)"
+                [disabled]="
+                  isFacetEmpty('dlc', opt.value, isDlcExcluded(opt.value))
+                "
+                [attr.aria-pressed]="isDlcExcluded(opt.value)"
+                [attr.aria-label]="dlcExcludeAriaLabel(opt.label)"
+                [title]="dlcExcludeTitle(opt.label)"
+                (click)="toggleExcludeDlc(opt.value)"
+              >
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3.6"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                </svg>
+                <ng-container
+                  i18n="
+                    browse.dlcHide|DLC filter button: hide blueprints that need
+                    this pack
+                  "
+                  >Hide</ng-container
+                >
+              </button>
+            </span>
           </div>
 
           <div
@@ -398,6 +452,16 @@
           ></app-blueprint-card>
         </div>
       </main>
+    </div>
+  </div>
+
+  <!-- Shown while a file is dragged over the page: the whole page is the
+       drop target, and this says so. pointer-events are off so the drag
+       events keep reaching the window. -->
+  <div *ngIf="fileDragging" class="browse-drop-veil" aria-hidden="true">
+    <div class="browse-drop-veil__card">
+      <i class="pi pi-upload" aria-hidden="true"></i>
+      <ng-container i18n>Drop a .blueprint file to open it</ng-container>
     </div>
   </div>
 </div>

@@ -113,6 +113,16 @@ const TOOL_ACTIONS: ShortcutActionId[] = [
 // One tile per keypress, matching the arrow-key panning this replaced.
 const PAN_TILES = 1;
 
+// The flat ground of the editor for each display, which the image export offers too.
+const SOLID_GROUND = 0x909090;
+const BLUEPRINT_GROUND = 0x007ad9;
+
+// How long a download has to read its blob before the memory is given back.
+const DOWNLOAD_GRACE_MS = 60000;
+
+/** The browser has no usable clipboard, or refused the copy. */
+export class ClipboardError extends Error {}
+
 @Component({
   selector: "app-component-canvas",
   templateUrl: "./component-canvas.component.html",
@@ -1210,14 +1220,20 @@ export class ComponentCanvasComponent
   }
 
   private downloadZip(zip: JSZip, filename: string) {
-    zip.generateAsync({ type: "blob" }).then(function (blob) {
-      const a = document.createElement("a");
-      document.body.append(a);
-      a.download = filename;
-      a.href = URL.createObjectURL(blob);
-      a.click();
-      a.remove();
-    });
+    return zip
+      .generateAsync({ type: "blob" })
+      .then((blob) => this.downloadBlob(blob, filename));
+  }
+
+  private downloadBlob(blob: Blob, filename: string) {
+    const a = document.createElement("a");
+    document.body.append(a);
+    a.download = filename;
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_GRACE_MS);
   }
 
   updateThumbnail() {
@@ -1339,7 +1355,53 @@ export class ComponentCanvasComponent
     });
   }
 
-  saveImages(exportOptions: ExportImageOptions) {
+  // The three below resolve to false when some of the art could not be loaded,
+  // and so is missing from the images.
+
+  /** Downloads the selected overlays, in one zip. */
+  async saveImages(exportOptions: ExportImageOptions): Promise<boolean> {
+    const { images, complete } = await this.renderImages(exportOptions);
+    const zip = new JSZip();
+    for (const { filename, blob } of images) zip.file(filename, blob);
+    await this.downloadZip(zip, "export.zip");
+    return complete;
+  }
+
+  /** Downloads the first selected overlay, as a png. */
+  async saveImage(exportOptions: ExportImageOptions): Promise<boolean> {
+    const { images, complete } = await this.renderImages(exportOptions);
+    this.downloadBlob(images[0].blob, images[0].filename);
+    return complete;
+  }
+
+  /**
+   * Puts the first selected overlay on the clipboard, as a png. Rejects with a
+   * ClipboardError when the copy itself is what failed.
+   */
+  async copyImage(exportOptions: ExportImageOptions): Promise<boolean> {
+    if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write)
+      throw new ClipboardError("Clipboard API unavailable");
+
+    // Handed over while still pending: Safari only honours a write that starts
+    // inside the click.
+    const rendering = this.renderImages(exportOptions);
+    const png = rendering.then(({ images }) => images[0].blob);
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": png }),
+      ]);
+    } catch (error) {
+      // The write also fails when the image does: that error comes first.
+      await png;
+      throw new ClipboardError(String(error));
+    }
+    return (await rendering).complete;
+  }
+
+  private async renderImages(exportOptions: ExportImageOptions): Promise<{
+    images: { filename: string; blob: Blob }[];
+    complete: boolean;
+  }> {
     const clone = this.blueprint.clone();
     if (clone.blueprintItems.length == 0)
       throw new Error("No buildings to export");
@@ -1391,10 +1453,11 @@ export class ComponentCanvasComponent
       getUtilityGraphicsFront: { value: () => pipeContents },
     });
 
-    // TODO color in parameter
     // With a rocket interior the star field is the background instead.
     if (rocketPlacement == null) {
-      graphics.beginFill(0x007ad9);
+      graphics.beginFill(
+        exportOptions.blueprintBackground ? BLUEPRINT_GROUND : SOLID_GROUND,
+      );
       graphics.drawRect(0, 0, sizeInPixels.x, sizeInPixels.y);
       graphics.endFill();
     }
@@ -1468,11 +1531,6 @@ export class ComponentCanvasComponent
       stableSortChildren(exportCamera.container);
     };
 
-    // Not the static zip of the other downloads: a second export can start
-    // while this one still waits for its images.
-    const zip = new JSZip();
-    let nbImages = 0;
-
     const renderOverlay = (overlay: Overlay) => {
       drawOverlay(overlay);
 
@@ -1483,15 +1541,27 @@ export class ComponentCanvasComponent
       });
       const rt = new PIXI.RenderTexture(brt);
 
-      this.drawPixi.pixiApp.renderer.render(exportCamera.container, rt, false);
-
-      this.drawPixi.pixiApp.renderer.extract.canvas(rt).toBlob((blob) => {
-        zip.file(
-          "export_" + DrawHelpers.overlayString[overlay] + ".png",
-          blob!,
+      let canvas: HTMLCanvasElement;
+      try {
+        this.drawPixi.pixiApp.renderer.render(
+          exportCamera.container,
+          rt,
+          false,
         );
-        if (++nbImages == overlays.length) this.downloadZip(zip, "export.zip");
-      });
+        canvas = this.drawPixi.pixiApp.renderer.extract.canvas(rt);
+      } finally {
+        // The canvas has its own copy of the pixels.
+        rt.destroy(true);
+      }
+      const filename = "export_" + DrawHelpers.overlayString[overlay] + ".png";
+      return new Promise<{ filename: string; blob: Blob }>((resolve, reject) =>
+        // No blob when the image is too large for the browser.
+        canvas.toBlob((blob) =>
+          blob != null
+            ? resolve({ filename, blob })
+            : reject(new Error("Could not encode " + filename)),
+        ),
+      );
     };
 
     // An image is fetched the first time something draws it, and the port
@@ -1499,8 +1569,8 @@ export class ComponentCanvasComponent
     // overlay once so that all are asked for, then render when they are in.
     overlays.forEach(drawOverlay);
     const loading = waitForTextures(exportCamera.container);
-    if (loading == null) overlays.forEach(renderOverlay);
-    else loading.then(() => overlays.forEach(renderOverlay));
+    const complete = loading == null || (await loading);
+    return { images: await Promise.all(overlays.map(renderOverlay)), complete };
   }
 
   drawAll() {
@@ -1566,8 +1636,8 @@ export class ComponentCanvasComponent
     if (rocketInterior != null) {
       // no fill: the backdrop is the background
     } else if (this.cameraService.display == Display.blueprint)
-      this.drawPixi.FillRect(0x007ad9, 0, 0, this.width, this.height);
-    else this.drawPixi.FillRect(0x909090, 0, 0, this.width, this.height);
+      this.drawPixi.FillRect(BLUEPRINT_GROUND, 0, 0, this.width, this.height);
+    else this.drawPixi.FillRect(SOLID_GROUND, 0, 0, this.width, this.height);
 
     drawGridLines(
       this.drawPixi.backGraphics,

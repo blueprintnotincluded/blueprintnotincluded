@@ -37,7 +37,6 @@ import { PanelModule } from "primeng/panel";
 import { CheckboxModule } from "primeng/checkbox";
 import { ToggleSwitchModule } from "primeng/toggleswitch";
 import { FieldsetModule } from "primeng/fieldset";
-import { ListboxModule } from "primeng/listbox";
 import { ToggleButtonModule } from "primeng/togglebutton";
 import { DrawerModule } from "primeng/drawer";
 import { RadioButtonModule } from "primeng/radiobutton";
@@ -64,7 +63,7 @@ import { DialogBrowseComponent } from "./components/dialogs/dialog-browse/dialog
 import { DialogExportImagesComponent } from "./components/dialogs/dialog-export-images/dialog-export-images.component";
 import { BlueprintNameValidationDirective } from "./directives/blueprint-name-validation.directive";
 import { QueuedPreviewDirective } from "./directives/queued-preview.directive";
-import { FittedImageDirective } from "./directives/fitted-image.directive";
+import { PreviewLightboxComponent } from "./components/preview-lightbox/preview-lightbox.component";
 import { AssetSrcDirective } from "./directives/asset-src.directive";
 import { TabInkDirective } from "./directives/tab-ink.directive";
 import { OverlayMotionDirective } from "./directives/overlay-motion.directive";
@@ -206,7 +205,7 @@ import { BuildMenuComponent } from "./components/build-menu/build-menu.component
     CommonModule,
     AssetSrcDirective,
     QueuedPreviewDirective,
-    FittedImageDirective,
+    PreviewLightboxComponent,
     TabInkDirective,
     OverlayMotionDirective,
     RouterModule,
@@ -233,7 +232,6 @@ import { BuildMenuComponent } from "./components/build-menu/build-menu.component
     ToggleSwitchModule,
     CheckboxModule,
     FieldsetModule,
-    ListboxModule,
     ToggleButtonModule,
     DrawerModule,
     RadioButtonModule,

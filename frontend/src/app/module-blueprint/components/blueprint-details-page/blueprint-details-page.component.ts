@@ -1,4 +1,12 @@
-import { Component, OnInit, ViewChild } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  Inject,
+  LOCALE_ID,
+  OnInit,
+  ViewChild,
+} from "@angular/core";
 import { Location } from "@angular/common";
 import { Title } from "@angular/platform-browser";
 import { HttpErrorResponse } from "@angular/common/http";
@@ -33,6 +41,10 @@ import { ModsService } from "../../services/mods-service";
 import { TranslationService } from "../../services/translation.service";
 import { TranslateBlueprintResponse } from "../../../../../../lib/index";
 import { ContentLocaleService } from "../../services/content-locale.service";
+import { exactDate, relativeDate } from "../../utils/relative-date";
+
+/** The action a visitor's eye should land on first in the "Build it" panel. */
+export type LeadAction = "copy" | "editor";
 
 const BACK_TO_DISCOVER = $localize`:blueprintDetails.backToDiscover:Back to Discover`;
 const BACK_TO_PROFILE = $localize`:blueprintDetails.backToProfile:Back to Profile`;
@@ -46,6 +58,66 @@ const BACK_TO_PROFILE = $localize`:blueprintDetails.backToProfile:Back to Profil
 export class BlueprintDetailsPageComponent implements OnInit {
   @ViewChild("versionHistoryDialog")
   versionHistoryDialog!: VersionHistoryDialogComponent;
+
+  /**
+   * Which action leads for a visitor. One line to change: the template lays
+   * the panel out from it, and the other becomes a secondary button.
+   */
+  static readonly VISITOR_LEAD_ACTION: LeadAction = "copy";
+
+  /**
+   * The author came back to work on it, so the editor leads for them whatever
+   * leads for a visitor.
+   */
+  get leadAction(): LeadAction {
+    return this.details?.ownedByMe
+      ? "editor"
+      : BlueprintDetailsPageComponent.VISITOR_LEAD_ACTION;
+  }
+
+  /** "yesterday", "3 months ago"; the date itself is the tooltip. */
+  get dateLabel(): string {
+    return relativeDate(this.details?.createdAt, this.locale);
+  }
+
+  get dateTitle(): string {
+    return exactDate(this.details?.createdAt);
+  }
+
+  /** Where the login page sends a visitor back to: this blueprint. */
+  get returnToPath(): string {
+    return this.details == null ? "/discover" : `/blueprint/${this.details.id}`;
+  }
+
+  // ---- "You might also like": a row that scrolls, with buttons ----
+  @ViewChild("relatedRow") relatedRow?: ElementRef<HTMLElement>;
+  relatedOverflows = false;
+  relatedAtStart = true;
+  relatedAtEnd = false;
+
+  /** Reads the row's scroll position into the three flags the buttons bind. */
+  @HostListener("window:resize")
+  measureRelated(): void {
+    const row = this.relatedRow?.nativeElement;
+    if (row == null) return;
+    const max = row.scrollWidth - row.clientWidth;
+    this.relatedOverflows = max > 1;
+    this.relatedAtStart = row.scrollLeft <= 1;
+    this.relatedAtEnd = row.scrollLeft >= max - 1;
+  }
+
+  /** One screenful of cards back (-1) or on (1), less a sliver so the eye keeps its place. */
+  scrollRelated(direction: -1 | 1): void {
+    const row = this.relatedRow?.nativeElement;
+    if (row == null) return;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollBy({
+      left: direction * row.clientWidth * 0.85,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }
 
   details: BlueprintDetailsResponse | null = null;
   blueprintId: string | null = null;
@@ -119,6 +191,7 @@ export class BlueprintDetailsPageComponent implements OnInit {
     public authService: AuthenticationService,
     private contentLocaleService: ContentLocaleService,
     private titleService: Title,
+    @Inject(LOCALE_ID) private locale: string,
   ) {}
 
   // Only shown when logged in (the translate endpoint requires auth — an
@@ -282,6 +355,9 @@ export class BlueprintDetailsPageComponent implements OnInit {
     this.publishWorking = false;
     this.deleteWorking = false;
     this.relatedBlueprints = [];
+    this.relatedOverflows = false;
+    this.relatedAtStart = true;
+    this.relatedAtEnd = false;
     this.summary = null;
     this.summaryExpanded = false;
     this.translating = false;
@@ -321,7 +397,11 @@ export class BlueprintDetailsPageComponent implements OnInit {
   // the user, the shelf just stays empty.
   private loadRelatedBlueprints(id: string) {
     this.blueprintService.getRelatedBlueprints(id).subscribe({
-      next: (response) => (this.relatedBlueprints = response.blueprints),
+      next: (response) => {
+        this.relatedBlueprints = response.blueprints;
+        // After the cards are in the row, so it has its real width.
+        setTimeout(() => this.measureRelated());
+      },
       error: (err) => console.warn("Failed to load related blueprints", err),
     });
   }
@@ -355,16 +435,6 @@ export class BlueprintDetailsPageComponent implements OnInit {
       "hero.webp",
       this.details?.modifiedAt,
     );
-  }
-
-  /** The card and the hero are one render at two sizes (preview-image-service). */
-  heroSrcset(): string {
-    const card = previewImageUrl(
-      this.details?.id,
-      "card.webp",
-      this.details?.modifiedAt,
-    );
-    return `${card} 480w, ${this.heroPreviewUrl()} 1200w`;
   }
 
   openVersionHistory() {

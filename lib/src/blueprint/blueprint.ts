@@ -345,6 +345,11 @@ export class Blueprint {
     this.resumeChangeEvents(emitChanges);
   }
 
+  // No pipe, wire, rail or port of this overlay anywhere in the blueprint.
+  public isOverlayEmpty(overlay: Overlay): boolean {
+    return !this.blueprintItems.some(item => item.oniItem.isInOverlayNetwork(overlay));
+  }
+
   public prepareOverlayInfo(_currentOverlay: Overlay) {
     this.refreshOverlayInfo();
   }

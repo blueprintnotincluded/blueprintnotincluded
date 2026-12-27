@@ -7,7 +7,10 @@ import { RouterTestingModule } from "@angular/router/testing";
 
 import { BuildTool } from "src/app/module-blueprint/common/tools/build-tool";
 import { ElementReport } from "src/app/module-blueprint/common/tools/element-report";
-import { ComponentCanvasComponent } from "./component-canvas.component";
+import {
+  ClipboardError,
+  ComponentCanvasComponent,
+} from "./component-canvas.component";
 import { AuthenticationService } from "src/app/module-blueprint/services/authentification-service";
 import { SelectTool } from "src/app/module-blueprint/common/tools/select-tool";
 import { ScissorsTool } from "src/app/module-blueprint/common/tools/scissors-tool";
@@ -322,15 +325,19 @@ describe("ComponentCanvasComponent", () => {
     let liveContents: any;
     let portIcon: any;
     let blobs: ((blob: Blob) => void)[];
+    let destroyed: boolean[];
 
     class FakeNode {
       children: any[] = [];
       zIndex = 0;
       circles = 0;
+      fill: number | null = null;
       addChild(child: any) {
         this.children.push(child);
       }
-      beginFill() {}
+      beginFill(color: number) {
+        this.fill = color;
+      }
       endFill() {}
       drawRect() {}
       drawRoundedRect() {}
@@ -353,6 +360,8 @@ describe("ComponentCanvasComponent", () => {
       selectedOverlays: Overlay[],
       planningToolShapes: BniPlanShape[] = [],
       gridLines = false,
+      action: "saveImages" | "saveImage" | "copyImage" = "saveImages",
+      blueprintBackground = false,
     ) => {
       let styledFor: Overlay | null = null;
       let drawnOn: Overlay = Overlay.None;
@@ -402,10 +411,11 @@ describe("ComponentCanvasComponent", () => {
         extract: { canvas: () => ({ toBlob: (cb: any) => blobs.push(cb) }) },
       };
 
-      component.saveImages({
+      return component[action]({
         selectedOverlays,
         pixelsPerTile: 32,
         gridLines,
+        blueprintBackground,
       });
     };
 
@@ -413,11 +423,16 @@ describe("ComponentCanvasComponent", () => {
       rendered = [];
       portIcon = null;
       blobs = [];
+      destroyed = [];
       vi.stubGlobal("PIXI", {
         Container: FakeNode,
         Graphics: FakeNode,
         BaseRenderTexture: class {},
-        RenderTexture: class {},
+        RenderTexture: class {
+          destroy(base: boolean) {
+            destroyed.push(base);
+          }
+        },
         SCALE_MODES: { LINEAR: 1 },
       });
     });
@@ -459,15 +474,18 @@ describe("ComponentCanvasComponent", () => {
       expect(rendered.map((image) => image.contents)).toEqual([0, 1]);
     });
 
-    it("keeps the images of two exports apart", () => {
+    it("keeps the images of two exports apart", async () => {
       const download = vi
         .spyOn(component as any, "downloadZip")
         .mockImplementation(() => {});
-      exportOverlays([Overlay.Base, Overlay.Power]);
-      exportOverlays([Overlay.Liquid]);
+      const exports = [
+        exportOverlays([Overlay.Base, Overlay.Power]),
+        exportOverlays([Overlay.Liquid]),
+      ];
 
       // All encoded only once both exports have started.
       blobs.forEach((done) => done(new Blob(["png"])));
+      await Promise.all(exports);
 
       expect(
         download.mock.calls.map(([zip]: any[]) => Object.keys(zip.files)),
@@ -475,6 +493,112 @@ describe("ComponentCanvasComponent", () => {
         ["export_Buildings.png", "export_Power.png"],
         ["export_Plumbing.png"],
       ]);
+    });
+
+    it("downloads one overlay as a png, without a zip", async () => {
+      const download = vi
+        .spyOn(component as any, "downloadBlob")
+        .mockImplementation(() => {});
+      const saved = exportOverlays([Overlay.Power], [], false, "saveImage");
+      const png = new Blob(["png"]);
+      blobs[0](png);
+      await saved;
+
+      expect(download).toHaveBeenCalledExactlyOnceWith(png, "export_Power.png");
+    });
+
+    it("starts copying within the click, before the png is ready", async () => {
+      let item: any;
+      const write = vi.fn(async ([copied]: any[]) => {
+        item = copied;
+        await copied.data["image/png"];
+      });
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          constructor(public data: any) {}
+        },
+      );
+      vi.stubGlobal("navigator", { clipboard: { write } });
+      const copied = exportOverlays([Overlay.Power], [], false, "copyImage");
+      expect(write).toHaveBeenCalledOnce();
+
+      const png = new Blob(["png"]);
+      blobs[0](png);
+      await copied;
+      expect(await item.data["image/png"]).toBe(png);
+    });
+
+    it("tells a refused copy from an image that cannot be made", async () => {
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          constructor(public data: any) {}
+        },
+      );
+      // As browsers do: the write fails with its own error either way.
+      const write = vi.fn(async ([copied]: any[]) => {
+        await copied.data["image/png"].catch(() => {});
+        throw new Error("NotAllowedError");
+      });
+      vi.stubGlobal("navigator", { clipboard: { write } });
+
+      const refused = exportOverlays([Overlay.Base], [], false, "copyImage");
+      blobs[0](new Blob(["png"]));
+      await expect(refused).rejects.toBeInstanceOf(ClipboardError);
+
+      const tooLarge = exportOverlays([Overlay.Base], [], false, "copyImage");
+      blobs[1](null as any);
+      await expect(tooLarge).rejects.toThrow("export_Buildings.png");
+    });
+
+    it("reports art that could not be loaded", async () => {
+      const failed = {
+        valid: false,
+        resource: { source: { complete: true, naturalWidth: 0 } },
+      };
+      vi.spyOn(component as any, "downloadBlob").mockImplementation(() => {});
+      const save = async () => {
+        const saved = exportOverlays([Overlay.Liquid], [], false, "saveImage");
+        await new Promise((resolve) => setTimeout(resolve));
+        blobs.pop()!(new Blob(["png"]));
+        return saved;
+      };
+      expect(await save()).toBe(true);
+      portIcon = { texture: { baseTexture: failed } };
+      expect(await save()).toBe(false);
+    });
+
+    it("gives the memory of every image back", async () => {
+      exportOverlays([Overlay.Base, Overlay.Power]);
+      expect(destroyed).toEqual([true, true]);
+
+      vi.useFakeTimers();
+      const revoke = vi.fn();
+      vi.stubGlobal("URL", {
+        createObjectURL: () => "blob:png",
+        revokeObjectURL: revoke,
+      });
+      const click = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(() => {});
+      try {
+        component["downloadBlob"](new Blob(["png"]), "export_Power.png");
+        expect(click).toHaveBeenCalledOnce();
+        // Not at once: the browser may not have read it yet.
+        expect(revoke).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(60000);
+        expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:png");
+      } finally {
+        click.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it("reports an image the browser cannot encode", async () => {
+      const saved = exportOverlays([Overlay.Base], [], false, "saveImage");
+      blobs[0](null as any);
+      await expect(saved).rejects.toThrow("export_Buildings.png");
     });
 
     it("draws pipe contents into their own image only", () => {
@@ -519,6 +643,15 @@ describe("ComponentCanvasComponent", () => {
         [],
         [aboveBackground],
         [aboveBackground],
+      ]);
+    });
+
+    it("uses the editor's grey ground, or its blueprint blue when asked", () => {
+      exportOverlays([Overlay.Base]);
+      exportOverlays([Overlay.Base], [], false, "saveImages", true);
+
+      expect(rendered.map((image) => image.children[0].fill)).toEqual([
+        0x909090, 0x007ad9,
       ]);
     });
 

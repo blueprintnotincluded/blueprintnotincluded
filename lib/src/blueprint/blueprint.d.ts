@@ -32,6 +32,7 @@ export declare class Blueprint {
     private importMdbItems;
     importFromBinary(template: ArrayBuffer): void;
     destroyAndCopyItems(source: Blueprint, emitChanges?: boolean): void;
+    isOverlayEmpty(overlay: Overlay): boolean;
     prepareOverlayInfo(_currentOverlay: Overlay): void;
     refreshOverlayInfo(): void;
     addBlueprintItem(blueprintItem: BlueprintItem): void;

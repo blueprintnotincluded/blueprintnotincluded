@@ -1,4 +1,10 @@
-import { Component, ElementRef, ViewChild } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Output,
+  ViewChild,
+} from "@angular/core";
 import { Router } from "@angular/router";
 import { PendingImportService } from "../../services/pending-import.service";
 import { resolveOpenBlueprintTarget } from "./open-blueprint-target";
@@ -10,6 +16,10 @@ import { resolveOpenBlueprintTarget } from "./open-blueprint-target";
 // game database is loaded. Nothing here needs an account — a visitor who
 // arrives from the game with a file in hand should be looking at it in
 // three seconds, not reading a login page.
+//
+// The box is folded away behind a button on Discover, and it is not itself a
+// drop target: the page takes a file dropped anywhere on it and hands it to
+// openFiles(), so a drop works whether the box is showing or not.
 @Component({
   selector: "app-open-blueprint-box",
   templateUrl: "./open-blueprint-box.component.html",
@@ -18,14 +28,23 @@ import { resolveOpenBlueprintTarget } from "./open-blueprint-target";
 })
 export class OpenBlueprintBoxComponent {
   @ViewChild("fileInput") fileInput?: ElementRef<HTMLInputElement>;
+  @ViewChild("textInput") textInput?: ElementRef<HTMLInputElement>;
+
+  /** A file was refused: the page unfolds the box so the reason can be read. */
+  @Output() failed = new EventEmitter<void>();
 
   text = "";
-  dragging = false;
   // Set only for input the box can tell is wrong (a link with no id in it);
   // a share string that turns out to be invalid is the editor's to report.
   error: string | null = null;
 
+  focus(): void {
+    this.textInput?.nativeElement.focus();
+  }
+
   constructor(
+    /** The box's own element, for a page that needs to bring it into view. */
+    readonly host: ElementRef<HTMLElement>,
     private router: Router,
     private pendingImport: PendingImportService,
   ) {}
@@ -68,21 +87,6 @@ export class OpenBlueprintBoxComponent {
     input.value = "";
   }
 
-  onDragOver(event: DragEvent): void {
-    event.preventDefault();
-    this.dragging = true;
-  }
-
-  onDragLeave(): void {
-    this.dragging = false;
-  }
-
-  onDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.dragging = false;
-    this.openFiles(event.dataTransfer?.files ?? null);
-  }
-
   // The largest file this box will read. A whole-base .blueprint is a few
   // hundred KB; 16 MiB is far past anything the mod writes, and reading an
   // arbitrary dropped file into memory first is what this guards against.
@@ -90,11 +94,13 @@ export class OpenBlueprintBoxComponent {
 
   // The first file only. A .blueprint is JSON text; it is parked as text so
   // the editor runs it through the same tolerant import as a paste.
-  private openFiles(files: FileList | null): void {
+  // Public: the page calls it with a file dropped anywhere on it.
+  openFiles(files: FileList | null): void {
     const file = files?.[0];
     if (file == null) return;
     if (file.size > OpenBlueprintBoxComponent.MAX_FILE_BYTES) {
       this.error = $localize`:openBox.tooLarge:That file is too large to be a blueprint.`;
+      this.failed.emit();
       return;
     }
     this.error = null;
@@ -102,6 +108,7 @@ export class OpenBlueprintBoxComponent {
       (content) => this.openImport(content),
       () => {
         this.error = $localize`:openBox.unreadable:That file could not be read.`;
+        this.failed.emit();
       },
     );
   }

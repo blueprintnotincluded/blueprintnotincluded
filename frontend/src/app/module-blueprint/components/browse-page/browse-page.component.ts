@@ -28,6 +28,9 @@ import { ActivatedRoute, ParamMap, Router } from "@angular/router";
 import { Subject, Subscription } from "rxjs";
 import { debounceTime } from "rxjs/operators";
 import { DialogAboutComponent } from "../dialogs/dialog-about/dialog-about.component";
+import { OpenBlueprintBoxComponent } from "../open-blueprint-box/open-blueprint-box.component";
+import { resolveSearchPaste } from "../open-blueprint-box/open-blueprint-target";
+import { PendingImportService } from "../../services/pending-import.service";
 import { FeedbackDialogComponent } from "../dialogs/feedback-dialog/feedback-dialog.component";
 
 const LOADING_STR = $localize`Loading...`;
@@ -72,6 +75,96 @@ const DEFAULT_SORT: BlueprintSort = "trending";
 })
 export class BrowsePageComponent implements OnInit, OnDestroy {
   @ViewChild("aboutDialog") aboutDialog!: DialogAboutComponent;
+  // Absent in a spec that does not declare the box; every use allows for it.
+  @ViewChild("openBox") openBox?: OpenBlueprintBoxComponent;
+
+  /** The "Open a blueprint" box is folded away until asked for. */
+  openBoxShown = false;
+
+  toggleOpenBox(): void {
+    this.openBoxShown = !this.openBoxShown;
+    // After the panel is unhidden, so the field can take the focus.
+    if (this.openBoxShown) setTimeout(() => this.openBox?.focus());
+  }
+
+  /**
+   * A dropped file was refused. The reason is printed in the box, which is
+   * folded away and, for a reader who has scrolled, off the top of the
+   * screen: unfold it and bring it into view.
+   */
+  showOpenBoxError(): void {
+    this.openBoxShown = true;
+    // After the panel is unhidden and the message rendered.
+    setTimeout(() =>
+      this.openBox?.host.nativeElement.scrollIntoView?.({
+        block: "center",
+        behavior: "smooth",
+      }),
+    );
+  }
+
+  // ---- a file dropped anywhere on the page ----
+  // The box used to be the only drop target, and it is now folded away. The
+  // window listens instead, so "drag the file onto the site" works wherever
+  // it lands. Only drags that carry files are claimed: dragging a link or a
+  // selection across the page is none of this page's business.
+  fileDragging = false;
+  // dragenter and dragleave fire for every element crossed; the veil goes
+  // when the count of entered-and-not-left elements returns to zero.
+  private dragDepth = 0;
+
+  private static carriesFiles(event: DragEvent): boolean {
+    return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+  }
+
+  @HostListener("window:dragenter", ["$event"])
+  onWindowDragEnter(event: DragEvent): void {
+    if (!BrowsePageComponent.carriesFiles(event)) return;
+    this.dragDepth++;
+    this.fileDragging = true;
+  }
+
+  @HostListener("window:dragover", ["$event"])
+  onWindowDragOver(event: DragEvent): void {
+    if (!BrowsePageComponent.carriesFiles(event)) return;
+    // Without this the browser navigates to the dropped file.
+    event.preventDefault();
+  }
+
+  @HostListener("window:dragleave", ["$event"])
+  onWindowDragLeave(event: DragEvent): void {
+    if (!BrowsePageComponent.carriesFiles(event)) return;
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (this.dragDepth === 0) this.fileDragging = false;
+  }
+
+  @HostListener("window:drop", ["$event"])
+  onWindowDrop(event: DragEvent): void {
+    this.dragDepth = 0;
+    this.fileDragging = false;
+    if (!BrowsePageComponent.carriesFiles(event)) return;
+    event.preventDefault();
+    this.openBox?.openFiles(event.dataTransfer?.files ?? null);
+  }
+
+  /**
+   * A link or a share string pasted into the search field is somebody trying
+   * to open that blueprint, not to search for its address. Ordinary words fall
+   * through to the search untouched.
+   */
+  onSearchPaste(event: ClipboardEvent): void {
+    const pasted = event.clipboardData?.getData("text") ?? "";
+    const target = resolveSearchPaste(pasted);
+    if (target == null) return;
+    event.preventDefault();
+    if (target.kind === "saved") {
+      this.router.navigate(["/blueprint", target.id]);
+      return;
+    }
+    this.pendingImport.set(target.text);
+    this.router.navigate(["/editor"]);
+  }
+
   @ViewChild("feedbackDialog") feedbackDialog!: FeedbackDialogComponent;
 
   blueprintListItems: BlueprintListItem[] = [];
@@ -208,6 +301,7 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private titleService: Title,
+    private pendingImport: PendingImportService,
   ) {
     const tempDate = new Date();
     this.loadingBlueprintItem = {
@@ -530,6 +624,13 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
 
   dlcExcludeAriaLabel(label: string): string {
     return $localize`:browse.dlcExclude:Hide ${label}`;
+  }
+  // The tooltips say the whole sentence the one-word buttons stand for.
+  dlcIncludeTitle(label: string): string {
+    return $localize`:browse.dlcIncludeTitle:Show only blueprints that need ${label}`;
+  }
+  dlcExcludeTitle(label: string): string {
+    return $localize`:browse.dlcExcludeTitle:Hide blueprints that need ${label}`;
   }
 
   /** The two DLC filters are one control group in the UI (each pack row carries

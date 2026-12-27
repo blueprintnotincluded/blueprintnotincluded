@@ -1439,6 +1439,134 @@
           <context context-type="linenumber">66,69</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="1591274258169043977" datatype="html">
+        <source>Blueprint background</source>
+        <target state="translated">蓝图背景</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">30,33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="6729667066335191851" datatype="html">
+        <source>Hide empty overlays</source>
+        <target state="translated">隐藏空概览</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">55,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="4042193796777191658" datatype="html">
+        <source>Overlays with no pipe, wire, rail or port in this blueprint</source>
+        <target state="translated">此蓝图中没有管道、电线、轨道或接口的概览</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">54,58</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7314759125634505327" datatype="html">
+        <source>Copy image</source>
+        <target state="translated">复制图片</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">75,77</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="6906951676331342601" datatype="html">
+        <source>Download image</source>
+        <target state="translated">下载图片</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">84,86</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="8094209627419230010" datatype="html">
+        <source>Copy the <x id="INTERPOLATION" equiv-text="{{ overlay.label }}"/> image</source>
+        <target state="translated">复制“<x id="INTERPOLATION" equiv-text="{{ overlay.label }}"/>”图片</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">73,74</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="5852902530808895329" datatype="html">
+        <source>Download the <x id="INTERPOLATION" equiv-text="{{ overlay.label }}"/> image</source>
+        <target state="translated">下载“<x id="INTERPOLATION" equiv-text="{{ overlay.label }}"/>”图片</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">82,83</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="2358296428690762872" datatype="html">
+        <source>Download as .zip</source>
+        <target state="translated">下载为 .zip</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/dialogs/dialog-export-images/dialog-export-images.component.html</context>
+          <context context-type="linenumber">94,97</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="6153186714511853750" datatype="html">
+        <source>Image copied</source>
+        <target state="translated">图片已复制</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">720</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="4924969258946204066" datatype="html">
+        <source>Paste it wherever you want to share it</source>
+        <target state="translated">粘贴到你想分享的地方</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">721</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="3684457229791443576" datatype="html">
+        <source>Could not copy image</source>
+        <target state="translated">无法复制图片</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">727</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7946291146368252955" datatype="html">
+        <source>Your browser did not allow it, try the download button</source>
+        <target state="translated">浏览器不允许此操作，请尝试使用下载按钮</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">728</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="603689591742469408" datatype="html">
+        <source>Could not export images</source>
+        <target state="translated">无法导出图片</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">736</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="9156648173820548908" datatype="html">
+        <source>Try again with fewer pixels per tile</source>
+        <target state="translated">请降低每格像素数后重试</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">737</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="7271077163566833777" datatype="html">
+        <source>Image incomplete</source>
+        <target state="translated">图片不完整</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">750</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="1379890907938716418" datatype="html">
+        <source>Some of the art did not load, try again</source>
+        <target state="translated">部分素材未能加载，请重试</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">751</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="79290682954f8c5bfc4367dbbbabd384f66b87f0" datatype="html">
         <source>About BlueprintNotIncluded</source>
         <target state="translated">关于 BlueprintNotIncluded</target>

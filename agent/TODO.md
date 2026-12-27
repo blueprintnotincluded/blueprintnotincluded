@@ -35,6 +35,26 @@ them from saves and forks and no longer offering an uploaded file that holds the
 - **Bridges overlapping bridges** is taken from the editor's original rule and from the
   stored blueprints, not from a game we ran.
 
+## Legacy import (2026-12-26) - dry run shipped, import and claiming open
+
+A backup of the original site's `blueprints` collection (4,222 documents, November 2019 to
+16 January 2022, owner ids but no users) holds nothing the site has today: its oldest
+blueprint is from March 2023. `npm run legacy-import:dry-run` reports what an import would
+take. Against an empty site: 2,436 blueprints from 838 owners, after 783 deleted by their
+owners, 836 copies of content already in the backup, and 167 with a junk name or next to
+nothing built.
+
+- **Run it against a copy of production.** The two site rules (same content, same name)
+  need the real `blueprintsearch` rows. From public names alone, 417 of the 2,436 share a
+  name with a live blueprint, nearly all of them generic ("SPOM" 26 times, "Base" 22) over
+  different content; whether the name rule stays as broad is decided on that run.
+- **The import.** One placeholder owner, original ids (so old links resolve) and
+  `createdAt` kept, a marker for where a document came from and its old owner id, likes
+  dropped, previews rendered afterwards. `legacy-import` refuses to run without
+  `--dry-run` until this exists.
+- **Claiming.** A signed-in user takes over a legacy blueprint; logged, reversible by an
+  admin. Honour system: the backup cannot say who an owner was.
+
 ## Playful skin (2026-12-26)
 
 Shipped: the discover pages (browse, blueprint details, profile, mods, their dialogs) are
@@ -43,11 +63,31 @@ palette, "Asteroid", is the default for anyone who has not chosen one. The other
 keep their colours and take the new shapes. The editor is unchanged: its build menu and
 menubar opt out with `.bni-skin--editor` (`frontend/src/bni-skin.css`).
 
-- **Not done, from the same review** (functional, not style): a larger preview with zoom
-  on the details page, a clearer order for its actions and a reason on the ones a
-  logged-out visitor cannot use, relative dates and ratings on cards, the "Open a
-  blueprint" box moved out of the top of Discover, a horizontal scroller for "You might
-  also like" that is not the native scrollbar, per-category sticker colours.
+- **Shipped from the same review** (functional, 2026-12-26):
+  - *Discover.* "Open a blueprint" unfolds from a button in the header row instead of
+    taking a band across the page; a .blueprint file dropped anywhere on the page opens,
+    and a link or share string pasted into the search field opens that blueprint. Cards
+    show relative dates (`utils/relative-date.ts`, `Intl.RelativeTimeFormat`, exact date in
+    the `title`). An unrated card says "New" for its first week and nothing after; zero
+    counts stay hidden. The DLC filter's + and − are worded "Only" and "Hide".
+  - *Category colours.* Each category has its own sticker colour (`[data-cat]` in
+    `bni-skin.css`), on the card and details chips and as a swatch in the filter list.
+    Fixed colours with one dark ink, so they hold on every palette.
+  - *Card previews.* `card.webp` is cropped to the build (480x300,
+    `PREVIEW_RENDER_VERSION` 7): small builds no longer float in grid and tall ones are
+    no longer cut off. **After deploy, run `npm run backfill-previews` in production**, or
+    browse traffic pays for the re-renders one request at a time.
+  - *Details page.* The preview is the main element of a 1280 px page and opens in a
+    lightbox with zoom and pan (`components/preview-lightbox/`). "Build it" has one
+    leading action (`VISITOR_LEAD_ACTION` in the details component; the editor leads for
+    the author), then the other two; rate, save and fork sit with the counts; a
+    logged-out visitor is told why those are off, with a login link that returns to the
+    blueprint. "You might also like" is a scroll-snap row with previous / next buttons.
+- **Not done:**
+  - The lightbox shows the 1200 px hero, the largest render there is. A whole-base
+    blueprint is soft when zoomed; a larger master, or tiles, is its own piece of work.
+  - The new strings (the lightbox, "Build it", the login note, "Only" / "Hide", "New",
+    the drop veil) are not in the xlf files, like the rest of the discover pages' copy.
 
 ## UX polish (2026-10-24) — shipped on `ux-polish`, follow-ups in `specs/`
 
@@ -59,6 +99,12 @@ palette, cards that hide zero counts, per-page document titles.
 
 - **Run `npm run derive-metadata -- --recategorize` in production** after deploy: existing
   documents keep "cooling" until it runs (the save path only derives on new saves).
+  The same run picks up the 2026-12-26 scoring change (the game-category fallback no longer
+  adds to a category with a signature or context vote, and crop names in a title vote
+  food: "Wheat Farm (Left Entry)" was filed under Transit). Dry-run it first
+  (`-- --dry-run --recategorize`) and read the from → to table: the fallback rule applies
+  to every category, and it was measured on a 73-blueprint sample only. Known miss: a farm
+  with no crop in its title ("Big Farma", 90 plots) still lands outside food.
 - **Translations** for the new strings (category labels, open box, save button, spec sheet)
   are not in the xlf files: `npm run extract-i18n` rewrites all four files wholesale
   (20k-line diff), so they need a dedicated pass. English source shows meanwhile.

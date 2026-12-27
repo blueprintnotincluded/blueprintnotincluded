@@ -69,6 +69,8 @@
 }
 
 .card-date {
+  flex: none;
+  white-space: nowrap;
   color: var(--bni-faint);
   font-variant-numeric: tabular-nums;
 }

@@ -21,6 +21,14 @@
       <label for="exportGridLines" class="grid-lines-label" i18n
         >Export with grid lines</label
       ><br /><br />
+      <p-checkbox
+        binary="true"
+        inputId="exportBlueprintBackground"
+        [(ngModel)]="exportOptions.blueprintBackground"
+      ></p-checkbox>
+      <label for="exportBlueprintBackground" class="grid-lines-label" i18n
+        >Blueprint background</label
+      ><br /><br />
       <p-select
         [options]="pixelPerTile"
         [(ngModel)]="exportOptions.pixelsPerTile"
@@ -32,31 +40,50 @@
       <ng-container i18n
         >About {{ finalSizeMb | number: "1.2-2" }}Mb</ng-container
       >
+      <hr class="separator" />
+      <p-checkbox
+        binary="true"
+        inputId="exportHideEmpty"
+        [(ngModel)]="hideEmptyOverlays"
+      ></p-checkbox>
+      <label
+        for="exportHideEmpty"
+        class="grid-lines-label"
+        i18n
+        i18n-pTooltip
+        pTooltip="Overlays with no pipe, wire, rail or port in this blueprint"
+        >Hide empty overlays</label
+      >
     </div>
     <div class="three">
-      <div>
-        <!--
-          <p-fieldset legend="Overlays to export :">
-            <div *ngFor="let overlayToExport of overlaysToExport"><p-checkbox binary="true" [label]="overlayToExport.name"  [(ngModel)]="overlayToExport.checked"></p-checkbox></div>
-          </p-fieldset>
-          -->
-        <p-listbox
-          [options]="overlayOptions"
-          [multiple]="true"
-          [metaKeySelection]="false"
+      <div *ngFor="let overlay of shownOverlays" class="overlay-row">
+        <p-checkbox
+          [inputId]="'exportOverlay' + overlay.value"
+          [value]="overlay.value"
           [(ngModel)]="exportOptions.selectedOverlays"
-        >
-          <ng-template let-overlay pTemplate="item">
-            <img
-              [src]="getOverlayUrl(overlay.value)"
-              style="display: inline-block; margin: 0px 0 0 0px"
-              height="20px"
-            />
-            <span style="float: right; margin: 0px 0px 0 0">{{
-              overlayString(overlay.value)
-            }}</span>
-          </ng-template>
-        </p-listbox>
+        ></p-checkbox>
+        <label [for]="'exportOverlay' + overlay.value" class="overlay-label">
+          <img [src]="getOverlayUrl(overlay.value)" alt="" height="20" />
+          {{ overlay.label }}
+        </label>
+        <p-button
+          icon="pi pi-copy"
+          [text]="true"
+          i18n-ariaLabel
+          ariaLabel="Copy the {{ overlay.label }} image"
+          i18n-pTooltip
+          pTooltip="Copy image"
+          (onClick)="copyImage.emit(onlyOverlay(overlay.value))"
+        ></p-button>
+        <p-button
+          icon="pi pi-download"
+          [text]="true"
+          i18n-ariaLabel
+          ariaLabel="Download the {{ overlay.label }} image"
+          i18n-pTooltip
+          pTooltip="Download image"
+          (onClick)="saveImage.emit(onlyOverlay(overlay.value))"
+        ></p-button>
       </div>
     </div>
   </div>
@@ -64,7 +91,7 @@
   <ng-template pTemplate="footer">
     <p-button
       i18n-label
-      label="Download images"
+      label="Download as .zip"
       [disabled]="disabled"
       (click)="downloadImages()"
     ></p-button>

@@ -1413,4 +1413,118 @@ describe("BrowsePageComponent", () => {
       expect(cards[0].properties["item"]).toBe(component.loadingBlueprintItem);
     });
   });
+  describe("opening a blueprint from the page", () => {
+    function fileDrag(files: unknown[] = []) {
+      return {
+        preventDefault: vi.fn(),
+        dataTransfer: { types: ["Files"], files },
+      } as unknown as DragEvent;
+    }
+
+    it("keeps the Open a blueprint box folded until asked for", () => {
+      fixture.detectChanges();
+      const panel = fixture.nativeElement.querySelector(
+        "#open-blueprint-panel",
+      );
+      const toggle = fixture.nativeElement.querySelector(".open-toggle");
+      expect(panel.hidden).toBe(true);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      toggle.click();
+      fixture.detectChanges();
+      expect(panel.hidden).toBe(false);
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("hands a file dropped anywhere on the page to the box", () => {
+      fixture.detectChanges();
+      const openFiles = vi.fn();
+      component.openBox = { openFiles } as any;
+      const file = { name: "x.blueprint" };
+
+      component.onWindowDragEnter(fileDrag());
+      expect(component.fileDragging).toBe(true);
+      const over = fileDrag();
+      component.onWindowDragOver(over);
+      // or the browser would navigate to the file
+      expect(over.preventDefault).toHaveBeenCalled();
+
+      const drop = fileDrag([file]);
+      component.onWindowDrop(drop);
+      expect(drop.preventDefault).toHaveBeenCalled();
+      expect(openFiles).toHaveBeenCalledWith([file]);
+      expect(component.fileDragging).toBe(false);
+    });
+
+    it("unfolds the box and brings it into view when a file is refused", () => {
+      vi.useFakeTimers();
+      const scrollIntoView = vi.fn();
+      component.openBox = {
+        host: { nativeElement: { scrollIntoView } },
+      } as any;
+      component.showOpenBoxError();
+      expect(component.openBoxShown).toBe(true);
+      vi.runAllTimers();
+      expect(scrollIntoView).toHaveBeenCalled();
+    });
+
+    it("drops the veil when the drag leaves the page", () => {
+      component.onWindowDragEnter(fileDrag());
+      component.onWindowDragEnter(fileDrag()); // a child element
+      component.onWindowDragLeave(fileDrag());
+      expect(component.fileDragging).toBe(true);
+      component.onWindowDragLeave(fileDrag());
+      expect(component.fileDragging).toBe(false);
+    });
+
+    it("leaves a drag that carries no file alone", () => {
+      const event = {
+        preventDefault: vi.fn(),
+        dataTransfer: { types: ["text/uri-list"], files: [] },
+      } as unknown as DragEvent;
+      component.onWindowDragEnter(event);
+      component.onWindowDragOver(event);
+      component.onWindowDrop(event);
+      expect(component.fileDragging).toBe(false);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    });
+
+    function paste(text: string) {
+      return {
+        preventDefault: vi.fn(),
+        clipboardData: { getData: () => text },
+      } as unknown as ClipboardEvent;
+    }
+
+    it("opens a blueprint link pasted into the search field", () => {
+      const event = paste(
+        "https://blueprintnotincluded.org/blueprint/6ad640cb4fc40c07504b2725",
+      );
+      component.onSearchPaste(event);
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith([
+        "/blueprint",
+        "6ad640cb4fc40c07504b2725",
+      ]);
+    });
+
+    it("lets ordinary words pasted into the search field be searched", () => {
+      const event = paste("petroleum boiler");
+      component.onSearchPaste(event);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("DLC filter buttons", () => {
+    it("says in words what each button does", () => {
+      fixture.detectChanges();
+      const row = fixture.nativeElement.querySelector(".dlc-row");
+      const include = row.querySelector(".dlc-tick--include");
+      const exclude = row.querySelector(".dlc-tick--exclude");
+      expect(include.textContent).toContain("Only");
+      expect(exclude.textContent).toContain("Hide");
+      expect(include.getAttribute("title")).toContain("Show only blueprints");
+      expect(exclude.getAttribute("title")).toContain("Hide blueprints");
+    });
+  });
 });

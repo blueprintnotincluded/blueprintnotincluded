@@ -36,181 +36,209 @@
     </div>
 
     <ng-container *ngIf="!loading && details">
-      <div class="details-header">
-        <div class="details-thumbnail">
-          <!-- No width/height attrs: the CSS only sets width + aspect-ratio,
-               so a height attribute would win over aspect-ratio and stretch
-               the box to the intrinsic pixel height.
-               appFittedImage: the 1200 px hero only where the box needs it.
-               On a 1x desktop screen the box is 458 px wide and the 480 px
-               card covers it at about a tenth of the bytes. -->
-          <img
-            *ngIf="hasRealThumbnail()"
-            [appFittedImage]="previewFailed ? null : heroSrcset()"
-            [fittedSrc]="previewFailed ? details.thumbnail : heroPreviewUrl()"
-            (error)="previewFailed = true"
-            [alt]="details.name"
-          />
-          <div *ngIf="!hasRealThumbnail()" class="thumbnail-placeholder"></div>
-          <div class="thumbnail-melt" aria-hidden="true"></div>
-        </div>
+      <!-- The page in reading order: what it is, the picture, what to do with
+           it. The picture is the page: it had been 450 px wide beside a
+           column of text and could not be enlarged. -->
+      <header class="details-title">
+        <h1>{{ displayTitle }}</h1>
 
-        <div class="details-meta">
-          <h1>{{ displayTitle }}</h1>
-
-          <!-- Machine-translation disclosure (spec/search-followups.md §2.7).
-               The details page has room to do this properly: the original is
-               shown outright rather than hidden in a tooltip, and the control
-               that explains WHY a reader is seeing English is one click from
-               the sentence that raises the question. -->
-          <p *ngIf="details.nameTranslated" class="details-title-translated">
-            <i class="pi pi-language" aria-hidden="true"></i>
-            <!-- Two complete sentences rather than one with a " from X"
-                 fragment spliced in: a fragment has no grammatical context, so
-                 it cannot be translated correctly (or at all) on its own. -->
-            <span
-              *ngIf="translatedFromLabel as fromLabel; else noSourceLang"
-              i18n
-              >Title machine-translated from {{ fromLabel }}. Originally
+        <!-- Machine-translation disclosure (spec/search-followups.md §2.7).
+             The details page has room to do this properly: the original is
+             shown outright rather than hidden in a tooltip, and the control
+             that explains WHY a reader is seeing English is one click from
+             the sentence that raises the question. -->
+        <p *ngIf="details.nameTranslated" class="details-title-translated">
+          <i class="pi pi-language" aria-hidden="true"></i>
+          <!-- Two complete sentences rather than one with a " from X"
+               fragment spliced in: a fragment has no grammatical context, so
+               it cannot be translated correctly (or at all) on its own. -->
+          <span *ngIf="translatedFromLabel as fromLabel; else noSourceLang" i18n
+            >Title machine-translated from {{ fromLabel }}. Originally
+            <span class="details-title-original">{{ details.name }}</span
+            >.</span
+          >
+          <ng-template #noSourceLang>
+            <span i18n
+              >Title machine-translated. Originally
               <span class="details-title-original">{{ details.name }}</span
               >.</span
             >
-            <ng-template #noSourceLang>
-              <span i18n
-                >Title machine-translated. Originally
-                <span class="details-title-original">{{ details.name }}</span
-                >.</span
-              >
-            </ng-template>
+          </ng-template>
+          <button
+            type="button"
+            class="details-title-lang"
+            (click)="openLanguagePicker()"
+            i18n
+          >
+            Change language
+          </button>
+        </p>
+
+        <div class="details-byline">
+          <span i18n
+            >by
+            <a
+              class="details-owner"
+              [routerLink]="['/profile', details.ownerName]"
+              >{{ details.ownerName }}</a
+            ></span
+          >
+          <time
+            class="details-date"
+            [attr.datetime]="dateTitle"
+            [title]="dateTitle"
+            >{{ dateLabel }}</time
+          >
+        </div>
+
+        <div *ngIf="details.forkedFrom" class="details-forked-from">
+          <span i18n>Forked from</span>&nbsp;<a
+            *ngIf="
+              details.forkedFrom.blueprintName as parentName;
+              else removedParent
+            "
+            [routerLink]="['/blueprint', details.forkedFrom.blueprintId]"
+            >{{ parentName }}</a
+          >
+          <ng-template #removedParent
+            ><span i18n>[original removed by author]</span></ng-template
+          >
+        </div>
+
+        <div class="details-badges">
+          <span
+            *ngIf="details.isPublished === false"
+            class="bni-chip bni-chip--draft"
+            i18n-title
+            title="Only you (and admins) can see this blueprint"
+            i18n
+            >Draft</span
+          >
+          <a
+            *ngIf="details.category"
+            class="bni-chip bni-chip--cat"
+            [attr.data-cat]="details.category"
+            [routerLink]="['/discover']"
+            [queryParams]="{ category: details.category }"
+            [title]="categoryTooltip(details.category)"
+            >{{ categoryLabel(details.category) }}</a
+          >
+          <a
+            *ngIf="details.subcategory"
+            class="bni-chip bni-chip--cat"
+            [routerLink]="['/discover']"
+            [queryParams]="{
+              category: details.category,
+              subcategory: details.subcategory,
+            }"
+            [title]="subcategoryTooltip(details.subcategory)"
+            >{{ subcategoryLabel(details.subcategory) }}</a
+          >
+          <a
+            *ngFor="let dlc of details.requiredDlcs ?? []"
+            class="bni-chip bni-chip--dlc"
+            [routerLink]="['/discover']"
+            [queryParams]="{ dlc: dlc }"
+            [title]="dlcTooltip(dlc)"
+            >{{ dlcLabel(dlc) }}</a
+          >
+          <span
+            *ngIf="isBaseGame"
+            class="bni-chip"
+            [title]="baseGameTooltip()"
+            i18n
+            >Base game</span
+          >
+          <a
+            *ngIf="details.modded"
+            class="bni-chip bni-chip--modded"
+            [routerLink]="['/discover']"
+            [queryParams]="{ modded: 'true' }"
+            [title]="moddedTooltip()"
+            i18n
+            >Modded</a
+          >
+          <a
+            *ngFor="let mod of details.mods ?? []"
+            class="bni-chip bni-chip--mod"
+            [href]="
+              'https://steamcommunity.com/sharedfiles/filedetails/?id=' + mod
+            "
+            target="_blank"
+            rel="noopener"
+            [title]="modChipTooltip(modTitle(mod))"
+            >{{ modTitle(mod) }}</a
+          >
+          <a
+            *ngIf="(details.mods ?? []).length > 0"
+            class="bni-chip bni-chip--ghost"
+            [routerLink]="['/mods']"
+            i18n
+            >All supported mods</a
+          >
+          <a
+            *ngFor="let room of details.rooms ?? []"
+            class="bni-chip bni-chip--room"
+            [routerLink]="['/discover']"
+            [queryParams]="{ rooms: room }"
+            [title]="roomTooltip(roomTypeLabel(room))"
+            >{{ roomTypeLabel(room) }}</a
+          >
+        </div>
+      </header>
+
+      <div class="details-hero">
+        <div class="details-main">
+          <figure class="details-thumbnail">
+            <!-- The whole picture is the button that enlarges it. No
+                 width/height attrs: the CSS only sets width + aspect-ratio,
+                 so a height attribute would win over aspect-ratio and stretch
+                 the box to the intrinsic pixel height. Always the 1200 px
+                 hero: the card is no longer the same picture smaller (it is
+                 cropped to the build), and this box is rarely under 480
+                 device pixels now that it is the page's main element. -->
             <button
+              *ngIf="hasRealThumbnail()"
               type="button"
-              class="details-title-lang"
-              (click)="openLanguagePicker()"
-              i18n
+              class="details-thumbnail__open"
+              i18n-aria-label
+              aria-label="Enlarge the preview"
+              (click)="lightbox.open()"
             >
-              Change language
+              <img
+                [src]="previewFailed ? details.thumbnail : heroPreviewUrl()"
+                (error)="previewFailed = true"
+                [alt]="details.name"
+              />
+              <span class="details-thumbnail__zoom bni-btn" aria-hidden="true">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.6"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                  <path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"></path>
+                </svg>
+                <ng-container i18n>Zoom and pan</ng-container>
+              </span>
             </button>
-          </p>
-
-          <app-star-rating
-            class="details-stars"
-            [average]="details.rating"
-            [count]="details.nbRatings"
-          ></app-star-rating>
-
-          <div class="details-byline">
-            <span i18n
-              >by
-              <a
-                class="details-owner"
-                [routerLink]="['/profile', details.ownerName]"
-                >{{ details.ownerName }}</a
-              ></span
+            <div
+              *ngIf="!hasRealThumbnail()"
+              class="thumbnail-placeholder"
+            ></div>
+            <figcaption
+              *ngIf="hasSummary && summary"
+              class="details-thumbnail__size"
             >
-            <span class="details-date">{{
-              details.createdAt | date: "yyyy-MM-dd"
-            }}</span>
-            <span class="details-views"
-              >{{ details.nbViews }}&nbsp;{{ nbViewsString }}</span
-            >
-            <span class="details-downloads"
-              >{{ details.nbDownloads }}&nbsp;{{ nbDownloadsString }}</span
-            >
-          </div>
-
-          <div *ngIf="details.forkedFrom" class="details-forked-from">
-            <span i18n>Forked from</span>&nbsp;<a
-              *ngIf="
-                details.forkedFrom.blueprintName as parentName;
-                else removedParent
-              "
-              [routerLink]="['/blueprint', details.forkedFrom.blueprintId]"
-              >{{ parentName }}</a
-            >
-            <ng-template #removedParent
-              ><span i18n>[original removed by author]</span></ng-template
-            >
-          </div>
-
-          <div class="details-badges">
-            <span
-              *ngIf="details.isPublished === false"
-              class="bni-chip bni-chip--draft"
-              i18n-title
-              title="Only you (and admins) can see this blueprint"
-              i18n
-              >Draft</span
-            >
-            <a
-              *ngIf="details.category"
-              class="bni-chip bni-chip--cat"
-              [routerLink]="['/discover']"
-              [queryParams]="{ category: details.category }"
-              [title]="categoryTooltip(details.category)"
-              >{{ categoryLabel(details.category) }}</a
-            >
-            <a
-              *ngIf="details.subcategory"
-              class="bni-chip bni-chip--cat"
-              [routerLink]="['/discover']"
-              [queryParams]="{
-                category: details.category,
-                subcategory: details.subcategory,
-              }"
-              [title]="subcategoryTooltip(details.subcategory)"
-              >{{ subcategoryLabel(details.subcategory) }}</a
-            >
-            <a
-              *ngFor="let dlc of details.requiredDlcs ?? []"
-              class="bni-chip bni-chip--dlc"
-              [routerLink]="['/discover']"
-              [queryParams]="{ dlc: dlc }"
-              [title]="dlcTooltip(dlc)"
-              >{{ dlcLabel(dlc) }}</a
-            >
-            <span
-              *ngIf="isBaseGame"
-              class="bni-chip"
-              [title]="baseGameTooltip()"
-              i18n
-              >Base game</span
-            >
-            <a
-              *ngIf="details.modded"
-              class="bni-chip bni-chip--modded"
-              [routerLink]="['/discover']"
-              [queryParams]="{ modded: 'true' }"
-              [title]="moddedTooltip()"
-              i18n
-              >Modded</a
-            >
-            <a
-              *ngFor="let mod of details.mods ?? []"
-              class="bni-chip bni-chip--mod"
-              [href]="
-                'https://steamcommunity.com/sharedfiles/filedetails/?id=' + mod
-              "
-              target="_blank"
-              rel="noopener"
-              [title]="modChipTooltip(modTitle(mod))"
-              >{{ modTitle(mod) }}</a
-            >
-            <a
-              *ngIf="(details.mods ?? []).length > 0"
-              class="bni-chip bni-chip--ghost"
-              [routerLink]="['/mods']"
-              i18n
-              >All supported mods</a
-            >
-            <a
-              *ngFor="let room of details.rooms ?? []"
-              class="bni-chip bni-chip--room"
-              [routerLink]="['/discover']"
-              [queryParams]="{ rooms: room }"
-              [title]="roomTooltip(roomTypeLabel(room))"
-              >{{ roomTypeLabel(room) }}</a
-            >
-          </div>
+              {{ summary.width }}&times;{{ summary.height }}
+              <ng-container i18n>tiles</ng-container>
+            </figcaption>
+          </figure>
 
           <p *ngIf="details.description" class="details-description">
             {{
@@ -256,130 +284,262 @@
               </button>
             </ng-container>
           </div>
-
-          <div class="details-actions">
-            <button
-              *ngIf="details.ownedByMe && details.isPublished === false"
-              pButton
-              type="button"
-              class="details-publish"
-              icon="pi pi-send"
-              i18n-label
-              label="Publish"
-              [loading]="publishWorking"
-              (click)="togglePublish(true)"
-            ></button>
-            <a
-              pButton
-              i18n-label
-              label="Open in editor"
-              icon="pi pi-pencil"
-              [routerLink]="['/b', details.id]"
-            ></a>
-            <a
-              pButton
-              class="p-button-outlined"
-              icon="pi pi-download"
-              i18n-label
-              label="Download"
-              [loading]="downloadWorking"
-              [href]="downloadUrl"
-              [attr.download]="downloadFileName"
-              (click)="downloadBlueprint($event)"
-            ></a>
-            <button
-              pButton
-              type="button"
-              class="p-button-outlined details-copy-share-string"
-              icon="pi pi-copy"
-              i18n-label
-              label="Copy for game"
-              i18n-pTooltip
-              pTooltip="Copy as a share string. Paste it into the game with Ctrl+V (Blueprints mod)."
-              tooltipPosition="bottom"
-              [loading]="copyWorking"
-              (click)="copyShareString()"
-            ></button>
-            <app-rating-widget
-              [blueprintId]="details.id"
-              [myRating]="details.myRating"
-              [disabled]="!loggedIn"
-              [ownBlueprint]="details.ownedByMe"
-              (rated)="onRated($event)"
-              class="details-rate"
-            ></app-rating-widget>
-            <app-fork-button
-              [blueprintId]="details.id"
-              [disabled]="!loggedIn"
-            ></app-fork-button>
-            <app-save-button
-              [blueprintId]="details.id"
-              [saved]="details.savedByMe === true"
-              [disabled]="!loggedIn"
-              (changed)="details.savedByMe = $event"
-            ></app-save-button>
-            <!-- A link only when there is a list to see. "0 forks" was a link
-                 on every details page, and crawlers followed it to a list
-                 that is always empty. -->
-            <a
-              *ngIf="details.nbForks > 0; else noForks"
-              class="details-fork-count"
-              [routerLink]="['/discover']"
-              [queryParams]="{ forkedFrom: details.id }"
-              i18n-title
-              title="See forks of this blueprint"
-              >{{ details.nbForks }}&nbsp;{{ nbForksString }}</a
-            >
-            <ng-template #noForks>
-              <span class="details-fork-count"
-                >{{ details.nbForks }}&nbsp;{{ nbForksString }}</span
-              >
-            </ng-template>
-            <button
-              pButton
-              type="button"
-              class="p-button-text"
-              icon="pi pi-clock"
-              i18n-label
-              label="Version History"
-              (click)="openVersionHistory()"
-            ></button>
-            <button
-              pButton
-              type="button"
-              class="p-button-text details-share"
-              icon="pi pi-share-alt"
-              i18n-label
-              label="Share"
-              [disabled]="details.isPublished === false"
-              [title]="shareTitle"
-              (click)="shareDialog.showDialog()"
-            ></button>
-            <button
-              *ngIf="details.ownedByMe && details.isPublished !== false"
-              pButton
-              type="button"
-              class="p-button-text details-unpublish"
-              icon="pi pi-eye-slash"
-              i18n-label
-              label="Unpublish"
-              [loading]="publishWorking"
-              (click)="togglePublish(false)"
-            ></button>
-            <button
-              *ngIf="details.ownedByMe"
-              pButton
-              type="button"
-              class="p-button-text p-button-danger details-delete"
-              icon="pi pi-trash"
-              i18n-label
-              label="Delete"
-              [loading]="deleteWorking"
-              (click)="deleteBlueprint()"
-            ></button>
-          </div>
         </div>
+
+        <aside class="details-side">
+          <!-- What a visitor came to do, in the order they do it: take the
+               build into the game, look at it in the editor, keep the file.
+               One of them leads; the other two are the same size as each
+               other and smaller than it. -->
+          <section class="details-panel">
+            <h2 class="details-panel__head" i18n>Build it</h2>
+            <div class="details-panel__body details-actions">
+              <button
+                *ngIf="details.ownedByMe && details.isPublished === false"
+                pButton
+                type="button"
+                class="details-publish details-lead"
+                icon="pi pi-send"
+                i18n-label
+                label="Publish"
+                [loading]="publishWorking"
+                (click)="togglePublish(true)"
+              ></button>
+
+              <ng-container *ngIf="leadAction === 'copy'; else editorLeads">
+                <ng-container
+                  *ngTemplateOutlet="copyButton; context: { lead: true }"
+                ></ng-container>
+                <p class="details-actions__hint" i18n>
+                  Paste it in the game with Ctrl+V. Needs the Blueprints mod, no
+                  account.
+                </p>
+                <div class="details-actions__pair">
+                  <ng-container
+                    *ngTemplateOutlet="editorButton; context: { lead: false }"
+                  ></ng-container>
+                  <ng-container
+                    *ngTemplateOutlet="downloadButton"
+                  ></ng-container>
+                </div>
+              </ng-container>
+              <ng-template #editorLeads>
+                <ng-container
+                  *ngTemplateOutlet="editorButton; context: { lead: true }"
+                ></ng-container>
+                <p class="details-actions__hint" i18n>
+                  Look around, measure and change it in your browser. Nothing to
+                  install.
+                </p>
+                <div class="details-actions__pair">
+                  <ng-container
+                    *ngTemplateOutlet="copyButton; context: { lead: false }"
+                  ></ng-container>
+                  <ng-container
+                    *ngTemplateOutlet="downloadButton"
+                  ></ng-container>
+                </div>
+              </ng-template>
+            </div>
+          </section>
+
+          <!-- The numbers, then what a member can add to them. -->
+          <section class="details-panel">
+            <div class="details-panel__body">
+              <div class="details-stats">
+                <div class="details-stat details-views">
+                  <strong class="details-stat__n">{{ details.nbViews }}</strong>
+                  <span class="details-stat__label">{{ nbViewsString }}</span>
+                </div>
+                <div class="details-stat details-downloads">
+                  <strong class="details-stat__n">{{
+                    details.nbDownloads
+                  }}</strong>
+                  <span class="details-stat__label">{{
+                    nbDownloadsString
+                  }}</span>
+                </div>
+                <!-- A link only when there is a list to see. "0 forks" was a
+                     link on every details page, and crawlers followed it to
+                     a list that is always empty. -->
+                <a
+                  *ngIf="details.nbForks > 0; else noForks"
+                  class="details-stat details-fork-count"
+                  [routerLink]="['/discover']"
+                  [queryParams]="{ forkedFrom: details.id }"
+                  i18n-title
+                  title="See forks of this blueprint"
+                >
+                  <strong class="details-stat__n">{{ details.nbForks }}</strong>
+                  <span class="details-stat__label">{{ nbForksString }}</span>
+                </a>
+                <ng-template #noForks>
+                  <span class="details-stat details-fork-count">
+                    <strong class="details-stat__n">{{
+                      details.nbForks
+                    }}</strong>
+                    <span class="details-stat__label">{{ nbForksString }}</span>
+                  </span>
+                </ng-template>
+              </div>
+
+              <div class="details-rating">
+                <app-star-rating
+                  class="details-stars"
+                  [average]="details.rating"
+                  [count]="details.nbRatings"
+                ></app-star-rating>
+                <span *ngIf="!details.nbRatings" class="details-unrated" i18n
+                  >No ratings yet</span
+                >
+              </div>
+
+              <div class="details-member">
+                <app-rating-widget
+                  [blueprintId]="details.id"
+                  [myRating]="details.myRating"
+                  [disabled]="!loggedIn"
+                  [ownBlueprint]="details.ownedByMe"
+                  (rated)="onRated($event)"
+                  class="details-rate"
+                ></app-rating-widget>
+                <app-save-button
+                  [blueprintId]="details.id"
+                  [saved]="details.savedByMe === true"
+                  [disabled]="!loggedIn"
+                  (changed)="details.savedByMe = $event"
+                ></app-save-button>
+                <app-fork-button
+                  [blueprintId]="details.id"
+                  [disabled]="!loggedIn"
+                ></app-fork-button>
+              </div>
+
+              <!-- Why the three above are greyed out. They were disabled for
+                   a logged-out visitor with the reason in a tooltip nobody
+                   hovers a dead button to find. -->
+              <p *ngIf="!loggedIn" class="details-member-note">
+                <a
+                  class="details-login"
+                  routerLink="/login"
+                  [queryParams]="{ returnTo: returnToPath }"
+                  i18n
+                  >Log in</a
+                >
+                <ng-container i18n>
+                  to rate, save or fork this blueprint.</ng-container
+                >
+              </p>
+              <p
+                *ngIf="loggedIn && details.ownedByMe"
+                class="details-member-note"
+                i18n
+              >
+                This is your blueprint, so you can't rate it.
+              </p>
+
+              <div class="details-links">
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-text details-share"
+                  icon="pi pi-share-alt"
+                  i18n-label
+                  label="Share"
+                  [disabled]="details.isPublished === false"
+                  [title]="shareTitle"
+                  (click)="shareDialog.showDialog()"
+                ></button>
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-text"
+                  icon="pi pi-clock"
+                  i18n-label
+                  label="Version History"
+                  (click)="openVersionHistory()"
+                ></button>
+              </div>
+
+              <div
+                *ngIf="details.ownedByMe"
+                class="details-links details-owner-links"
+              >
+                <button
+                  *ngIf="details.isPublished !== false"
+                  pButton
+                  type="button"
+                  class="p-button-text details-unpublish"
+                  icon="pi pi-eye-slash"
+                  i18n-label
+                  label="Unpublish"
+                  [loading]="publishWorking"
+                  (click)="togglePublish(false)"
+                ></button>
+                <button
+                  pButton
+                  type="button"
+                  class="p-button-text p-button-danger details-delete"
+                  icon="pi pi-trash"
+                  i18n-label
+                  label="Delete"
+                  [loading]="deleteWorking"
+                  (click)="deleteBlueprint()"
+                ></button>
+              </div>
+            </div>
+          </section>
+        </aside>
       </div>
+
+      <ng-template #copyButton let-lead="lead">
+        <button
+          pButton
+          type="button"
+          class="details-copy-share-string"
+          [class.details-lead]="lead"
+          [class.p-button-outlined]="!lead"
+          icon="pi pi-copy"
+          i18n-label
+          label="Copy for game"
+          i18n-pTooltip
+          pTooltip="Copy as a share string. Paste it into the game with Ctrl+V (Blueprints mod)."
+          tooltipPosition="bottom"
+          [loading]="copyWorking"
+          (click)="copyShareString()"
+        ></button>
+      </ng-template>
+      <ng-template #editorButton let-lead="lead">
+        <a
+          pButton
+          class="details-open-editor"
+          [class.details-lead]="lead"
+          [class.p-button-outlined]="!lead"
+          i18n-label
+          label="Open in editor"
+          icon="pi pi-pencil"
+          [routerLink]="['/b', details.id]"
+        ></a>
+      </ng-template>
+      <ng-template #downloadButton>
+        <a
+          pButton
+          class="p-button-outlined details-download"
+          icon="pi pi-download"
+          i18n-label
+          label="Download"
+          [loading]="downloadWorking"
+          [href]="downloadUrl"
+          [attr.download]="downloadFileName"
+          (click)="downloadBlueprint($event)"
+        ></a>
+      </ng-template>
+
+      <app-preview-lightbox
+        #lightbox
+        [src]="previewFailed ? details.thumbnail : heroPreviewUrl()"
+        [alt]="details.name"
+      ></app-preview-lightbox>
 
       <!-- The spec sheet: what the blueprint is made of, in numbers. A reader
            judging whether to borrow a build wants its size, its parts and
@@ -475,8 +635,65 @@
       </section>
 
       <div *ngIf="relatedBlueprints.length" class="details-related">
-        <h2 i18n>You might also like</h2>
-        <div class="related-grid">
+        <div class="details-related__head">
+          <h2 id="related-heading" i18n>You might also like</h2>
+          <!-- Shown only when the row is wider than the page. The row itself
+               scrolls by touch, wheel and keyboard; these are for a mouse,
+               which had only a native scrollbar that no palette could
+               colour. -->
+          <div *ngIf="relatedOverflows" class="related-nav">
+            <button
+              type="button"
+              class="bni-btn related-nav__btn"
+              [disabled]="relatedAtStart"
+              i18n-aria-label
+              aria-label="Previous blueprints"
+              (click)="scrollRelated(-1)"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M15 5l-7 7 7 7"></path>
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="bni-btn related-nav__btn"
+              [disabled]="relatedAtEnd"
+              i18n-aria-label
+              aria-label="More blueprints"
+              (click)="scrollRelated(1)"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M9 5l7 7-7 7"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div
+          #relatedRow
+          class="related-grid"
+          role="group"
+          aria-labelledby="related-heading"
+          tabindex="0"
+          (scroll)="measureRelated()"
+        >
           <app-blueprint-card
             *ngFor="let item of relatedBlueprints"
             [item]="item"
