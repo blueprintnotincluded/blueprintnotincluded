@@ -327,10 +327,13 @@ describe("ComponentCanvasComponent", () => {
       children: any[] = [];
       zIndex = 0;
       circles = 0;
+      fill: number | null = null;
       addChild(child: any) {
         this.children.push(child);
       }
-      beginFill() {}
+      beginFill(color: number) {
+        this.fill = color;
+      }
       endFill() {}
       drawRect() {}
       drawRoundedRect() {}
@@ -354,6 +357,7 @@ describe("ComponentCanvasComponent", () => {
       planningToolShapes: BniPlanShape[] = [],
       gridLines = false,
       action: "saveImages" | "saveImage" | "copyImage" = "saveImages",
+      blueprintBackground = false,
     ) => {
       let styledFor: Overlay | null = null;
       let drawnOn: Overlay = Overlay.None;
@@ -407,6 +411,7 @@ describe("ComponentCanvasComponent", () => {
         selectedOverlays,
         pixelsPerTile: 32,
         gridLines,
+        blueprintBackground,
       });
     };
 
@@ -563,6 +568,15 @@ describe("ComponentCanvasComponent", () => {
         [],
         [aboveBackground],
         [aboveBackground],
+      ]);
+    });
+
+    it("uses the editor's grey ground, or its blueprint blue when asked", () => {
+      exportOverlays([Overlay.Base]);
+      exportOverlays([Overlay.Base], [], false, "saveImages", true);
+
+      expect(rendered.map((image) => image.children[0].fill)).toEqual([
+        0x909090, 0x007ad9,
       ]);
     });
 

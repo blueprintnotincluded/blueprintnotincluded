@@ -1449,6 +1449,8 @@ export interface IObsBlueprintChanged {
 
 export interface ExportImageOptions {
   gridLines: boolean;
+  // The blue of the editor's Blueprint display instead of the default grey.
+  blueprintBackground: boolean;
   selectedOverlays: Overlay[];
   pixelsPerTile: number;
 }

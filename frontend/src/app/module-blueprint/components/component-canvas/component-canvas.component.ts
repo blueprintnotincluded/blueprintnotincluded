@@ -113,6 +113,10 @@ const TOOL_ACTIONS: ShortcutActionId[] = [
 // One tile per keypress, matching the arrow-key panning this replaced.
 const PAN_TILES = 1;
 
+// The flat ground of the editor for each display, which the image export offers too.
+const SOLID_GROUND = 0x909090;
+const BLUEPRINT_GROUND = 0x007ad9;
+
 @Component({
   selector: "app-component-canvas",
   templateUrl: "./component-canvas.component.html",
@@ -1422,10 +1426,11 @@ export class ComponentCanvasComponent
       getUtilityGraphicsFront: { value: () => pipeContents },
     });
 
-    // TODO color in parameter
     // With a rocket interior the star field is the background instead.
     if (rocketPlacement == null) {
-      graphics.beginFill(0x007ad9);
+      graphics.beginFill(
+        exportOptions.blueprintBackground ? BLUEPRINT_GROUND : SOLID_GROUND,
+      );
       graphics.drawRect(0, 0, sizeInPixels.x, sizeInPixels.y);
       graphics.endFill();
     }
@@ -1595,8 +1600,8 @@ export class ComponentCanvasComponent
     if (rocketInterior != null) {
       // no fill: the backdrop is the background
     } else if (this.cameraService.display == Display.blueprint)
-      this.drawPixi.FillRect(0x007ad9, 0, 0, this.width, this.height);
-    else this.drawPixi.FillRect(0x909090, 0, 0, this.width, this.height);
+      this.drawPixi.FillRect(BLUEPRINT_GROUND, 0, 0, this.width, this.height);
+    else this.drawPixi.FillRect(SOLID_GROUND, 0, 0, this.width, this.height);
 
     drawGridLines(
       this.drawPixi.backGraphics,

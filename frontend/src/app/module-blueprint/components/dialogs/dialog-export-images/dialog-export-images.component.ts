@@ -86,6 +86,7 @@ export class DialogExportImagesComponent implements OnInit {
       ],
       pixelsPerTile: this.pixelPerTile[2].value,
       gridLines: false,
+      blueprintBackground: false,
     };
   }
 
