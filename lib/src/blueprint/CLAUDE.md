@@ -258,8 +258,9 @@ have been removed entirely (steps 1–4 of the DLC-requirements plan all shipped
 - **Category context** — `deriveCategory(prefabIds, lookup, context?)` scores the signature
   prefabs first and then two signals the building list cannot carry (`CategoryContext`): any
   terrain annotation votes `tamer`, and the title is matched against `TITLE_SIGNATURES`
-  (tamer / boiler / water / storage keywords, English, word-bounded; "vent" deliberately
-  absent because the gas vent is a building). Both are `CONTEXT_WEIGHT` (6) for tamer and
+  (tamer / boiler / water / storage / food keywords, English, word-bounded; "vent" deliberately
+  absent because the gas vent is a building, and "farm" because "Hatch Farm" is a ranch: the
+  food words are crop names, "greenhouse" and "kitchen"). Both are `CONTEXT_WEIGHT` (6) for tamer and
   boiler so they beat the aquatuner + steam turbine every one of them also contains, and a tie
   breaks by `CATEGORIES` order, where tamer, boiler, water and storage precede cooling. Before
   this, "cooling" held nearly a quarter of the corpus. A translated-title pass (matching the
@@ -269,7 +270,13 @@ have been removed entirely (steps 1–4 of the DLC-requirements plan all shipped
 - **Backfill** — `npm run derive-metadata` re-derives `requiredDlcs`, `mods` and `modded`
   for all existing blueprints. Prod backfill ran 2026-07-25 (5,252 processed). The category
   rules changed again with the tamer/boiler/water/storage split (2026-10-24), so the next
-  production run needs `--recategorize` to move existing documents out of cooling.
+  production run needs `--recategorize` to move existing documents out of cooling. They
+  changed once more on 2026-12-26: the capped game-category fallback no longer adds to a
+  category that has a signature or context vote (conveyor rails were topping a travel tube's
+  3 up to 5), and crop names in the title vote food. "Wheat Farm (Left Entry)" was filed under
+  Transit by the first and kept out of Food by the lack of the second. That run needs
+  `--recategorize` too; do `npm run derive-metadata -- --dry-run --recategorize` first and
+  read its from → to table, because the fallback rule applies to every category.
 
 ### Building settings (buildingData)
 

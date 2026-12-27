@@ -59,6 +59,12 @@ palette, cards that hide zero counts, per-page document titles.
 
 - **Run `npm run derive-metadata -- --recategorize` in production** after deploy: existing
   documents keep "cooling" until it runs (the save path only derives on new saves).
+  The same run picks up the 2026-12-26 scoring change (the game-category fallback no longer
+  adds to a category with a signature or context vote, and crop names in a title vote
+  food: "Wheat Farm (Left Entry)" was filed under Transit). Dry-run it first
+  (`-- --dry-run --recategorize`) and read the from → to table: the fallback rule applies
+  to every category, and it was measured on a 73-blueprint sample only. Known miss: a farm
+  with no crop in its title ("Big Farma", 90 plots) still lands outside food.
 - **Translations** for the new strings (category labels, open box, save button, spec sheet)
   are not in the xlf files: `npm run extract-i18n` rewrites all four files wholesale
   (20k-line diff), so they need a dedicated pass. English source shows meanwhile.
