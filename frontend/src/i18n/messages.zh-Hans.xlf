@@ -1551,6 +1551,22 @@
           <context context-type="linenumber">737</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="7271077163566833777" datatype="html">
+        <source>Image incomplete</source>
+        <target state="translated">图片不完整</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">750</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="1379890907938716418" datatype="html">
+        <source>Some of the art did not load, try again</source>
+        <target state="translated">部分素材未能加载，请重试</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/module-blueprint/components/component-blueprint-parent/component-blueprint-parent.component.ts</context>
+          <context context-type="linenumber">751</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="79290682954f8c5bfc4367dbbbabd384f66b87f0" datatype="html">
         <source>About BlueprintNotIncluded</source>
         <target state="translated">关于 BlueprintNotIncluded</target>

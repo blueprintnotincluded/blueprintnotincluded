@@ -22,10 +22,11 @@ function pendingTextures(root: any): any[] {
 async function textureReady(
   baseTexture: any,
   onCleanUp: (cleanUp: () => void) => void,
-): Promise<void> {
+): Promise<boolean> {
   // An image that already failed reports nothing more.
   const image = baseTexture.resource?.source;
-  if (!baseTexture.valid && image?.complete && image.naturalWidth === 0) return;
+  if (!baseTexture.valid && image?.complete && image.naturalWidth === 0)
+    return false;
 
   if (!baseTexture.valid)
     await new Promise<void>((resolve) => {
@@ -40,27 +41,31 @@ async function textureReady(
       onCleanUp(done);
     });
   await baseTexture.resource?._process;
+  return baseTexture.valid;
 }
 
 /**
  * Resolves once every image used under `root` can be drawn, has failed, or has
- * taken too long. Null when there is nothing to wait for.
+ * taken too long: true when all of them can be drawn. Null when there is nothing
+ * to wait for.
  */
-export function waitForTextures(root: any): Promise<void> | null {
+export function waitForTextures(root: any): Promise<boolean> | null {
   const pending = pendingTextures(root);
   if (pending.length == 0) return null;
 
   const cleanUps: (() => void)[] = [];
   let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, TIMEOUT_MS);
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), TIMEOUT_MS);
   });
   return Promise.race([
     Promise.allSettled(
       pending.map((texture) =>
         textureReady(texture, (cleanUp) => cleanUps.push(cleanUp)),
       ),
-    ).then(() => {}),
+    ).then((results) =>
+      results.every((result) => result.status == "fulfilled" && result.value),
+    ),
     timeout,
   ]).finally(() => {
     clearTimeout(timer);

@@ -7,7 +7,10 @@ import { RouterTestingModule } from "@angular/router/testing";
 
 import { BuildTool } from "src/app/module-blueprint/common/tools/build-tool";
 import { ElementReport } from "src/app/module-blueprint/common/tools/element-report";
-import { ComponentCanvasComponent } from "./component-canvas.component";
+import {
+  ClipboardError,
+  ComponentCanvasComponent,
+} from "./component-canvas.component";
 import { AuthenticationService } from "src/app/module-blueprint/services/authentification-service";
 import { SelectTool } from "src/app/module-blueprint/common/tools/select-tool";
 import { ScissorsTool } from "src/app/module-blueprint/common/tools/scissors-tool";
@@ -322,6 +325,7 @@ describe("ComponentCanvasComponent", () => {
     let liveContents: any;
     let portIcon: any;
     let blobs: ((blob: Blob) => void)[];
+    let destroyed: boolean[];
 
     class FakeNode {
       children: any[] = [];
@@ -419,11 +423,16 @@ describe("ComponentCanvasComponent", () => {
       rendered = [];
       portIcon = null;
       blobs = [];
+      destroyed = [];
       vi.stubGlobal("PIXI", {
         Container: FakeNode,
         Graphics: FakeNode,
         BaseRenderTexture: class {},
-        RenderTexture: class {},
+        RenderTexture: class {
+          destroy(base: boolean) {
+            destroyed.push(base);
+          }
+        },
         SCALE_MODES: { LINEAR: 1 },
       });
     });
@@ -518,6 +527,72 @@ describe("ComponentCanvasComponent", () => {
       blobs[0](png);
       await copied;
       expect(await item.data["image/png"]).toBe(png);
+    });
+
+    it("tells a refused copy from an image that cannot be made", async () => {
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          constructor(public data: any) {}
+        },
+      );
+      // As browsers do: the write fails with its own error either way.
+      const write = vi.fn(async ([copied]: any[]) => {
+        await copied.data["image/png"].catch(() => {});
+        throw new Error("NotAllowedError");
+      });
+      vi.stubGlobal("navigator", { clipboard: { write } });
+
+      const refused = exportOverlays([Overlay.Base], [], false, "copyImage");
+      blobs[0](new Blob(["png"]));
+      await expect(refused).rejects.toBeInstanceOf(ClipboardError);
+
+      const tooLarge = exportOverlays([Overlay.Base], [], false, "copyImage");
+      blobs[1](null as any);
+      await expect(tooLarge).rejects.toThrow("export_Buildings.png");
+    });
+
+    it("reports art that could not be loaded", async () => {
+      const failed = {
+        valid: false,
+        resource: { source: { complete: true, naturalWidth: 0 } },
+      };
+      vi.spyOn(component as any, "downloadBlob").mockImplementation(() => {});
+      const save = async () => {
+        const saved = exportOverlays([Overlay.Liquid], [], false, "saveImage");
+        await new Promise((resolve) => setTimeout(resolve));
+        blobs.pop()!(new Blob(["png"]));
+        return saved;
+      };
+      expect(await save()).toBe(true);
+      portIcon = { texture: { baseTexture: failed } };
+      expect(await save()).toBe(false);
+    });
+
+    it("gives the memory of every image back", async () => {
+      exportOverlays([Overlay.Base, Overlay.Power]);
+      expect(destroyed).toEqual([true, true]);
+
+      vi.useFakeTimers();
+      const revoke = vi.fn();
+      vi.stubGlobal("URL", {
+        createObjectURL: () => "blob:png",
+        revokeObjectURL: revoke,
+      });
+      const click = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(() => {});
+      try {
+        component["downloadBlob"](new Blob(["png"]), "export_Power.png");
+        expect(click).toHaveBeenCalledOnce();
+        // Not at once: the browser may not have read it yet.
+        expect(revoke).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(60000);
+        expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:png");
+      } finally {
+        click.mockRestore();
+        vi.useRealTimers();
+      }
     });
 
     it("reports an image the browser cannot encode", async () => {
