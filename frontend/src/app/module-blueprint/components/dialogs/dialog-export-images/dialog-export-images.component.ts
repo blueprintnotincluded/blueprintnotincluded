@@ -22,8 +22,27 @@ export class DialogExportImagesComponent implements OnInit {
 
   exportOptions: ExportImageOptions;
 
+  hideEmptyOverlays: boolean = false;
+  private emptyOverlays: Overlay[] = [];
+
+  get shownOverlays(): SelectItem[] {
+    return this.overlayOptions.filter((option) => this.isShown(option.value));
+  }
+
+  // What goes in the zip. The hidden overlays stay checked in exportOptions, so
+  // they come back as they were when the box is unchecked.
+  get overlaysToExport(): Overlay[] {
+    return this.exportOptions.selectedOverlays.filter((overlay) =>
+      this.isShown(overlay),
+    );
+  }
+
+  private isShown(overlay: Overlay): boolean {
+    return !this.hideEmptyOverlays || !this.emptyOverlays.includes(overlay);
+  }
+
   get disabled() {
-    return !(this.exportOptions.selectedOverlays.length > 0);
+    return !(this.overlaysToExport.length > 0);
   }
 
   @Output() saveImages = new EventEmitter<ExportImageOptions>();
@@ -45,7 +64,7 @@ export class DialogExportImagesComponent implements OnInit {
           this.exportOptions.pixelsPerTile *
           this.blueprintSize.y *
           this.exportOptions.pixelsPerTile *
-          this.exportOptions.selectedOverlays.length *
+          this.overlaysToExport.length *
           6.812002144607843e-7;
   }
 
@@ -98,7 +117,10 @@ export class DialogExportImagesComponent implements OnInit {
   }
 
   downloadImages() {
-    this.saveImages.emit(this.exportOptions);
+    this.saveImages.emit({
+      ...this.exportOptions,
+      selectedOverlays: this.overlaysToExport,
+    });
     this.hideDialog();
   }
 
@@ -108,6 +130,15 @@ export class DialogExportImagesComponent implements OnInit {
 
   showDialog() {
     this.visible = true;
+
+    // Buildings is the blueprint itself, not a network: always offered.
+    this.emptyOverlays = this.overlayOptions
+      .map((option) => option.value)
+      .filter(
+        (overlay) =>
+          overlay != Overlay.Base &&
+          this.blueprintService.blueprint.isOverlayEmpty(overlay),
+      );
 
     const boundingBox = this.blueprintService.blueprint.getBoundingBox();
     const topLeft = boundingBox[0];

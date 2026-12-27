@@ -92,6 +92,7 @@ export declare class OniItem {
     static readonly objectLayerBackwall = 2;
     isOverlayPrimary(overlay: Overlay): boolean;
     isOverlaySecondary(overlay: Overlay): boolean;
+    isInOverlayNetwork(overlay: Overlay): boolean;
     getCategoryFromItem(): BuildMenuCategory;
     static getOniItem(id: string): OniItem;
 }
