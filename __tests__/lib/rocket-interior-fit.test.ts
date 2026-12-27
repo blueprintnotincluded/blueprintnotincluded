@@ -346,6 +346,12 @@ describe('Rocket interior fit', function () {
       expect(unique).to.equal(false);
     });
 
+    it('is not slowed down by a part left far away', function () {
+      this.timeout(1000);
+      const blueprint = build(['Ladder', 0, 0], ['Ladder', 5, 0], ['Ladder', 5000, 5000]);
+      expect(fitRocketInteriorAround('small', blueprint)!.origin.x).to.equal(2);
+    });
+
     it('has no answer for nothing, or for more than a room holds', () => {
       expect(fitRocketInteriorAround('small', new Blueprint())).to.equal(null);
       const base = build(

@@ -411,28 +411,29 @@ export function fitRocketInteriorAround(
     max: { x: Math.max(...list.map(c => c.x)), y: Math.max(...list.map(c => c.y)) },
   });
   const built = extent([...cells.values()]);
-  const room = extent(layout.room);
-  const roomCells = new Set(layout.room.map(c => key(c.x, c.y)));
   const wanted =
     rocketInteriorOriginFromStation(layout, blueprint.blueprintItems) ??
     rocketInteriorOriginCentred(layout, built.min, built.max);
 
-  let best: { origin: RocketInteriorCell; outside: number; distance: number } | null = null;
-  let ties = 0;
-  // Every placement where the room meets the build.
-  for (let x = built.min.x - room.max.x; x <= built.max.x - room.min.x; x++)
-    for (let y = built.min.y - room.max.y; y <= built.max.y - room.min.y; y++) {
-      let outside = 0;
-      for (const cell of cells.values()) if (!roomCells.has(key(cell.x - x, cell.y - y))) outside++;
-      if (best == null || outside < best.outside) ties = 1;
-      else if (outside === best.outside) ties++;
-      const distance = Math.abs(x - wanted.x) + Math.abs(y - wanted.y);
-      if (
-        best == null ||
-        outside < best.outside ||
-        (outside === best.outside && distance < best.distance)
-      )
-        best = { origin: { x, y }, outside, distance };
+  // How many cells each placement holds. Counted from the cells, not by trying
+  // every placement across the build: one stray far away would make that slow.
+  const held = new Map<string, { origin: RocketInteriorCell; count: number }>();
+  for (const cell of cells.values())
+    for (const spot of layout.room) {
+      const origin = { x: cell.x - spot.x, y: cell.y - spot.y };
+      const k = key(origin.x, origin.y);
+      const placement = held.get(k);
+      if (placement == null) held.set(k, { origin, count: 1 });
+      else placement.count++;
     }
-  return best != null && best.outside <= limit ? { origin: best.origin, unique: ties === 1 } : null;
+
+  const most = Math.max(...[...held.values()].map(p => p.count));
+  if (cells.size - most > limit) return null;
+  const distance = ({ x, y }: RocketInteriorCell) =>
+    Math.abs(x - wanted.x) + Math.abs(y - wanted.y);
+  const best = [...held.values()]
+    .filter(p => p.count === most)
+    .map(p => p.origin)
+    .sort((a, b) => distance(a) - distance(b) || a.x - b.x || a.y - b.y);
+  return { origin: best[0], unique: best.length === 1 };
 }
