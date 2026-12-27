@@ -72,6 +72,7 @@ export * from './src/blueprint/rocket-stack';
 export * from './src/blueprint/rocket-interior';
 export * from './src/blueprint/rocket-interior-fit';
 export * from './src/blueprint/rocket-interior-layouts';
+export * from './src/blueprint/rocket-metadata';
 export * from './src/blueprint/dlc';
 export * from './src/blueprint/terrain-metadata';
 export * from './src/blueprint/cell-stack';

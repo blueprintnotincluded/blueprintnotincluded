@@ -5,6 +5,7 @@ import { BniBlueprint, BniDigCommand, BniPlanShape, BniWorldNote } from '../io/b
 import { MdbBlueprint } from '../io/mdb/mdb-blueprint';
 import { Overlay } from '../enums/overlay';
 import { UtilityConnectionTracker } from '../utility-connection';
+import type { RocketInteriorChoice } from './rocket-metadata';
 import { BniTerrainFeature } from './terrain-metadata';
 export declare class Blueprint {
     blueprintItems: BlueprintItem[];
@@ -49,7 +50,7 @@ export declare class Blueprint {
     private emitItemAdded;
     emitBlueprintChanged(): void;
     toMdbBlueprint(): MdbBlueprint;
-    toBniBlueprint(friendlyname: string, userdesc?: string | null): BniBlueprint;
+    toBniBlueprint(friendlyname: string, userdesc?: string | null, rocket?: RocketInteriorChoice | null): BniBlueprint;
     clone(): Blueprint;
     getBoundingBox(): Vector2[];
     sortChildren(): void;

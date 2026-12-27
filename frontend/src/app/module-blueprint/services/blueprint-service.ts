@@ -15,9 +15,11 @@ import {
   encodeBniShareString,
   RawSourceFormat,
   RocketInteriorCell,
+  RocketInteriorChoice,
   RocketInteriorFit,
   RocketInteriorModule,
   CameraService,
+  decodeRocketInterior,
   fitRocketInterior,
   fitRocketInteriorModule,
   fitRocketInteriorAround,
@@ -26,6 +28,7 @@ import {
   isBlueprintEmpty,
   placeRocketInterior,
   rocketInteriorLayout,
+  withRocketInterior,
   rocketInteriorOriginCentredOnPoint,
   Blueprint,
   IObsBlueprintChange,
@@ -230,6 +233,10 @@ export class BlueprintService implements IObsBlueprintChange {
     const { bni: templateJson, format } =
       await BlueprintService.parseBniText(template);
 
+    // Read before the import, which may take objects over from the parsed file
+    const rawSourceJson =
+      format === "bpv2-json" ? template : JSON.stringify(templateJson);
+
     const newBlueprint = new Blueprint();
     this.name = templateJson.friendlyname;
     newBlueprint.importFromBni(templateJson);
@@ -240,10 +247,12 @@ export class BlueprintService implements IObsBlueprintChange {
       // saves are generated from the repaired blueprint.
       this.rawSource = null;
       this.rawSourceFormat = null;
+      this.rawSourceJson = null;
       this.rawSourceMdbJson = null;
     } else {
       this.rawSource = template;
       this.rawSourceFormat = format;
+      this.rawSourceJson = rawSourceJson;
       // Canonical serialization of the imported content: the raw text is only
       // sent with a save while the blueprint still serializes to exactly this
       // (edits invalidate the original file, which must never disagree with
@@ -258,6 +267,12 @@ export class BlueprintService implements IObsBlueprintChange {
     this.observersBlueprintChanged.map((observer) => {
       observer.blueprintChanged(newBlueprint);
     });
+
+    // After the editor took the blueprint in: a rocket with no position of its
+    // own is placed around what is built.
+    const rocket = decodeRocketInterior(templateJson.metadata);
+    if (rocket != null)
+      this.setRocketInterior(rocket.module, rocket.origin ?? undefined);
   }
 
   // Paste-import of the mod's copy-to-clipboard share-string (also tolerates
@@ -417,6 +432,8 @@ export class BlueprintService implements IObsBlueprintChange {
   // currently open saved blueprint has a stored raw on the server.
   rawSource: string | null = null;
   rawSourceFormat: RawSourceFormat | null = null;
+  // The same file as JSON text, whichever transport it came in
+  private rawSourceJson: string | null = null;
   private rawSourceMdbJson: string | null = null;
   serverHasRawSource = false;
   private serverRawSourceFormat: string | null = null;
@@ -425,6 +442,7 @@ export class BlueprintService implements IObsBlueprintChange {
   private clearRawSource() {
     this.rawSource = null;
     this.rawSourceFormat = null;
+    this.rawSourceJson = null;
     this.rawSourceMdbJson = null;
     this.serverHasRawSource = false;
     this.serverRawSourceFormat = null;
@@ -441,6 +459,14 @@ export class BlueprintService implements IObsBlueprintChange {
       this.rawSourceMdbJson !== JSON.stringify(this.blueprint.toMdbBlueprint())
     )
       return null;
+    // The rocket is not in the parsed blueprint, so choosing or moving one does
+    // not make the file stale: it is written into it instead.
+    const withRocket =
+      this.rawSourceJson != null
+        ? withRocketInterior(JSON.parse(this.rawSourceJson), this.rocketChoice)
+        : null;
+    if (withRocket != null)
+      return { text: JSON.stringify(withRocket), format: "bpv2-json" };
     return { text: this.rawSource, format: this.rawSourceFormat };
   }
 
@@ -734,6 +760,7 @@ export class BlueprintService implements IObsBlueprintChange {
       const bniBlueprint = this.blueprint.toBniBlueprint(
         friendlyName,
         this.metadata.description,
+        this.rocketChoice,
       );
       BlueprintService.saveTextFile(
         JSON.stringify(bniBlueprint),
@@ -752,14 +779,24 @@ export class BlueprintService implements IObsBlueprintChange {
       const extension = BlueprintService.rawSourceExtension(
         this.serverRawSourceFormat,
       );
+      const rocket = this.rocketChoice;
       this.http
         .get(`/api/blueprints/${this.id}/raw`, { responseType: "text" })
+        .pipe(
+          switchMap(async (raw) => {
+            const { bni } = await BlueprintService.parseBniText(raw);
+            const withRocket = withRocketInterior(bni, rocket);
+            return withRocket != null
+              ? { text: JSON.stringify(withRocket), extension: ".blueprint" }
+              : { text: raw, extension };
+          }),
+        )
         .subscribe({
-          next: (raw) => {
+          next: (file) => {
             // Raw endpoint records the download server-side
             BlueprintService.saveTextFile(
-              raw,
-              sanitize(friendlyName) + extension,
+              file.text,
+              sanitize(friendlyName) + file.extension,
             );
           },
           // The raw copy may have vanished (e.g. concurrent edit) — fall
@@ -792,7 +829,11 @@ export class BlueprintService implements IObsBlueprintChange {
     // the clipboard write resolves.
     const exportedBlueprintId = this.id;
     const json = JSON.stringify(
-      this.blueprint.toBniBlueprint(friendlyName, this.metadata.description),
+      this.blueprint.toBniBlueprint(
+        friendlyName,
+        this.metadata.description,
+        this.rocketChoice,
+      ),
     );
     const encoded = encodeBniShareString(json);
 
@@ -1194,6 +1235,13 @@ export class BlueprintService implements IObsBlueprintChange {
       this.rocketPositionOpen = true;
       this.rocketPositionUncertain$.next(doubt);
     }
+  }
+
+  // The module and position as an exported file carries them.
+  private get rocketChoice(): RocketInteriorChoice | null {
+    const module = this.metadata.rocketInterior;
+    if (module == null) return null;
+    return { module, origin: this.metadata.rocketInteriorOrigin ?? null };
   }
 
   // Whether the panel that moves the rocket by hand is open.

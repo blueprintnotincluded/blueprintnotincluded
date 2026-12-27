@@ -487,8 +487,8 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   `PREVIEW_RENDER_VERSION` went to 9 for this.
 - **Stored choice** — `Blueprint.rocketInterior` on the website record (`'small' |
   'medium' | null`), author-picked in the save dialog or the editor's Rocket interior menu
-  and sent with the other metadata; `null`/absent = none. Chosen over the file's `metadata`
-  block because it is presentation, not blueprint content. **Absent and null differ**: a save
+  and sent with the other metadata; `null`/absent = none. It lives beside the blueprint data
+  because it is presentation, not blueprint content. **Absent and null differ**: a save
   under the current editor always writes the field, so *absent* means "never decided" and
   `null` means "the author chose none". The fitter only ever fills the absent case — the
   save dialog offers its answer on a blueprint's *first* save (like the category), and
@@ -497,6 +497,14 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   the previews re-render). A blueprint with no plain fit keeps the field absent, so a better
   fitter can reach it on a later run. The preview worker receives the choice beside the data
   (`PreviewRenderData`).
+- **In the file** (`rocket-metadata.ts`) — an exported file carries the choice as
+  `{v, module, x, y}` under `bni/rocket`, by the same rules as `bni/terrain`, so that it opens
+  with its rocket in the same place. `toBniBlueprint` takes it as an argument, like `userdesc`,
+  and an import hands it to `setRocketInterior`; it never enters `foreignMetadata`. Choosing a
+  rocket does not make an unedited import stale: `withRocketInterior` writes it into the
+  uploaded file, which keeps what the parsed blueprint drops (buildings of unknown mods), and
+  a file that already says the same is served byte-exact. Files made in the game have no such
+  key and are still fitted.
 - **The look lives in one place** — `lib/src/drawing/rocket-backdrop.ts`: star layers
   (scale, parallax, alpha), moon (size in cells, crest above the floor, horizontal offset),
   vignette (radii and centre per module; the fade curve is baked into `vignette.png` by

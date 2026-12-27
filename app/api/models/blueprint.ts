@@ -83,9 +83,10 @@ export interface Blueprint extends Document {
   // The habitat module this blueprint was built inside ('small' = the nose
   // cone, 'medium'), so the site can draw the module's fixed interior and the
   // landed backdrop behind it (lib rocket-interior.ts). Presentation, not
-  // content: never in `data`, never exported. Author-chosen for now; null =
-  // none. Absent on legacy docs. A future auto-detector would fill in docs
-  // where this is null/absent and leave a stored module alone.
+  // content: never in `data`; an exported file carries it in its `metadata`
+  // (lib rocket-metadata.ts). Author-chosen for now; null = none. Absent on
+  // legacy docs. A future auto-detector would fill in docs where this is
+  // null/absent and leave a stored module alone.
   rocketInterior?: RocketInteriorModule | null;
   // The hull's template origin cell, resolved by the editor when the module
   // was chosen and kept so the hull never moves as the blueprint grows. A

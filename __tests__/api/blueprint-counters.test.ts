@@ -201,6 +201,24 @@ describe('Blueprint view/download counters', function () {
       expect(plain.body).to.not.have.property('userdesc');
     });
 
+    it('writes the chosen rocket and its position into the generated file', async function () {
+      await BlueprintModel.model.updateOne(
+        { _id: blueprintId },
+        {
+          $set: {
+            data: { blueprintItems: [] },
+            rocketInterior: 'small',
+            rocketInteriorOrigin: { x: 2, y: 3 },
+          },
+        }
+      );
+      const response = await TestSetup.request().get(`/api/getblueprintmod/${blueprintId}`);
+      expect(response.status).to.equal(200);
+      expect(response.body.metadata).to.deep.equal({
+        'bni/rocket': '{"v":1,"module":"small","x":2,"y":3}',
+      });
+    });
+
     it('does not count the owner downloading their own blueprint', async function () {
       await TestSetup.request()
         .post(`/api/blueprints/${blueprintId}/downloads`)
