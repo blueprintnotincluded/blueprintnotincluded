@@ -432,7 +432,8 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   the module is picked — a drawn hull (`fitRocketInteriorModule`), else the placement that
   holds what was built (`fitRocketInteriorAround`), else the station, else the bounds — and
   `followStation` keeps an origin *the station gave* moving with the station (undo included),
-  so a capture behaves as it did when the station won outright.
+  so a capture behaves as it did when the station won outright. Picking the module already
+  in place leaves its origin alone, since it may have been set by hand.
   `fitRocketInteriorAround` leaves the fewest footprint and dig cells outside the room, and
   takes the placement nearest to the station's among equals, so a station moved up no longer
   takes the hull with it. The station's own placement is kept as long as the build stays in

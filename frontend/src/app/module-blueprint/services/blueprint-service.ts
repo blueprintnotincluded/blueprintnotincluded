@@ -1162,11 +1162,20 @@ export class BlueprintService implements IObsBlueprintChange {
   // A stored origin outranks the station when drawing (placeRocketInterior),
   // so followStation keeps a station-given origin moving with its station.
   // `origin` is for a caller that already knows it (the fitter's suggestion).
+  // Picking the module already in place changes nothing: its hull may have been
+  // moved by hand, and resetRocketPosition is the way back from that.
   readonly rocketInteriorChanged$ = new Subject<RocketInteriorModule | null>();
   setRocketInterior(
     module: RocketInteriorModule | null,
     origin?: RocketInteriorCell,
   ) {
+    if (
+      module != null &&
+      origin == null &&
+      module === this.metadata.rocketInterior &&
+      this.metadata.rocketInteriorOrigin != null
+    )
+      return;
     this.metadata.rocketInterior = module;
     let doubt: RocketPositionDoubt | null = null;
     if (module == null) this.metadata.rocketInteriorOrigin = null;
@@ -1213,6 +1222,8 @@ export class BlueprintService implements IObsBlueprintChange {
   resetRocketPosition() {
     const module = this.metadata.rocketInterior;
     if (module == null) return;
+    // Forgotten first, or picking the same module again would keep it.
+    this.metadata.rocketInteriorOrigin = null;
     this.setRocketInterior(module);
     this.rocketMoves++;
     this.persistUnsavedWork();

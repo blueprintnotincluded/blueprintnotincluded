@@ -325,7 +325,7 @@ describe("BlueprintService", () => {
       expect(service.rocketPositionOpen).toBe(true);
       expect(notices).toEqual(["ambiguous"]);
 
-      service.setRocketInterior("medium");
+      service.resetRocketPosition();
       expect(notices).toEqual(["ambiguous"]);
     });
 
@@ -392,6 +392,17 @@ describe("BlueprintService", () => {
 
       service.resetRocketPosition();
       expect(service.metadata.rocketInteriorOrigin).toEqual(automatic);
+    });
+
+    it("stays where it was moved when the same module is picked again", () => {
+      service.setRocketInterior("small", { x: 4, y: 3 });
+      service.moveRocketInterior(1, 0);
+      service.setRocketInterior("small");
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 5, y: 3 });
+
+      // Another module has another shape, so it is placed anew.
+      service.setRocketInterior("medium");
+      expect(service.metadata.rocketInteriorOrigin).not.toEqual({ x: 5, y: 3 });
     });
 
     it("counts as unsaved work until the save", () => {

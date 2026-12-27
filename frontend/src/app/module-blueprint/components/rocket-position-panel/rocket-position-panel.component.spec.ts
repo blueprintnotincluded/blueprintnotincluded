@@ -62,11 +62,16 @@ describe("RocketPositionPanelComponent", () => {
   });
 
   it("shows only while open, on a blueprint with a rocket", () => {
-    expect(fixture.componentInstance.visible).toBe(true);
+    const shown = () => {
+      fixture.detectChanges();
+      return find(".rocket-panel") != null;
+    };
+    expect(shown()).toBe(true);
     service.metadata = {};
-    expect(fixture.componentInstance.visible).toBe(false);
+    expect(shown()).toBe(false);
     service.metadata = { rocketInterior: "medium" };
+    expect(shown()).toBe(true);
     find(".rocket-panel-close")!.click();
-    expect(fixture.componentInstance.visible).toBe(false);
+    expect(shown()).toBe(false);
   });
 });
