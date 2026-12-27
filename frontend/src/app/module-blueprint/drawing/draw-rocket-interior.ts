@@ -32,8 +32,8 @@ import { DrawPixi } from "./draw-pixi";
 //
 // The hull is a throwaway Blueprint of real BlueprintItems drawn with the
 // same drawPixi the blueprint uses, through a private camera that tracks the
-// live one: that keeps the wall and window tiles joined, the ports' art, the
-// station — and the overlay/display treatment — identical to the blueprint's
+// live one: that keeps the wall and window tiles joined, the ports' art — and
+// the overlay/display treatment — identical to the blueprint's
 // own, with no special cases in BlueprintItem.
 export class DrawRocketInterior {
   // Under everything in the parent, by zIndex: the backdrop, then the hull.

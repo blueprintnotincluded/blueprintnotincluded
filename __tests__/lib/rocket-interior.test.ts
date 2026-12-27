@@ -336,7 +336,8 @@ describe('Rocket interior', function () {
       // Distinct scenery, so a per-frame renderer rebuilds.
       expect(rocketInteriorPlacementKey(placement)).to.equal('small:4,3:1,0;1,3');
       const scenery = buildRocketInteriorScenery(placement);
-      expect(scenery.blueprintItems).to.have.length(pieces.length);
+      // Every piece but the control station, which is never scenery.
+      expect(scenery.blueprintItems).to.have.length(pieces.length - 1);
       // The neighbouring wall above the hole no longer joins downward.
       const above = scenery.blueprintItems.find(
         i => i.id === 'RocketWallTile' && i.position.x === 1 && i.position.y === 1
@@ -384,7 +385,16 @@ describe('Rocket interior', function () {
       blueprint.importFromBni(capture);
       const placement = placeRocketInterior('small', blueprint);
       const scenery = buildRocketInteriorScenery(placement);
-      expect(scenery.blueprintItems).to.have.length(placement.layout.pieces.length);
+      // Every piece but the control station: the player can move it, so only the
+      // blueprint's own is drawn.
+      expect(scenery.blueprintItems).to.have.length(placement.layout.pieces.length - 1);
+      for (const module of ROCKET_INTERIOR_MODULES)
+        expect(
+          buildRocketInteriorScenery(
+            placeRocketInterior(module, new Blueprint())
+          ).blueprintItems.some(i => i.id === ROCKET_CONTROL_STATION_ID),
+          module
+        ).to.equal(false);
       // Windows draw as the plain Window Tile (edge-to-edge glass); the layout
       // itself still names the rocket window.
       expect(ROCKET_INTERIOR_ART.RocketEnvelopeWindowTile).to.equal('GlassTile');
