@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { isLegacyArchiveUser } from './legacy-archive';
 import { UserModel } from './models/user';
 import { WorkOSService } from './services/workos-service';
 import { apiError } from './utils/apiError';
@@ -53,6 +54,12 @@ async function resolveLocalUser(workosUser: {
 
   if (!localUser) {
     localUser = await UserModel.model.findOne({ email: workosUser.email });
+
+    // Nobody owns the archive's address, so an identity that has it is not the
+    // archive's: linking it would hand over every imported blueprint.
+    if (localUser && isLegacyArchiveUser(localUser._id)) {
+      throw new Error('the legacy archive account cannot be signed in to');
+    }
 
     if (localUser) {
       // Migrate existing legacy user

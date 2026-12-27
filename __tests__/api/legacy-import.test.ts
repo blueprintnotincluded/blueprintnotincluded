@@ -5,17 +5,24 @@ import {
   Candidate,
   cleanLegacyData,
   loadGameDatabase,
-  nameKey,
   parseLegacyLine,
   printableName,
   sameFile,
   planLegacyImport,
   readSiteState,
   prepareLegacyRecord,
+  undoLegacyImport,
+  writeLegacyBlueprint,
   LegacyRecord,
 } from '../../app/api/batch/legacy-import';
 import { buildLookups } from '../../app/api/batch/derive-blueprint-metadata';
+import { LEGACY_ARCHIVE_USER, ensureLegacyArchiveUser } from '../../app/api/legacy-archive';
 import { BlueprintModel } from '../../app/api/models/blueprint';
+import { BlueprintBookmarkModel } from '../../app/api/models/blueprint-bookmark';
+import { BlueprintSearchModel } from '../../app/api/models/blueprint-search';
+import { BlueprintVersionModel } from '../../app/api/models/blueprint-version';
+import { UserModel } from '../../app/api/models/user';
+import { WorkOSService } from '../../app/api/services/workos-service';
 import { clusterKeyOfData, upsertSearchRow } from '../../app/api/services/search-index-service';
 import { TestSetup, TestDbHelper } from '../setup/testSetup';
 
@@ -40,7 +47,7 @@ function record(overrides: Partial<LegacyRecord> = {}): LegacyRecord {
     modifiedAt: new Date('2020-01-01T00:00:00Z'),
     deleted: false,
     data: { blueprintItems: items() },
-    thumbnailBytes: 0,
+    thumbnail: null,
     ...overrides,
   };
 }
@@ -81,7 +88,7 @@ describe('legacy import', () => {
       expect(parsed.createdAt?.toISOString()).to.equal('2019-11-30T12:50:15.219Z');
       expect(parsed.modifiedAt?.getTime()).to.equal(1575119074315);
       expect(parsed.deleted).to.equal(true);
-      expect(parsed.thumbnailBytes).to.equal(26);
+      expect(parsed.thumbnail).to.equal('data:image/png;base64,AAAA');
     });
 
     it('reads a document from before the deleted flag as not deleted', () => {
@@ -251,7 +258,7 @@ describe('legacy import', () => {
       notesConverted: 0,
       ...overrides,
     });
-    const emptySite = { clusterKeys: new Set<string>(), nameKeys: new Set<string>() };
+    const emptySite = { clusterKeys: new Set<string>() };
 
     it('keeps the earliest upload of the same content', () => {
       const first = candidate({ id: 'b', createdAt: new Date('2020-01-01T00:00:00Z') });
@@ -269,36 +276,12 @@ describe('legacy import', () => {
       expect(plan.imports).to.have.length(2);
     });
 
-    it('skips content the site already has, before the name is looked at', () => {
-      const plan = planLegacyImport([candidate({})], {
+    it('skips content the site already has', () => {
+      const plan = planLegacyImport([candidate({}), candidate({ id: 'b', clusterKey: 'k2' })], {
         clusterKeys: new Set(['k1']),
-        nameKeys: new Set(['hatch ranch']),
       });
       expect(plan.skipped.map(entry => entry.reason)).to.deep.equal(['content-on-site']);
-    });
-
-    it('skips a name the site already has, whatever its case and punctuation', () => {
-      const plan = planLegacyImport([candidate({ name: 'Hatch-Ranch!' })], {
-        clusterKeys: new Set(),
-        nameKeys: new Set([nameKey('hatch ranch')]),
-      });
-      expect(plan.skipped.map(entry => entry.reason)).to.deep.equal(['name-on-site']);
-    });
-
-    it('does not let a copy the site already has stand in for the original', () => {
-      // The earliest upload is skipped for its name; the later copy of the
-      // same content is then the one imported, not lost with it.
-      const first = candidate({
-        id: 'b',
-        name: 'SPOM',
-        createdAt: new Date('2020-01-01T00:00:00Z'),
-      });
-      const later = candidate({ id: 'a', name: 'Oxygen for forty' });
-      const plan = planLegacyImport([first, later], {
-        clusterKeys: new Set(),
-        nameKeys: new Set(['spom']),
-      });
-      expect(plan.imports).to.deep.equal([later]);
+      expect(plan.imports.map(entry => entry.id)).to.deep.equal(['b']);
     });
   });
 
@@ -315,7 +298,7 @@ describe('legacy import', () => {
       await TestSetup.afterEach();
     });
 
-    it('finds a published blueprint by content, name and id, and not a draft with a stale row', async function () {
+    it('finds a published blueprint by content and id, and not a draft with a stale row', async function () {
       const owner = testData.users.user1._id;
       const live = await TestDbHelper.createTestBlueprint(owner, {
         name: 'Oxygen Room',
@@ -344,14 +327,136 @@ describe('legacy import', () => {
       const draftKey = clusterKeyOfData({ blueprintItems: items().slice(0, 9) });
       expect(draftKey).to.be.a('string');
       expect(site.clusterKeys.has(draftKey!)).to.equal(false);
-      expect(site.nameKeys.has(nameKey('oxygen room'))).to.equal(true);
-      expect(site.nameKeys.has(nameKey('Quiet draft'))).to.equal(false);
       expect([...site.idsOnSite].sort()).to.deep.equal(
         [String(live._id), String(draft._id)].sort()
       );
 
       const plan = planLegacyImport([same.candidate], site);
       expect(plan.skipped.map(entry => entry.reason)).to.deep.equal(['content-on-site']);
+    });
+  });
+
+  describe('the import itself', function () {
+    let testData: any;
+
+    beforeEach(async function () {
+      this.timeout(10000);
+      testData = await TestSetup.beforeEach();
+    });
+
+    afterEach(async function () {
+      this.timeout(5000);
+      sinon.restore();
+      await TestSetup.afterEach();
+    });
+
+    async function importOne(overrides: Partial<LegacyRecord> = {}) {
+      const source = record({ modifiedAt: new Date('2020-02-01T00:00:00Z'), ...overrides });
+      const prepared = prepareLegacyRecord(source, categoryLookup);
+      if (prepared.skip != null) throw new Error('expected a candidate');
+      await writeLegacyBlueprint(source, prepared.candidate, prepared.cleaned.data);
+      return source;
+    }
+
+    it('publishes a blueprint under its own id and dates, owned by the archive', async () => {
+      await ensureLegacyArchiveUser();
+      const source = await importOne();
+
+      const stored = await BlueprintModel.model.findById(source.id).lean();
+      expect(String(stored!.owner)).to.equal(LEGACY_ARCHIVE_USER._id.toString());
+      expect(stored!.isPublished).to.equal(true);
+      expect(stored!.createdAt).to.deep.equal(source.createdAt);
+      expect(stored!.modifiedAt).to.deep.equal(source.modifiedAt);
+      expect(JSON.stringify(stored)).to.not.include(source.owner);
+      const versions = await BlueprintVersionModel.model.find({ blueprintId: source.id }).lean();
+      expect(versions.map(version => String(version._id))).to.deep.equal([
+        String(stored!.currentVersionId),
+      ]);
+
+      const details = await TestSetup.request().get(`/api/blueprints/${source.id}`);
+      expect(details.status).to.equal(200);
+      const site = await readSiteState([source.id]);
+      expect(site.idsOnSite.has(source.id)).to.equal(true);
+      expect(site.clusterKeys.has(clusterKeyOfData(stored!.data)!)).to.equal(true);
+    });
+
+    it('replaces what an interrupted write left behind', async () => {
+      await ensureLegacyArchiveUser();
+      const save = sinon.stub(BlueprintModel.model.prototype, 'save').rejects(new Error('cut off'));
+      let error: unknown;
+      await importOne().catch(err => (error = err));
+      expect(error).to.be.instanceOf(Error);
+      save.restore();
+      const { id } = await importOne();
+      expect(await BlueprintVersionModel.model.countDocuments({ blueprintId: id })).to.equal(1);
+    });
+
+    it('explains the account on its profile, and can be run again', async () => {
+      await ensureLegacyArchiveUser();
+      await ensureLegacyArchiveUser();
+      const profile = await TestSetup.request().get(
+        `/api/users/${LEGACY_ARCHIVE_USER.username}/profile`
+      );
+      expect(profile.status).to.equal(200);
+      expect(profile.body.bio).to.equal(LEGACY_ARCHIVE_USER.bio);
+      expect(profile.body.memberSince).to.equal('2019-11-01T12:00:00.000Z');
+    });
+
+    it('stops when someone else has the username', async () => {
+      await UserModel.model.updateOne(
+        { _id: testData.users.user1._id },
+        { $set: { username: LEGACY_ARCHIVE_USER.username } }
+      );
+      let error: unknown;
+      await ensureLegacyArchiveUser().catch(err => (error = err));
+      expect(String(error)).to.include('already holds');
+    });
+
+    it('gives no session to an identity with the archive address', async () => {
+      await ensureLegacyArchiveUser();
+      sinon.stub(WorkOSService, 'authenticateWithPassword').resolves({
+        user: { id: 'user_thief', email: LEGACY_ARCHIVE_USER.email, emailVerified: true },
+      } as any);
+      sinon.stub(console, 'error');
+      const response = await TestSetup.request()
+        .post('/api/auth/login')
+        .send({ email: LEGACY_ARCHIVE_USER.email, password: 'anything' });
+      expect(response.status).to.equal(401);
+      expect(response.body.token).to.equal(undefined);
+      const account = await UserModel.model.findById(LEGACY_ARCHIVE_USER._id).lean();
+      expect(account!.workosUserId ?? null).to.equal(null);
+    });
+
+    it('undoes the import, and nothing else', async () => {
+      await ensureLegacyArchiveUser();
+      const { id } = await importOne();
+      const others = await BlueprintModel.model.countDocuments({
+        owner: { $ne: LEGACY_ARCHIVE_USER._id },
+      });
+
+      expect((await undoLegacyImport(false)).undone).to.equal(false);
+      expect(await BlueprintModel.model.countDocuments({ _id: id })).to.equal(1);
+
+      const report = await undoLegacyImport(true);
+      expect(report).to.include({ blueprints: 1, undone: true });
+      expect(await BlueprintModel.model.countDocuments({})).to.equal(others);
+      expect(await BlueprintVersionModel.model.countDocuments({ blueprintId: id })).to.equal(0);
+      expect(await BlueprintSearchModel.model.countDocuments({ blueprintId: id })).to.equal(0);
+      expect(await UserModel.model.findById(LEGACY_ARCHIVE_USER._id)).to.equal(null);
+    });
+
+    it('refuses to undo once someone has used an imported blueprint', async () => {
+      await ensureLegacyArchiveUser();
+      const { id } = await importOne();
+      await BlueprintBookmarkModel.model.create({
+        blueprintId: id,
+        userId: testData.users.user1._id,
+        createdAt: new Date(),
+      });
+      const report = await undoLegacyImport(true);
+      expect(report.undone).to.equal(false);
+      expect(report.engagement.bookmarks).to.equal(1);
+      expect(await BlueprintModel.model.countDocuments({ _id: id })).to.equal(1);
     });
   });
 });

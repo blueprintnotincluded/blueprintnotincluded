@@ -4,13 +4,21 @@
 // owner was.
 //
 // Usage:
-//   ts-node app/api/batch/legacy-import.ts --file <path> --dry-run [--out <report.json>]
+//   npm run legacy-import:dry-run -- --file <path> [--out <report.json>]
+//   npm run legacy-import -- --file <path> --confirm [--out <report.json>]
+//   npm run legacy-import:undo [-- --confirm]
 //
-// ONLY THE DRY RUN EXISTS. It reads every document the way the import will
-// (the save path's own clean-up and derivations, then a real load), decides
-// what would be imported, and writes nothing. The write is the next step and
-// is refused until it is built, so a run without --dry-run cannot be mistaken
-// for an import.
+// The dry run reads every document the way the import does (the save path's
+// own clean-up and derivations, then a real load), decides what would be
+// imported, and writes nothing. The import makes the same decisions against
+// the connected database, prints the same report, then writes. It can be
+// rerun: a blueprint already imported is skipped by its id, and a document is
+// written after everything that hangs off it, so an interrupted one is redone.
+//
+// Everything goes to one account (../legacy-archive.ts), published, under its
+// original id and dates. Nothing records who owned it on the old site, and
+// likes are dropped. The undo deletes what that account owns, and the account;
+// it refuses once people have commented on, rated, bookmarked or forked any of it.
 //
 // What a document goes through, in order; the first rule it fails is its
 // reason in the report:
@@ -24,13 +32,16 @@
 //   too-small        fewer than MIN_BUILDINGS buildings once cleaned
 //   too-plain        fewer than MIN_BUILDING_TYPES kinds of building
 //   content-on-site  a published blueprint here has the same content
-//   name-on-site     a published blueprint here has the same name
 //   copy-in-backup   the same content is in the backup under an earlier date
 //
 // Cleaning is what a save does (positions past the old bounds, exact
 // duplicates on a cell) plus two things only an old document needs: `Info`
 // annotations become world notes, as the 2026-07-30 migration did for stored
 // documents, and buildings the game database no longer has are removed.
+//
+// A name the site already has is no reason to leave a blueprint out: on a copy
+// of production that rule cost about 400 distinct builds called "SPOM" or
+// "Power Room".
 //
 // The site comparison reads whatever database DB_URI names, so the numbers
 // that matter come from a run against a copy of production.
@@ -54,19 +65,31 @@ import {
   SpriteInfo,
   SpriteModifier,
   Vector2,
+  computeHotScore,
   currentPrefabId,
   deriveCategory,
   infoBuildingToWorldNote,
   validateBlueprintName,
 } from '../../../lib/index';
-import { BlueprintModel } from '../models/blueprint';
+import { registerModels } from '../db';
+import { LEGACY_ARCHIVE_USER, ensureLegacyArchiveUser } from '../legacy-archive';
+import { BlueprintModel, thumbnailTypeOf } from '../models/blueprint';
+import { BlueprintBookmarkModel } from '../models/blueprint-bookmark';
+import { BlueprintRatingModel } from '../models/blueprint-rating';
 import { BlueprintSearchModel } from '../models/blueprint-search';
+import { BlueprintVersionModel } from '../models/blueprint-version';
+import { CommentModel } from '../models/comment';
+import { FollowModel } from '../models/follow';
+import { PreviewImageModel } from '../models/preview-image';
+import { UserModel } from '../models/user';
 import { BatchUtils } from './batch-utils';
 import { buildLookups } from './derive-blueprint-metadata';
 import { dropDuplicateBuildings } from '../services/duplicate-buildings-service';
 import { deriveDlcs } from '../services/dlc-derivation-service';
+import { detectLanguage } from '../services/language-detection-service';
+import { deriveMods } from '../services/mod-derivation-service';
 import { deriveRooms } from '../services/room-derivation-service';
-import { clusterKeyOfData } from '../services/search-index-service';
+import { clusterKeyOfData, upsertSearchRow } from '../services/search-index-service';
 
 dotenv.config();
 
@@ -86,7 +109,6 @@ export type SkipReason =
   | 'too-small'
   | 'too-plain'
   | 'content-on-site'
-  | 'name-on-site'
   | 'copy-in-backup';
 
 export interface LegacyRecord {
@@ -97,7 +119,7 @@ export interface LegacyRecord {
   modifiedAt: Date | null;
   deleted: boolean;
   data: unknown;
-  thumbnailBytes: number;
+  thumbnail: string | null;
 }
 
 // mongoexport writes ids as {"$oid": ...} and dates as {"$date": ...}, the
@@ -129,7 +151,7 @@ export function parseLegacyLine(line: string): LegacyRecord {
     // Documents from before the old site had the flag carry no field at all.
     deleted: doc.deleted === true,
     data: doc.data,
-    thumbnailBytes: typeof doc.thumbnail === 'string' ? doc.thumbnail.length : 0,
+    thumbnail: typeof doc.thumbnail === 'string' ? doc.thumbnail : null,
   };
 }
 
@@ -282,9 +304,8 @@ export function prepareLegacyRecord(
 }
 
 export interface SiteState {
-  // Cluster keys and name keys of the published blueprints.
+  // Cluster keys of the published blueprints.
   clusterKeys: Set<string>;
-  nameKeys: Set<string>;
 }
 
 export interface Plan {
@@ -303,8 +324,6 @@ export function planLegacyImport(candidates: Candidate[], site: SiteState): Plan
   for (const candidate of candidates) {
     if (candidate.clusterKey != null && site.clusterKeys.has(candidate.clusterKey))
       skipped.push({ candidate, reason: 'content-on-site' });
-    else if (site.nameKeys.has(nameKey(candidate.name)))
-      skipped.push({ candidate, reason: 'name-on-site' });
     else survivors.push(candidate);
   }
 
@@ -393,19 +412,14 @@ const SAMPLE = 12;
 /** What the site holds: read from the connected database, models initialised. */
 export async function readSiteState(
   ids: string[]
-): Promise<SiteState & { idsOnSite: Set<string> }> {
+): Promise<SiteState & { idsOnSite: Set<string>; published: number }> {
   const published = { deletedAt: null, isPublished: { $in: [true, null] } };
 
-  // What is published is read from `blueprints`, for names and content
-  // alike: a search row's own status is patched after the fact and can be
+  // What is published is read from `blueprints`: a search row's own status is patched after the fact and can be
   // stale, and a row left "published" for a draft must not keep a blueprint out.
-  const nameKeys = new Set<string>();
   const publishedIds = new Set<string>();
-  const names = BlueprintModel.model.find(published).select('name').lean().cursor();
-  for await (const doc of names) {
-    publishedIds.add(String(doc._id));
-    if (typeof doc.name === 'string') nameKeys.add(nameKey(doc.name));
-  }
+  const live = BlueprintModel.model.find(published).select('_id').lean().cursor();
+  for await (const doc of live) publishedIds.add(String(doc._id));
 
   const clusterKeys = new Set<string>();
   const rows = BlueprintSearchModel.model
@@ -427,10 +441,112 @@ export async function readSiteState(
       .lean();
     for (const doc of found) idsOnSite.add(String(doc._id));
   }
-  return { clusterKeys, nameKeys, idsOnSite };
+  return { clusterKeys, idsOnSite, published: publishedIds.size };
 }
 
-async function run(file: string, out: string | null) {
+/** The original dates; an id carries the time it was made when a date is missing. */
+export function legacyDates(record: LegacyRecord): { createdAt: Date; modifiedAt: Date } {
+  const createdAt = record.createdAt ?? new mongoose.Types.ObjectId(record.id).getTimestamp();
+  return { createdAt, modifiedAt: record.modifiedAt ?? createdAt };
+}
+
+/**
+ * Write one candidate as a save would, published and owned by the archive. The
+ * blueprint itself goes last: it is what a rerun looks for, so whatever an
+ * interruption leaves behind is replaced. No lifecycle event: nobody created
+ * or published it today.
+ */
+export async function writeLegacyBlueprint(
+  record: LegacyRecord,
+  candidate: Candidate,
+  data: MdbBlueprint
+): Promise<void> {
+  const _id = new mongoose.Types.ObjectId(record.id);
+  const { createdAt, modifiedAt } = legacyDates(record);
+  const thumbnail = record.thumbnail ?? 'svg_nothing';
+  const mods = deriveMods(data);
+
+  await BlueprintVersionModel.model.deleteMany({ blueprintId: _id });
+  const version = new BlueprintVersionModel.model({ blueprintId: _id, data, thumbnail, createdAt });
+
+  const blueprint = new BlueprintModel.model({
+    _id,
+    owner: LEGACY_ARCHIVE_USER._id,
+    name: candidate.name,
+    data,
+    thumbnail,
+    thumbnailType: thumbnailTypeOf(thumbnail),
+    createdAt,
+    modifiedAt,
+    deletedAt: null,
+    isPublished: true,
+    currentVersionId: version._id,
+    category: candidate.category,
+    requiredDlcs: candidate.requiredDlcs,
+    rooms: candidate.rooms,
+    mods,
+    modded: mods.length > 0,
+    sourceLang: detectLanguage(candidate.name).lang,
+    // From the original date, so the import does not fill Trending.
+    hotScore: computeHotScore({ ratingCount: 0, ratingAverage: 0, downloadCount: 0, createdAt }),
+  });
+  await blueprint.validate();
+  await version.save();
+  await upsertSearchRow(blueprint);
+  await blueprint.save();
+}
+
+export interface UndoReport {
+  blueprints: number;
+  // What other people have added since. Any of it stops the undo.
+  engagement: Record<string, number>;
+  undone: boolean;
+}
+
+/** Delete everything the archive account owns, and the account. */
+export async function undoLegacyImport(confirm: boolean): Promise<UndoReport> {
+  const owner = LEGACY_ARCHIVE_USER._id;
+  const ids = (await BlueprintModel.model.find({ owner }).select('_id').lean()).map(doc => doc._id);
+  const ofThese = { blueprintId: { $in: ids } };
+  const engagement = {
+    comments: await CommentModel.model.countDocuments(ofThese),
+    ratings: await BlueprintRatingModel.model.countDocuments(ofThese),
+    bookmarks: await BlueprintBookmarkModel.model.countDocuments(ofThese),
+    forks: await BlueprintModel.model.countDocuments({ 'forkedFrom.blueprintId': { $in: ids } }),
+    followers: await FollowModel.model.countDocuments({ followeeId: owner }),
+  };
+  const engaged = Object.values(engagement).some(count => count > 0);
+  if (!confirm || engaged) return { blueprints: ids.length, engagement, undone: false };
+
+  // The blueprints after what hangs off them, so an interrupted undo still
+  // finds them; the account last.
+  await PreviewImageModel.model.deleteMany(ofThese);
+  await BlueprintSearchModel.model.deleteMany(ofThese);
+  await BlueprintVersionModel.model.deleteMany(ofThese);
+  await BlueprintModel.model.deleteMany({ owner });
+  await UserModel.model.deleteOne({ _id: owner });
+  return { blueprints: ids.length, engagement, undone: true };
+}
+
+async function runUndo(confirm: boolean) {
+  const mongoUri = process.env.DB_URI;
+  if (!mongoUri) throw new Error('DB_URI not set in environment');
+  await mongoose.connect(mongoUri);
+  registerModels();
+  const report = await undoLegacyImport(confirm);
+  await mongoose.disconnect();
+
+  const added = Object.entries(report.engagement).map(([what, count]) => `${count} ${what}`);
+  console.log(`Site: ${mongoUri.replace(/\/\/[^@/]*@/, '//')}`);
+  console.log(`Imported blueprints: ${report.blueprints}. Added by others: ${added.join(', ')}`);
+  if (report.undone) console.log('Deleted, with the archive account.');
+  else if (confirm) {
+    console.error('Nothing deleted: people have used these blueprints.');
+    process.exitCode = 1;
+  } else console.log('Nothing deleted. Pass --confirm to delete them and the archive account.');
+}
+
+async function run(file: string, out: string | null, write: boolean) {
   const dbPath = path.resolve(__dirname, '../../../assets/database/database-2024.json');
   loadGameDatabase(dbPath);
   const { categoryLookup } = buildLookups(dbPath);
@@ -454,10 +570,11 @@ async function run(file: string, out: string | null) {
   }
 
   await mongoose.connect(mongoUri);
-  BlueprintModel.init();
-  BlueprintSearchModel.init();
+  registerModels();
+  // Before the long part, so an account that cannot be made stops the run early.
+  if (write) await ensureLegacyArchiveUser();
   const site = await readSiteState(ids);
-  await mongoose.disconnect();
+  if (!write) await mongoose.disconnect();
 
   const reasons = new Map<SkipReason, number>();
   const samples = new Map<SkipReason, string[]>();
@@ -498,7 +615,7 @@ async function run(file: string, out: string | null) {
         continue;
       }
       documents++;
-      thumbnailBytes += record.thumbnailBytes;
+      thumbnailBytes += record.thumbnail?.length ?? 0;
 
       if (!record.deleted && site.idsOnSite.has(record.id)) {
         skip(record, 'id-on-site');
@@ -526,15 +643,15 @@ async function run(file: string, out: string | null) {
   for (const candidate of plan.imports) decisions.push({ ...candidate, import: true });
 
   const imports = plan.imports;
-  console.log(`Legacy import, dry run: ${file}`);
+  console.log(`Legacy import${write ? '' : ', dry run'}: ${file}`);
   console.log(
-    `Site (${mongoUri.replace(/\/\/[^@/]*@/, '//')}): ${site.nameKeys.size} published names, ${site.clusterKeys.size} content keys`
+    `Site (${mongoUri.replace(/\/\/[^@/]*@/, '//')}): ${site.published} published blueprints, ${site.clusterKeys.size} content keys`
   );
   console.log(
     `Documents: ${documents}${unreadable > 0 ? ` (+${unreadable} unreadable lines)` : ''}, thumbnails ${(thumbnailBytes / 1e6).toFixed(0)} MB`
   );
   console.log(
-    `Would import: ${imports.length} from ${new Set(imports.map(c => c.owner)).size} owners`
+    `${write ? 'To import' : 'Would import'}: ${imports.length} from ${new Set(imports.map(c => c.owner)).size} owners`
   );
 
   console.log('\nSkipped:');
@@ -547,7 +664,6 @@ async function run(file: string, out: string | null) {
     'too-small',
     'too-plain',
     'content-on-site',
-    'name-on-site',
     'copy-in-backup',
   ];
   for (const reason of order) {
@@ -611,28 +727,67 @@ async function run(file: string, out: string | null) {
     fs.writeFileSync(out, JSON.stringify(decisions, null, 1));
     console.log(`\nEvery decision: ${out} (${decisions.length} documents)`);
   }
+
+  if (!write) return;
+
+  // The documents were not kept: the file is read again for the ones to write.
+  const chosen = new Map(imports.map(candidate => [candidate.id, candidate]));
+  const failures: string[] = [];
+  let written = 0;
+  console.log(`\nWriting ${chosen.size} blueprints to ${LEGACY_ARCHIVE_USER.username}`);
+  for await (const line of lines()) {
+    if (line.trim() === '') continue;
+    let record: LegacyRecord;
+    try {
+      record = parseLegacyLine(line);
+    } catch {
+      continue;
+    }
+    const candidate = chosen.get(record.id);
+    if (candidate == null) continue;
+    chosen.delete(record.id);
+    try {
+      await writeLegacyBlueprint(record, candidate, cleanLegacyData(record.data).data);
+      written++;
+      if (written % 250 === 0) console.log(`  ${written}`);
+    } catch (error) {
+      failures.push(`${record.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  await mongoose.disconnect();
+  console.log(`Imported: ${written}`);
+  if (failures.length > 0) {
+    console.error(`Failed: ${failures.length} (a rerun tries them again)`);
+    for (const failure of failures.slice(0, SAMPLE)) console.error(`  ${failure}`);
+    process.exitCode = 1;
+  }
 }
 
 // Only when run as a script: the pure pieces are imported by the tests.
 if (require.main === module) {
-  const file = argValue(process.argv, '--file');
-  if (file == null) {
-    console.error('Usage: legacy-import --file <backup.json> --dry-run [--out <report.json>]');
+  const fail = (message: string): never => {
+    console.error(message);
     process.exit(1);
-  }
-  if (!process.argv.includes('--dry-run')) {
-    console.error(
-      'legacy-import only has a dry run so far: pass --dry-run. The import itself is not built.'
-    );
-    process.exit(1);
-  }
-  const out = argValue(process.argv, '--out');
-  if (out != null && sameFile(file, out)) {
-    console.error('--out names the backup itself: the report would replace it.');
-    process.exit(1);
-  }
-  run(file, out).catch(err => {
+  };
+  const has = (flag: string) => process.argv.includes(flag);
+  const crash = (err: unknown) => {
     console.error(err);
     process.exit(1);
-  });
+  };
+
+  if (has('--undo')) {
+    runUndo(has('--confirm')).catch(crash);
+  } else {
+    const file =
+      argValue(process.argv, '--file') ??
+      fail(
+        'Usage: legacy-import --file <backup.json> (--dry-run | --confirm) [--out <report.json>]'
+      );
+    if (has('--dry-run') === has('--confirm'))
+      fail('Pass --dry-run to see what would be imported, or --confirm to import it.');
+    const out = argValue(process.argv, '--out');
+    if (out != null && sameFile(file, out))
+      fail('--out names the backup itself: the report would replace it.');
+    run(file, out, has('--confirm')).catch(crash);
+  }
 }
