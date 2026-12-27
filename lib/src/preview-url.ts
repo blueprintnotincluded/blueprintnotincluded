@@ -22,7 +22,8 @@
 // frame scaled down. The hero and the Open Graph image are unchanged, but all
 // three variants of a blueprint share one version.
 // 8: Planning Tool shapes are drawn.
-export const PREVIEW_RENDER_VERSION = 8;
+// 9: a rocket background no longer draws a control station of its own.
+export const PREVIEW_RENDER_VERSION = 9;
 
 export type PreviewImageVariant = 'card.webp' | 'hero.webp' | 'og.png';
 
