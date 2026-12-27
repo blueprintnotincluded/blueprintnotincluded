@@ -4,9 +4,11 @@ import {
   provideHttpClient,
   withInterceptorsFromDi,
 } from "@angular/common/http";
+import { By } from "@angular/platform-browser";
 import { RouterTestingModule } from "@angular/router/testing";
 
 import { DialogExportImagesComponent } from "./dialog-export-images.component";
+import { Overlay } from "../../../../../../../lib/index";
 import { AuthenticationService } from "src/app/module-blueprint/services/authentification-service";
 
 describe("DialogExportImagesComponent", () => {
@@ -41,5 +43,39 @@ describe("DialogExportImagesComponent", () => {
       "label[for=exportGridLines]",
     );
     expect(label?.textContent.trim()).toBe("Export with grid lines");
+  });
+
+  it("gives every overlay a checkbox and its own copy and download", () => {
+    const copied = vi.fn();
+    const saved = vi.fn();
+    component.copyImage.subscribe(copied);
+    component.saveImage.subscribe(saved);
+    component.exportOptions.gridLines = true;
+    component.exportOptions.selectedOverlays = [Overlay.Base];
+
+    const rows = fixture.debugElement.queryAll(By.css(".overlay-row"));
+    expect(rows.map((row) => row.nativeElement.textContent.trim())).toEqual([
+      "Buildings",
+      "Power",
+      "Plumbing",
+      "Ventilation",
+      "Automation",
+      "Shipment",
+    ]);
+    const power = rows[1];
+    expect(power.query(By.css("p-checkbox"))).not.toBeNull();
+    const [copy, download] = power.queryAll(By.css("p-button"));
+    copy.triggerEventHandler("onClick");
+    download.triggerEventHandler("onClick");
+
+    // Only the overlay of the row, with the options of the dialog, and
+    // without touching what is checked for the zip.
+    const expected = {
+      ...component.exportOptions,
+      selectedOverlays: [Overlay.Power],
+    };
+    expect(copied).toHaveBeenCalledExactlyOnceWith(expected);
+    expect(saved).toHaveBeenCalledExactlyOnceWith(expected);
+    expect(component.exportOptions.selectedOverlays).toEqual([Overlay.Base]);
   });
 });

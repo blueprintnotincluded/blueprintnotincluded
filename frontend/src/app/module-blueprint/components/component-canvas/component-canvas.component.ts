@@ -1210,14 +1210,18 @@ export class ComponentCanvasComponent
   }
 
   private downloadZip(zip: JSZip, filename: string) {
-    zip.generateAsync({ type: "blob" }).then(function (blob) {
-      const a = document.createElement("a");
-      document.body.append(a);
-      a.download = filename;
-      a.href = URL.createObjectURL(blob);
-      a.click();
-      a.remove();
-    });
+    return zip
+      .generateAsync({ type: "blob" })
+      .then((blob) => this.downloadBlob(blob, filename));
+  }
+
+  private downloadBlob(blob: Blob, filename: string) {
+    const a = document.createElement("a");
+    document.body.append(a);
+    a.download = filename;
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    a.remove();
   }
 
   updateThumbnail() {
@@ -1339,7 +1343,34 @@ export class ComponentCanvasComponent
     });
   }
 
-  saveImages(exportOptions: ExportImageOptions) {
+  /** Downloads the selected overlays, in one zip. */
+  async saveImages(exportOptions: ExportImageOptions) {
+    const zip = new JSZip();
+    for (const { filename, blob } of await this.renderImages(exportOptions))
+      zip.file(filename, blob);
+    await this.downloadZip(zip, "export.zip");
+  }
+
+  /** Downloads the first selected overlay, as a png. */
+  async saveImage(exportOptions: ExportImageOptions) {
+    const [{ filename, blob }] = await this.renderImages(exportOptions);
+    this.downloadBlob(blob, filename);
+  }
+
+  /** Puts the first selected overlay on the clipboard, as a png. */
+  async copyImage(exportOptions: ExportImageOptions) {
+    if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write)
+      throw new Error("Clipboard API unavailable");
+
+    // Handed over while still pending: Safari only honours a write that starts
+    // inside the click.
+    const png = this.renderImages(exportOptions).then(([{ blob }]) => blob);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+  }
+
+  private async renderImages(
+    exportOptions: ExportImageOptions,
+  ): Promise<{ filename: string; blob: Blob }[]> {
     const clone = this.blueprint.clone();
     if (clone.blueprintItems.length == 0)
       throw new Error("No buildings to export");
@@ -1468,11 +1499,6 @@ export class ComponentCanvasComponent
       stableSortChildren(exportCamera.container);
     };
 
-    // Not the static zip of the other downloads: a second export can start
-    // while this one still waits for its images.
-    const zip = new JSZip();
-    let nbImages = 0;
-
     const renderOverlay = (overlay: Overlay) => {
       drawOverlay(overlay);
 
@@ -1485,13 +1511,16 @@ export class ComponentCanvasComponent
 
       this.drawPixi.pixiApp.renderer.render(exportCamera.container, rt, false);
 
-      this.drawPixi.pixiApp.renderer.extract.canvas(rt).toBlob((blob) => {
-        zip.file(
-          "export_" + DrawHelpers.overlayString[overlay] + ".png",
-          blob!,
-        );
-        if (++nbImages == overlays.length) this.downloadZip(zip, "export.zip");
-      });
+      const canvas = this.drawPixi.pixiApp.renderer.extract.canvas(rt);
+      const filename = "export_" + DrawHelpers.overlayString[overlay] + ".png";
+      return new Promise<{ filename: string; blob: Blob }>((resolve, reject) =>
+        // No blob when the image is too large for the browser.
+        canvas.toBlob((blob) =>
+          blob != null
+            ? resolve({ filename, blob })
+            : reject(new Error("Could not encode " + filename)),
+        ),
+      );
     };
 
     // An image is fetched the first time something draws it, and the port
@@ -1499,8 +1528,8 @@ export class ComponentCanvasComponent
     // overlay once so that all are asked for, then render when they are in.
     overlays.forEach(drawOverlay);
     const loading = waitForTextures(exportCamera.container);
-    if (loading == null) overlays.forEach(renderOverlay);
-    else loading.then(() => overlays.forEach(renderOverlay));
+    if (loading != null) await loading;
+    return Promise.all(overlays.map(renderOverlay));
   }
 
   drawAll() {

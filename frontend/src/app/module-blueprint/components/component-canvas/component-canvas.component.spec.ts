@@ -353,6 +353,7 @@ describe("ComponentCanvasComponent", () => {
       selectedOverlays: Overlay[],
       planningToolShapes: BniPlanShape[] = [],
       gridLines = false,
+      action: "saveImages" | "saveImage" | "copyImage" = "saveImages",
     ) => {
       let styledFor: Overlay | null = null;
       let drawnOn: Overlay = Overlay.None;
@@ -402,7 +403,7 @@ describe("ComponentCanvasComponent", () => {
         extract: { canvas: () => ({ toBlob: (cb: any) => blobs.push(cb) }) },
       };
 
-      component.saveImages({
+      return component[action]({
         selectedOverlays,
         pixelsPerTile: 32,
         gridLines,
@@ -459,15 +460,18 @@ describe("ComponentCanvasComponent", () => {
       expect(rendered.map((image) => image.contents)).toEqual([0, 1]);
     });
 
-    it("keeps the images of two exports apart", () => {
+    it("keeps the images of two exports apart", async () => {
       const download = vi
         .spyOn(component as any, "downloadZip")
         .mockImplementation(() => {});
-      exportOverlays([Overlay.Base, Overlay.Power]);
-      exportOverlays([Overlay.Liquid]);
+      const exports = [
+        exportOverlays([Overlay.Base, Overlay.Power]),
+        exportOverlays([Overlay.Liquid]),
+      ];
 
       // All encoded only once both exports have started.
       blobs.forEach((done) => done(new Blob(["png"])));
+      await Promise.all(exports);
 
       expect(
         download.mock.calls.map(([zip]: any[]) => Object.keys(zip.files)),
@@ -475,6 +479,46 @@ describe("ComponentCanvasComponent", () => {
         ["export_Buildings.png", "export_Power.png"],
         ["export_Plumbing.png"],
       ]);
+    });
+
+    it("downloads one overlay as a png, without a zip", async () => {
+      const download = vi
+        .spyOn(component as any, "downloadBlob")
+        .mockImplementation(() => {});
+      const saved = exportOverlays([Overlay.Power], [], false, "saveImage");
+      const png = new Blob(["png"]);
+      blobs[0](png);
+      await saved;
+
+      expect(download).toHaveBeenCalledExactlyOnceWith(png, "export_Power.png");
+    });
+
+    it("starts copying within the click, before the png is ready", async () => {
+      let item: any;
+      const write = vi.fn(async ([copied]: any[]) => {
+        item = copied;
+        await copied.data["image/png"];
+      });
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          constructor(public data: any) {}
+        },
+      );
+      vi.stubGlobal("navigator", { clipboard: { write } });
+      const copied = exportOverlays([Overlay.Power], [], false, "copyImage");
+      expect(write).toHaveBeenCalledOnce();
+
+      const png = new Blob(["png"]);
+      blobs[0](png);
+      await copied;
+      expect(await item.data["image/png"]).toBe(png);
+    });
+
+    it("reports an image the browser cannot encode", async () => {
+      const saved = exportOverlays([Overlay.Base], [], false, "saveImage");
+      blobs[0](null as any);
+      await expect(saved).rejects.toThrow("export_Buildings.png");
     });
 
     it("draws pipe contents into their own image only", () => {

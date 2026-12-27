@@ -20,6 +20,26 @@
   grid-area: three;
 }
 
+.overlay-row {
+  display: flex;
+  align-items: center;
+}
+
+.overlay-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.5em 1em 0.5em 0.5em;
+  cursor: pointer;
+}
+
+/* The icons are not all as wide: keeps the names aligned. */
+.overlay-label img {
+  width: 20px;
+  object-fit: contain;
+}
+
 .error-red {
   color: var(--p-red-500);
   margin-left: 0.5em;
