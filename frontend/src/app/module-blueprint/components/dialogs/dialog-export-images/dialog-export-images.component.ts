@@ -57,6 +57,7 @@ export class DialogExportImagesComponent implements OnInit {
           "x" +
           this.blueprintSize.y * this.exportOptions.pixelsPerTile;
   }
+  // One image, like the size in pixels above it, whatever goes in the zip.
   get finalSizeMb(): number {
     return this.blueprintSize == null
       ? 0
@@ -64,7 +65,6 @@ export class DialogExportImagesComponent implements OnInit {
           this.exportOptions.pixelsPerTile *
           this.blueprintSize.y *
           this.exportOptions.pixelsPerTile *
-          this.overlaysToExport.length *
           6.812002144607843e-7;
   }
 

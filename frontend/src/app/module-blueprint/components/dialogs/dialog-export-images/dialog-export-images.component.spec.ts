@@ -101,11 +101,13 @@ describe("DialogExportImagesComponent", () => {
 
     component.showDialog();
     expect(shown()).toEqual(all);
-    const fullSize = component.finalSizeMb;
+    const imageSize = component.finalSizeMb;
+    expect(imageSize).toBeGreaterThan(0);
 
     component.hideEmptyOverlays = true;
     expect(shown()).toEqual([Overlay.Base, Overlay.Power]);
-    expect(component.finalSizeMb).toBeCloseTo(fullSize / 3);
+    // The size of one image: it does not follow what goes in the zip.
+    expect(component.finalSizeMb).toBe(imageSize);
     component.downloadImages();
     expect(saved.mock.calls[0][0].selectedOverlays).toEqual([
       Overlay.Base,
