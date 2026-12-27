@@ -67,6 +67,27 @@ describe('Blueprint preview images', function () {
     await TestSetup.afterEach();
   });
 
+  // Rendering is off under NODE_ENV=test; this turns it on with a blank master.
+  const enableFakeRenderer = async () => {
+    const master = await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 4,
+        background: { r: 10, g: 200, b: 10, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+    PreviewImageService.setInstance(
+      new PreviewImageService({
+        cacheDir: tempCacheDir('preview-headers-'),
+        disabled: false,
+        renderMasterFn: async () => master,
+      })
+    );
+  };
+
   describe('GET /api/blueprints/:id/preview/:variant', function () {
     it('rejects malformed ids, unknown variants, and missing blueprints', async function () {
       expect(
@@ -97,12 +118,32 @@ describe('Blueprint preview images', function () {
       );
       expect(response.status).to.equal(200);
       expect(response.headers['content-type']).to.match(/image\/png/);
-      expect(response.headers['etag']).to.contain(blueprintId);
-      expect(response.headers['etag']).to.contain(`-v${PREVIEW_RENDER_VERSION}-`);
       expect(response.body.length).to.be.greaterThan(0);
     });
 
+    // The fallback stands in for a render that may work on the next request:
+    // cached like one, it would be kept for a year on a versioned url.
+    it('lets no cache keep the fallback in place of the render', async function () {
+      this.timeout(10000);
+      const url = `/api/blueprints/${blueprintId}/preview/card.webp?v=123`;
+      const fallback = await TestSetup.request().get(url);
+      expect(fallback.headers['content-type']).to.match(/image\/png/);
+      expect(fallback.headers['cache-control']).to.equal('public, max-age=300');
+
+      await enableFakeRenderer();
+      const revalidated = await TestSetup.request()
+        .get(url)
+        .set('If-None-Match', fallback.headers['etag'] ?? '');
+      expect(revalidated.status).to.equal(200);
+      expect(revalidated.headers['content-type']).to.match(/image\/webp/);
+      expect(revalidated.headers['cache-control']).to.equal('public, max-age=31536000, immutable');
+      expect(revalidated.headers['etag']).to.contain(`${blueprintId}-`);
+      expect(revalidated.headers['etag']).to.contain(`-v${PREVIEW_RENDER_VERSION}-`);
+    });
+
     it('serves 304 when the ETag matches', async function () {
+      this.timeout(10000);
+      await enableFakeRenderer();
       const first = await TestSetup.request().get(
         `/api/blueprints/${blueprintId}/preview/card.webp`
       );
@@ -130,6 +171,8 @@ describe('Blueprint preview images', function () {
     });
 
     it('marks versioned urls immutable and bare urls revalidatable', async function () {
+      this.timeout(10000);
+      await enableFakeRenderer();
       const versioned = await TestSetup.request().get(
         `/api/blueprints/${blueprintId}/preview/card.webp?v=123`
       );
