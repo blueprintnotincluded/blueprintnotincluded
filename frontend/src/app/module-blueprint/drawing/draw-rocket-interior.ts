@@ -17,8 +17,8 @@ import {
 import { DrawPixi } from "./draw-pixi";
 
 // The rocket-interior facade on a PIXI canvas: the landed backdrop (star
-// field, moon, vignette) and the habitat module's fixed interior, aligned on
-// the blueprint's control station, all drawn *under* the blueprint.
+// field, moon, vignette) and the habitat module's fixed interior, where
+// placeRocketInterior puts it, all drawn *under* the blueprint.
 //
 // Two containers, because the two halves want different parents in the live
 // editor: the backdrop goes under the grid lines (stage, index 0), the hull

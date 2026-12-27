@@ -116,12 +116,7 @@ function portMouthCells(layout: RocketInteriorLayout): RocketInteriorCell[] {
   const found = new Map<string, RocketInteriorCell>();
   for (const piece of layout.pieces) {
     if (!piece.id.endsWith('Port')) continue;
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const cell = { x: piece.x + dx, y: piece.y + dy };
       if (!taken.has(key(cell.x, cell.y))) found.set(key(cell.x, cell.y), cell);
     }
@@ -355,8 +350,8 @@ export function fitRocketInterior(
 }
 
 // The best drawn-hull placement of one given module, for an author who has
-// already picked it; null without a drawn hull (the caller falls back to the
-// station or the bounding box, as placeRocketInterior does).
+// already picked it; null without a drawn hull (the caller then tries
+// fitRocketInteriorAround).
 export function fitRocketInteriorModule(
   module: RocketInteriorModule,
   items: RocketInteriorAnchorItem[],
@@ -375,9 +370,11 @@ export function fitRocketInteriorModule(
 
 export interface RocketInteriorPlacementAround {
   origin: RocketInteriorCell;
-  // False when the module holds the build just as well somewhere else: the
-  // origin is then a guess for the author to check.
-  unique: boolean;
+  // The module holds the build just as well somewhere else: the origin is a
+  // guess for the author to check.
+  ambiguous: boolean;
+  // Some of the build is outside the rocket, walls included.
+  overflows: boolean;
 }
 
 // Where one given module holds what was built: the placement that leaves the
@@ -385,6 +382,10 @@ export interface RocketInteriorPlacementAround {
 // (or, without one station, to the middle of the build). The station alone is
 // only right while it stands where the game first put it; an author who moved
 // it up would see the hull go up with it and the rest end up under the floor.
+//
+// But the station keeps the hull while the build stays in the rocket and only a
+// few cells are on its walls: the player may have built in place of a wall, and
+// the hull must not move to take that in.
 //
 // Cells are whole footprints, and the dig commands of a capture, which are
 // room cells too. Pipes and wires run through walls and do not count. Null
@@ -411,9 +412,8 @@ export function fitRocketInteriorAround(
     max: { x: Math.max(...list.map(c => c.x)), y: Math.max(...list.map(c => c.y)) },
   });
   const built = extent([...cells.values()]);
-  const wanted =
-    rocketInteriorOriginFromStation(layout, blueprint.blueprintItems) ??
-    rocketInteriorOriginCentred(layout, built.min, built.max);
+  const fromStation = rocketInteriorOriginFromStation(layout, blueprint.blueprintItems);
+  const wanted = fromStation ?? rocketInteriorOriginCentred(layout, built.min, built.max);
 
   // How many cells each placement holds. Counted from the cells, not by trying
   // every placement across the build: one stray far away would make that slow.
@@ -427,6 +427,22 @@ export function fitRocketInteriorAround(
       else placement.count++;
     }
 
+  const rocketCells = new Set(
+    [...layout.room, ...layout.pieces, ...portMouthCells(layout)].map(c => key(c.x, c.y))
+  );
+  const overflows = (origin: RocketInteriorCell) =>
+    [...cells.values()].some(c => !rocketCells.has(key(c.x - origin.x, c.y - origin.y)));
+
+  if (fromStation != null) {
+    const count = held.get(key(fromStation.x, fromStation.y))?.count ?? 0;
+    if (cells.size - count <= limit && !overflows(fromStation))
+      return {
+        origin: fromStation,
+        ambiguous: [...held.values()].filter(p => p.count >= count).length > 1,
+        overflows: false,
+      };
+  }
+
   const most = Math.max(...[...held.values()].map(p => p.count));
   if (cells.size - most > limit) return null;
   const distance = ({ x, y }: RocketInteriorCell) =>
@@ -435,5 +451,5 @@ export function fitRocketInteriorAround(
     .filter(p => p.count === most)
     .map(p => p.origin)
     .sort((a, b) => distance(a) - distance(b) || a.x - b.x || a.y - b.y);
-  return { origin: best[0], unique: best.length === 1 };
+  return { origin: best[0], ambiguous: best.length > 1, overflows: overflows(best[0]) };
 }

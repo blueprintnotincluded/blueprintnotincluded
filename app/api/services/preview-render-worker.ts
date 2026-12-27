@@ -442,8 +442,8 @@ async function getBackdropTexture(pixi: PixiNodeUtil, baseDir: string, url: stri
 }
 
 // The rocket-interior facade, drawn before (so under) the blueprint: the
-// landed backdrop, then the habitat module's fixed interior aligned on the
-// blueprint's control station. Same geometry as the editor overlay
+// landed backdrop, then the habitat module's fixed interior where
+// placeRocketInterior puts it. Same geometry as the editor overlay
 // (lib/src/drawing/rocket-backdrop.ts) and the same building art as the
 // blueprint itself — the hull is a throwaway Blueprint of real BlueprintItems
 // drawn through drawPixi with its own camera. Both layers are composited into

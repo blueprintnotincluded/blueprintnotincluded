@@ -303,7 +303,7 @@ describe("BlueprintService", () => {
   });
 
   describe("an uncertain rocket position", () => {
-    let notices: number;
+    let notices: string[];
     const use = (...positions: [number, number][]) => {
       vi.spyOn(service.blueprint, "toMdbBlueprint").mockReturnValue(oneItem());
       (service.blueprint as any).blueprintItems = positions.map(([x, y]) => ({
@@ -313,18 +313,31 @@ describe("BlueprintService", () => {
     };
 
     beforeEach(() => {
-      notices = 0;
-      service.rocketPositionUncertain$.subscribe(() => notices++);
+      notices = [];
+      service.rocketPositionUncertain$.subscribe((doubt) =>
+        notices.push(doubt),
+      );
     });
 
     it("opens the arrows and says so, once while they are out", () => {
       use([0, 0]);
       service.setRocketInterior("medium");
       expect(service.rocketPositionOpen).toBe(true);
-      expect(notices).toBe(1);
+      expect(notices).toEqual(["ambiguous"]);
 
       service.setRocketInterior("medium");
-      expect(notices).toBe(1);
+      expect(notices).toEqual(["ambiguous"]);
+    });
+
+    it("says when part of the build is outside wherever the rocket goes", () => {
+      use(...Array.from({ length: 20 }, (_, i): [number, number] => [i, 0]));
+      vi.spyOn(service.blueprint, "getBoundingBox").mockReturnValue([
+        new Vector2(0, 0),
+        new Vector2(19, 0),
+      ]);
+      service.setRocketInterior("small");
+      expect(service.rocketPositionOpen).toBe(true);
+      expect(notices).toEqual(["overflows"]);
     });
 
     it("stays quiet when only one position holds the build", () => {
@@ -333,7 +346,7 @@ describe("BlueprintService", () => {
       service.setRocketInterior("small");
       expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 0, y: 0 });
       expect(service.rocketPositionOpen).toBe(false);
-      expect(notices).toBe(0);
+      expect(notices).toEqual([]);
     });
 
     it("stays quiet on an empty blueprint, and for a position it is given", () => {
@@ -341,7 +354,7 @@ describe("BlueprintService", () => {
       use([0, 0]);
       service.setRocketInterior("small", { x: 4, y: 3 });
       expect(service.rocketPositionOpen).toBe(false);
-      expect(notices).toBe(0);
+      expect(notices).toEqual([]);
     });
   });
 
@@ -360,6 +373,53 @@ describe("BlueprintService", () => {
       service.metadata = { rocketInterior: "small" };
       service.moveRocketInterior(-1, 0);
       expect(service.metadata.rocketInteriorOrigin).toEqual({ x: -1, y: 0 });
+    });
+
+    it("goes back to the automatic position, even one no build fits in", () => {
+      vi.spyOn(service.blueprint, "toMdbBlueprint").mockReturnValue(oneItem());
+      vi.spyOn(service.blueprint, "getBoundingBox").mockReturnValue([
+        new Vector2(0, 0),
+        new Vector2(19, 0),
+      ]);
+      (service.blueprint as any).blueprintItems = Array.from(
+        { length: 20 },
+        (_, x) => ({ id: "Ladder", position: { x, y: 0 } }),
+      );
+      service.setRocketInterior("small");
+      const automatic = service.metadata.rocketInteriorOrigin;
+      service.moveRocketInterior(3, 5);
+      expect(service.metadata.rocketInteriorOrigin).not.toEqual(automatic);
+
+      service.resetRocketPosition();
+      expect(service.metadata.rocketInteriorOrigin).toEqual(automatic);
+    });
+
+    it("counts as unsaved work until the save", () => {
+      edit();
+      service.resetUndoStates();
+      service.setRocketInterior("small", { x: 4, y: 3 });
+      expect(service.isDirty).toBe(false);
+      mockUnsavedWork.schedule.mockClear();
+
+      service.moveRocketInterior(1, 0);
+      expect(service.isDirty).toBe(true);
+      expect(mockUnsavedWork.schedule).toHaveBeenCalledTimes(1);
+
+      const response = new Subject<any>();
+      mockHttp.post.mockReturnValue(response);
+      service.saveBlueprint(false).subscribe();
+      service.moveRocketInterior(1, 0); // while the save is in flight
+      response.next({ id: "bp-9" });
+      expect(service.isDirty).toBe(true);
+      expect(mockUnsavedWork.discardIfOwned).not.toHaveBeenCalled();
+
+      mockHttp.post.mockReturnValue(of({ id: "bp-9" }));
+      service.saveBlueprint(true).subscribe();
+      expect(service.isDirty).toBe(false);
+      expect(mockUnsavedWork.discardIfOwned).toHaveBeenCalled();
+
+      service.resetRocketPosition();
+      expect(service.isDirty).toBe(true);
     });
 
     it("does nothing without a rocket, whose panel closes", () => {

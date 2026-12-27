@@ -430,15 +430,20 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   wherever the author put it (often rows above the floor), and there the station puts the
   hull in the wrong place. `BlueprintService.setRocketInterior` resolves the origin once when
   the module is picked — a drawn hull (`fitRocketInteriorModule`), else the placement that
-  holds what was built (`fitRocketInteriorAround`: fewest footprint and dig cells outside the
-  room, nearest to the station's answer, so a station moved up no longer takes the hull with it
-  and an unmoved one changes nothing), else the station, else the bounds — and `followStation` keeps an origin *the station gave* moving with the station
-  (undo included), so a capture behaves as it did when the station won outright. An *empty*
+  holds what was built (`fitRocketInteriorAround`), else the station, else the bounds — and
+  `followStation` keeps an origin *the station gave* moving with the station (undo included),
+  so a capture behaves as it did when the station won outright.
+  `fitRocketInteriorAround` leaves the fewest footprint and dig cells outside the room, and
+  takes the placement nearest to the station's among equals, so a station moved up no longer
+  takes the hull with it. The station's own placement is kept as long as the build stays in
+  the rocket with only a few cells on its walls: a wall the player replaced must not move the
+  hull. An *empty*
   blueprint has nothing to centre on, so the service centres the hull on the middle of the
   editor viewport (`viewportCentreCell`). The author can correct it: "Adjust position…" in the
   Rocket interior menu opens arrows (`RocketPositionPanelComponent`) that edit this field.
-  They open by themselves, with a notice, when the resolved origin is a guess (`unique` false,
-  or the station/bounds fallback).
+  They open by themselves, with a notice, when the resolved origin is a guess
+  (`RocketPositionDoubt`): the build fits in several places, or part of it is outside. A move
+  is not on the undo stack but counts as unsaved work (`isDirty`).
 - **Fitting stored blueprints** (`rocket-interior-fit.ts`) — `fitRocketInterior(items, digs)`
   says which habitat a blueprint was built in and where its hull sits, or null. Only a
   blueprint with a control station is considered (without one, any tile-walled 12×10 room

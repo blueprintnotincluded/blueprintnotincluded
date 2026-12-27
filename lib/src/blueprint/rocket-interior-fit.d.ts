@@ -22,7 +22,8 @@ export declare function fitRocketInterior(items: RocketInteriorAnchorItem[], dig
 export declare function fitRocketInteriorModule(module: RocketInteriorModule, items: RocketInteriorAnchorItem[], options?: RocketInteriorFitOptions): RocketInteriorCell | null;
 export interface RocketInteriorPlacementAround {
     origin: RocketInteriorCell;
-    unique: boolean;
+    ambiguous: boolean;
+    overflows: boolean;
 }
 export declare function fitRocketInteriorAround(module: RocketInteriorModule, blueprint: Blueprint): RocketInteriorPlacementAround | null;
 //# sourceMappingURL=rocket-interior-fit.d.ts.map
