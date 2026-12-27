@@ -7,11 +7,17 @@ import {
   loadGameDatabase,
   nameKey,
   parseLegacyLine,
+  printableName,
+  sameFile,
   planLegacyImport,
+  readSiteState,
   prepareLegacyRecord,
   LegacyRecord,
 } from '../../app/api/batch/legacy-import';
 import { buildLookups } from '../../app/api/batch/derive-blueprint-metadata';
+import { BlueprintModel } from '../../app/api/models/blueprint';
+import { clusterKeyOfData, upsertSearchRow } from '../../app/api/services/search-index-service';
+import { TestSetup, TestDbHelper } from '../setup/testSetup';
 
 const dbPath = path.resolve(__dirname, '../../assets/database/database-2024.json');
 
@@ -136,6 +142,14 @@ describe('legacy import', () => {
       expect(source.blueprintItems[0].position.x).to.equal(9000);
     });
 
+    it('stores a replaced building under the id the site knows it by', () => {
+      const cleaned = cleanLegacyData({
+        blueprintItems: [{ id: 'NaturalTile', position: { x: 0, y: 0 } }],
+      });
+      expect(cleaned.data.blueprintItems.map(item => item.id)).to.deep.equal(['NC_NaturalTile']);
+      expect(cleaned.unknownIds.size).to.equal(0);
+    });
+
     it('reads data with no items as empty', () => {
       expect(cleanLegacyData(null).data.blueprintItems).to.deep.equal([]);
     });
@@ -199,6 +213,24 @@ describe('legacy import', () => {
       expect(
         prepareLegacyRecord(record({ name: 'Testing chamber' }), categoryLookup).skip
       ).to.equal(null);
+    });
+  });
+
+  describe('report helpers', () => {
+    it('prints a name that is not a string without converting it', () => {
+      expect(printableName('Base')).to.equal('Base');
+      expect(printableName({ toString: null })).to.equal('{"toString":null}');
+      expect(printableName(undefined)).to.equal('undefined');
+      expect(
+        prepareLegacyRecord(record({ name: { toString: null } }), categoryLookup).skip
+      ).to.equal('bad-name');
+    });
+
+    it('knows the backup by another spelling of its path', () => {
+      expect(sameFile(__filename, path.join(__dirname, '.', path.basename(__filename)))).to.equal(
+        true
+      );
+      expect(sameFile(__filename, `${__filename}.report.json`)).to.equal(false);
     });
   });
 
@@ -267,6 +299,59 @@ describe('legacy import', () => {
         nameKeys: new Set(['spom']),
       });
       expect(plan.imports).to.deep.equal([later]);
+    });
+  });
+
+  describe('readSiteState', function () {
+    let testData: any;
+
+    beforeEach(async function () {
+      this.timeout(10000);
+      testData = await TestSetup.beforeEach();
+    });
+
+    afterEach(async function () {
+      this.timeout(5000);
+      await TestSetup.afterEach();
+    });
+
+    it('finds a published blueprint by content, name and id, and not a draft with a stale row', async function () {
+      const owner = testData.users.user1._id;
+      const live = await TestDbHelper.createTestBlueprint(owner, {
+        name: 'Oxygen Room',
+        isPublished: true,
+        data: { blueprintItems: items(7) },
+      });
+      const draft = await TestDbHelper.createTestBlueprint(owner, {
+        name: 'Quiet draft',
+        isPublished: true,
+        data: { blueprintItems: items().slice(0, 9) },
+      });
+      await upsertSearchRow(live);
+      await upsertSearchRow(draft);
+      // Past the model's hooks, as a failed status sync leaves it: the
+      // blueprint is a draft and its search row still says published.
+      await BlueprintModel.model.collection.updateOne(
+        { _id: draft._id },
+        { $set: { isPublished: false } }
+      );
+
+      const site = await readSiteState([String(live._id), String(draft._id), 'not-an-id']);
+
+      const same = prepareLegacyRecord(record(), categoryLookup);
+      if (same.skip != null) throw new Error('expected a candidate');
+      expect(site.clusterKeys.has(same.candidate.clusterKey!)).to.equal(true);
+      const draftKey = clusterKeyOfData({ blueprintItems: items().slice(0, 9) });
+      expect(draftKey).to.be.a('string');
+      expect(site.clusterKeys.has(draftKey!)).to.equal(false);
+      expect(site.nameKeys.has(nameKey('oxygen room'))).to.equal(true);
+      expect(site.nameKeys.has(nameKey('Quiet draft'))).to.equal(false);
+      expect([...site.idsOnSite].sort()).to.deep.equal(
+        [String(live._id), String(draft._id)].sort()
+      );
+
+      const plan = planLegacyImport([same.candidate], site);
+      expect(plan.skipped.map(entry => entry.reason)).to.deep.equal(['content-on-site']);
     });
   });
 });
