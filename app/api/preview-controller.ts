@@ -12,6 +12,9 @@ import {
 import { optionalViewer } from './utils/optionalViewer';
 import { canViewBlueprint } from './utils/blueprint-visibility';
 
+const DRAFT_CACHE_CONTROL = 'private, no-store';
+const REVALIDATE_CACHE_CONTROL = 'public, max-age=300';
+
 // Serves the server-rendered preview derivatives:
 //   GET /api/blueprints/:id/preview/card.webp
 //   GET /api/blueprints/:id/preview/hero.webp
@@ -60,20 +63,27 @@ export class PreviewController {
       // Draft previews are only ever served to owner/admin and must never be
       // held by Cloudflare or any shared cache.
       const cacheControl = isDraft
-        ? 'private, no-store'
+        ? DRAFT_CACHE_CONTROL
         : req.query.v
           ? 'public, max-age=31536000, immutable'
-          : 'public, max-age=300';
+          : REVALIDATE_CACHE_CONTROL;
 
       if (result) {
         res.set({ 'Content-Type': result.contentType, 'Cache-Control': cacheControl, ETag: etag });
         return res.send(result.buffer);
       }
 
-      // Legacy fallback: the stored save-time thumbnail (always PNG).
+      // Legacy fallback: the stored save-time thumbnail (always PNG). It stands
+      // in for a render that may succeed a minute from now (a full queue right
+      // after a version bump), so even a versioned url keeps it only briefly,
+      // and it never carries the render's tag: a match on that is answered 304
+      // above, before a render is tried. Express tags it by its bytes instead.
       if (blueprint.thumbnail) {
         const base64 = blueprint.thumbnail.replace(/^data:image\/(png|jpeg|jpg);base64,/, '');
-        res.set({ 'Content-Type': 'image/png', 'Cache-Control': cacheControl, ETag: etag });
+        res.set({
+          'Content-Type': 'image/png',
+          'Cache-Control': isDraft ? DRAFT_CACHE_CONTROL : REVALIDATE_CACHE_CONTROL,
+        });
         return res.send(Buffer.from(base64, 'base64'));
       }
 
