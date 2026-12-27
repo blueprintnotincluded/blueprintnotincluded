@@ -1,3 +1,4 @@
+import { Blueprint } from './blueprint';
 import { RocketInteriorAnchorItem, RocketInteriorCell, RocketInteriorModule } from './rocket-interior';
 export type RocketInteriorFitEvidence = 'capture' | 'hull' | 'station';
 export interface RocketInteriorFit {
@@ -19,4 +20,5 @@ export declare function fitRocketInterior(items: RocketInteriorAnchorItem[], dig
     y: number;
 }[] | null | undefined, options?: RocketInteriorFitOptions): RocketInteriorFit | null;
 export declare function fitRocketInteriorModule(module: RocketInteriorModule, items: RocketInteriorAnchorItem[], options?: RocketInteriorFitOptions): RocketInteriorCell | null;
+export declare function fitRocketInteriorAround(module: RocketInteriorModule, blueprint: Blueprint): RocketInteriorCell | null;
 //# sourceMappingURL=rocket-interior-fit.d.ts.map

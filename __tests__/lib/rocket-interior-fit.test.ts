@@ -8,6 +8,7 @@ import {
   buildCategoryLookup,
   deriveCategory,
   fitRocketInterior,
+  fitRocketInteriorAround,
   fitRocketInteriorModule,
   isRocketHullMaterial,
   rocketInteriorLayout,
@@ -265,13 +266,90 @@ describe('Rocket interior fit', function () {
     });
   });
 
+  describe('around what was built', function () {
+    const build = (...buildings: [string, number, number, number?][]) => {
+      const blueprint = new Blueprint();
+      blueprint.importFromBni({
+        friendlyname: 'test',
+        buildings: buildings.map(([buildingdef, x, y, orientation = 0]) => ({
+          buildingdef,
+          offset: { x, y },
+          orientation,
+          selected_elements: [],
+        })),
+        digcommands: [],
+      } as unknown as BniBlueprint);
+      expect(blueprint.blueprintItems).to.have.length(buildings.length);
+      return blueprint;
+    };
+    // A nose cone filled from wall to wall, its station three cells up.
+    const raisedStation = (): Parameters<typeof build> => [
+      ['OrbitalResearchCenter', 0, 1],
+      ['WallToilet', 5, 1, 5],
+      ['GasPermeableMembrane', 2, 3],
+      ['Ladder', 4, 2],
+      [ROCKET_CONTROL_STATION_ID, 2, 4],
+      ['MetalTile', 2, 6],
+      ['MetalTile', 3, 6],
+    ];
+
+    it('holds everything when the station was moved up', () => {
+      const blueprint = build(...raisedStation());
+      // The station would put the hull three cells too high.
+      expect(
+        rocketInteriorOriginFromStation(rocketInteriorLayout('small'), blueprint.blueprintItems)
+      ).to.deep.equal({ x: 2, y: 6 });
+      expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({ x: 2, y: 3 });
+      // Roomier: it comes down no further than the floor the build stands on.
+      expect(fitRocketInteriorAround('medium', blueprint)).to.deep.equal({ x: 2, y: 4 });
+    });
+
+    it('lets pipes and wires cross the hull', () => {
+      const blueprint = build(
+        ...raisedStation(),
+        ['LiquidConduit', 3, 0],
+        ['LiquidConduit', 3, -1]
+      );
+      expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({ x: 2, y: 3 });
+    });
+
+    it('leaves a build spread in and out of the rocket to the station', () => {
+      const capture: BniBlueprint = JSON.parse(fs.readFileSync(SMALL_CAPTURE_PATH, 'utf8'));
+      const blueprint = new Blueprint();
+      blueprint.importFromBni(capture);
+      expect(fitRocketInteriorAround('small', blueprint)).to.equal(null);
+    });
+
+    it('agrees with the station where the game puts it', () => {
+      for (const module of ['small', 'medium'] as const) {
+        const alone = build([ROCKET_CONTROL_STATION_ID, 7, 7]);
+        expect(fitRocketInteriorAround(module, alone)).to.deep.equal(
+          rocketInteriorOriginFromStation(rocketInteriorLayout(module), alone.blueprintItems)
+        );
+      }
+    });
+
+    it('works without a station', () => {
+      const blueprint = build(['Ladder', 0, 0], ['Ladder', 5, 0]);
+      // Six cells apart: only the nose cone's three bottom rows are that wide.
+      const { x, y } = fitRocketInteriorAround('small', blueprint)!;
+      expect(x).to.equal(2);
+      expect([0, 1, 2]).to.include(y);
+    });
+
+    it('has no answer for nothing, or for more than a room holds', () => {
+      expect(fitRocketInteriorAround('small', new Blueprint())).to.equal(null);
+      const base = build(
+        ...Array.from({ length: 80 }, (_, i): [string, number, number] => ['Ladder', i, 0])
+      );
+      expect(fitRocketInteriorAround('small', base)).to.equal(null);
+    });
+  });
+
   describe('category', function () {
     it('tags anything with a control station as a rocket interior', () => {
       const db = JSON.parse(
-        fs.readFileSync(
-          path.join(__dirname, '../../assets/database/database-2024.json'),
-          'utf8'
-        )
+        fs.readFileSync(path.join(__dirname, '../../assets/database/database-2024.json'), 'utf8')
       );
       const lookup = buildCategoryLookup(db.buildMenuCategories, db.buildMenuItems);
       // Beds and a sink alone would read as rooms.

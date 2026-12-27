@@ -20,6 +20,7 @@ import {
   CameraService,
   fitRocketInterior,
   fitRocketInteriorModule,
+  fitRocketInteriorAround,
   rocketInteriorOriginFromStation,
   OniItem,
   isBlueprintEmpty,
@@ -1247,6 +1248,9 @@ export class BlueprintService implements IObsBlueprintChange {
           centre,
         );
     }
+    // Around everything built, before the station: it may have been moved.
+    const around = fitRocketInteriorAround(module, this.blueprint);
+    if (around != null) return around;
     const fromStation = rocketInteriorOriginFromStation(
       rocketInteriorLayout(module),
       this.blueprint.blueprintItems,

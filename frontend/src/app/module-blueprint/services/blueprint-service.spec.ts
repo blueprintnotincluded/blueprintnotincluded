@@ -285,6 +285,20 @@ describe("BlueprintService", () => {
 
       expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 10, y: 10 });
     });
+
+    it("holds what was built rather than trusting a station that was moved up", () => {
+      // The nose cone's room is 6 wide at the bottom; the station is 3 up.
+      const ladders = [0, 5].map((x) => ({
+        id: "Ladder",
+        position: { x, y: 1 },
+      }));
+      useItems([...ladders, station(2, 4)]);
+
+      service.setRocketInterior("small");
+
+      // On the station it would be (2, 6), with the ladders under the floor.
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 2, y: 3 });
+    });
   });
 
   describe("reset()", () => {
