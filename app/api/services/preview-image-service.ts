@@ -675,17 +675,40 @@ export class PreviewImageService {
   }
 
   /**
-   * Serialize master renders: the worker rasterizes one blueprint at a time,
-   * so dispatching concurrently only made every caller share one wall-clock
-   * timeout budget — a page of card requests would queue on the worker and
-   * then all time out together. The render timeout now covers only the
-   * active render. Depth is capped so a pile-up fails fast (callers serve the
-   * legacy thumbnail) instead of holding requests for minutes.
+   * One render at a time, start to finish: the master in the worker, then the
+   * variants sharp derives from it in this process.
+   *
+   * The master was serialized first: the worker rasterizes one blueprint at a
+   * time, so dispatching concurrently only made every caller share one
+   * wall-clock timeout budget — a page of card requests would queue on the
+   * worker and then all time out together. The render timeout covers only
+   * the active master render.
+   *
+   * The derivatives used to run outside the queue, as many at once as there
+   * were masters finished. They are the larger half of a render (about 1.5 s
+   * of sharp against 0.8 s of master on the production box), so a burst
+   * stacked them on the two vCPUs the API and Mongo also run on: after the
+   * 2026-12-27 deploy re-rendered every preview, the median derivative step
+   * went from 1.6 s to 4.1 s (p90 12 s) and /api/getblueprints' p95 from
+   * 120 ms to 760 ms. Inside the queue a burst is a longer wait, and past
+   * the depth cap a shed, instead of a slower site.
+   *
+   * Depth is capped so a pile-up fails fast (callers serve the legacy
+   * thumbnail) instead of holding requests for minutes. A slot now lasts the
+   * whole render, so the same cap is reached sooner than when it counted
+   * masters alone.
    */
-  private enqueueMasterRender(
+  private enqueueRender<T>(
     mdb: unknown,
-    context: RenderContext
-  ): Promise<{ master: MasterImage; queueWaitMs: number; masterMs: number; cold: boolean }> {
+    context: RenderContext,
+    derive: (master: MasterImage) => Promise<T>
+  ): Promise<{
+    derived: T;
+    queueWaitMs: number;
+    masterMs: number;
+    derivativesMs: number;
+    cold: boolean;
+  }> {
     if (this.renderQueueDepth >= this.renderQueueMax) {
       return Promise.reject(
         new PreviewQueueFullError(`preview render queue full (${this.renderQueueDepth} waiting)`)
@@ -697,14 +720,19 @@ export class PreviewImageService {
       const startedAt = Date.now();
       const cold = this.worker == null;
       // Tagged so recordFailedRender can tell a render that actually failed
-      // from a Mongo/disk hiccup somewhere else in renderAllVariants.
+      // from a Mongo/disk hiccup somewhere else in renderAllVariants. Only
+      // the master is tagged: a sharp failure deriving the variants stays
+      // retryable.
       const master = await this.renderMasterFn(mdb, context).catch(e => {
         throw e instanceof PreviewMasterRenderError ? e : new PreviewMasterRenderError(e);
       });
+      const derivativesStart = Date.now();
+      const derived = await derive(master);
       return {
-        master,
+        derived,
         queueWaitMs: startedAt - enqueuedAt,
-        masterMs: Date.now() - startedAt,
+        masterMs: derivativesStart - startedAt,
+        derivativesMs: Date.now() - derivativesStart,
         cold,
       };
     });
@@ -837,6 +865,40 @@ export class PreviewImageService {
       .toBuffer();
   }
 
+  /**
+   * The three served variants of one master. All sharp, all CPU: this runs
+   * inside the render queue's slot (enqueueRender), so no two blueprints
+   * derive at once. The three run together; they are one render's work.
+   */
+  private async deriveVariants(
+    masterImage: MasterImage
+  ): Promise<{ variant: PreviewVariant; buffer: Buffer }[]> {
+    const master = Buffer.isBuffer(masterImage)
+      ? sharp(masterImage)
+      : sharp(masterImage.raw, {
+          raw: { width: masterImage.width, height: masterImage.height, channels: 4 },
+        });
+    // Absent for a legacy renderMasterFn test double (a plain Buffer, no way
+    // to carry framing) — compositeGrid treats that the same as "too sparse
+    // to draw", i.e. no grid.
+    const framing = Buffer.isBuffer(masterImage) ? undefined : (masterImage.framing ?? undefined);
+    const masterMeta = await master.clone().metadata();
+    const masterSize = masterMeta.width ?? MASTER_SIZE;
+
+    const card = this.renderCard(master, framing, masterSize);
+    const hero = this.compositeGrid(master.clone(), masterSize, masterSize, framing, 1).then(buf =>
+      sharp(buf).webp({ quality: 82 }).toBuffer()
+    );
+    const og = this.renderOg(master, framing);
+
+    const [cardBuf, heroBuf, ogBuf] = await Promise.all([card, hero, og]);
+    return [
+      { variant: 'card.webp', buffer: cardBuf },
+      { variant: 'hero.webp', buffer: heroBuf },
+      { variant: 'og.png', buffer: ogBuf },
+    ];
+  }
+
   private async renderAllVariants(
     blueprintId: string,
     modifiedAt: Date | null | undefined,
@@ -859,40 +921,17 @@ export class PreviewImageService {
     }
 
     const {
-      master: masterImage,
+      derived: variantBuffers,
       queueWaitMs,
       masterMs,
+      derivativesMs,
       cold,
-    } = await this.enqueueMasterRender(mdb, { blueprintId, itemCount, distinctPrefabs });
-    const derivativesStart = Date.now();
+    } = await this.enqueueRender(mdb, { blueprintId, itemCount, distinctPrefabs }, masterImage =>
+      this.deriveVariants(masterImage)
+    );
 
     const dir = path.join(this.cacheDir, blueprintId);
     await fs.promises.mkdir(dir, { recursive: true });
-
-    const master = Buffer.isBuffer(masterImage)
-      ? sharp(masterImage)
-      : sharp(masterImage.raw, {
-          raw: { width: masterImage.width, height: masterImage.height, channels: 4 },
-        });
-    // Absent for a legacy renderMasterFn test double (a plain Buffer, no way
-    // to carry framing) — compositeGrid treats that the same as "too sparse
-    // to draw", i.e. no grid.
-    const framing = Buffer.isBuffer(masterImage) ? undefined : (masterImage.framing ?? undefined);
-    const masterMeta = await master.clone().metadata();
-    const masterSize = masterMeta.width ?? MASTER_SIZE;
-
-    const card = this.renderCard(master, framing, masterSize);
-    const hero = this.compositeGrid(master.clone(), masterSize, masterSize, framing, 1).then(buf =>
-      sharp(buf).webp({ quality: 82 }).toBuffer()
-    );
-    const og = this.renderOg(master, framing);
-
-    const [cardBuf, heroBuf, ogBuf] = await Promise.all([card, hero, og]);
-    const variantBuffers: { variant: PreviewVariant; buffer: Buffer }[] = [
-      { variant: 'card.webp', buffer: cardBuf },
-      { variant: 'hero.webp', buffer: heroBuf },
-      { variant: 'og.png', buffer: ogBuf },
-    ];
     await Promise.all(
       variantBuffers.map(({ variant, buffer }) =>
         fs.promises.writeFile(path.join(dir, variant), buffer)
@@ -907,7 +946,7 @@ export class PreviewImageService {
       `preview render ${blueprintId} (${itemCount} items, ${distinctPrefabs} prefabs): loadMdb=${loadMdbMs}ms` +
         ` queueWait=${queueWaitMs}ms` +
         ` master=${masterMs}ms${cold ? ' (cold)' : ''}` +
-        ` derivatives=${mongoStart - derivativesStart}ms` +
+        ` derivatives=${derivativesMs}ms` +
         ` mongo=${Date.now() - mongoStart}ms total=${Date.now() - totalStart}ms` +
         ` parentRss=${Math.round(process.memoryUsage().rss / (1024 * 1024))}MB`
     );
