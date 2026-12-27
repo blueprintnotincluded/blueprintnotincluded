@@ -43,11 +43,31 @@ palette, "Asteroid", is the default for anyone who has not chosen one. The other
 keep their colours and take the new shapes. The editor is unchanged: its build menu and
 menubar opt out with `.bni-skin--editor` (`frontend/src/bni-skin.css`).
 
-- **Not done, from the same review** (functional, not style): a larger preview with zoom
-  on the details page, a clearer order for its actions and a reason on the ones a
-  logged-out visitor cannot use, relative dates and ratings on cards, the "Open a
-  blueprint" box moved out of the top of Discover, a horizontal scroller for "You might
-  also like" that is not the native scrollbar, per-category sticker colours.
+- **Shipped from the same review** (functional, 2026-12-26):
+  - *Discover.* "Open a blueprint" unfolds from a button in the header row instead of
+    taking a band across the page; a .blueprint file dropped anywhere on the page opens,
+    and a link or share string pasted into the search field opens that blueprint. Cards
+    show relative dates (`utils/relative-date.ts`, `Intl.RelativeTimeFormat`, exact date in
+    the `title`). An unrated card says "New" for its first week and nothing after; zero
+    counts stay hidden. The DLC filter's + and − are worded "Only" and "Hide".
+  - *Category colours.* Each category has its own sticker colour (`[data-cat]` in
+    `bni-skin.css`), on the card and details chips and as a swatch in the filter list.
+    Fixed colours with one dark ink, so they hold on every palette.
+  - *Card previews.* `card.webp` is cropped to the build (480x300,
+    `PREVIEW_RENDER_VERSION` 7): small builds no longer float in grid and tall ones are
+    no longer cut off. **After deploy, run `npm run backfill-previews` in production**, or
+    browse traffic pays for the re-renders one request at a time.
+  - *Details page.* The preview is the main element of a 1280 px page and opens in a
+    lightbox with zoom and pan (`components/preview-lightbox/`). "Build it" has one
+    leading action (`VISITOR_LEAD_ACTION` in the details component; the editor leads for
+    the author), then the other two; rate, save and fork sit with the counts; a
+    logged-out visitor is told why those are off, with a login link that returns to the
+    blueprint. "You might also like" is a scroll-snap row with previous / next buttons.
+- **Not done:**
+  - The lightbox shows the 1200 px hero, the largest render there is. A whole-base
+    blueprint is soft when zoomed; a larger master, or tiles, is its own piece of work.
+  - The new strings (the lightbox, "Build it", the login note, "Only" / "Hide", "New",
+    the drop veil) are not in the xlf files, like the rest of the discover pages' copy.
 
 ## UX polish (2026-10-24) — shipped on `ux-polish`, follow-ups in `specs/`
 
