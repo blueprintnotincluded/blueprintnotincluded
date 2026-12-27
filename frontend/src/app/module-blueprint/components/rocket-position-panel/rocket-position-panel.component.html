@@ -1,6 +1,11 @@
-<div class="rocket-panel" *ngIf="visible">
+<div
+  class="rocket-panel"
+  *ngIf="visible"
+  role="group"
+  aria-labelledby="rocket-panel-title"
+>
   <div class="rocket-panel-header">
-    <span class="rocket-panel-title" i18n>Rocket position</span>
+    <span id="rocket-panel-title" i18n>Rocket position</span>
     <button
       type="button"
       class="rocket-panel-close"
@@ -21,7 +26,7 @@
         aria-label="Move the rocket up"
         i18n-aria-label
       >
-        <i class="pi pi-arrow-up"></i>
+        <i class="pi pi-arrow-up" aria-hidden="true"></i>
       </button>
       <button
         type="button"
@@ -30,7 +35,7 @@
         aria-label="Move the rocket left"
         i18n-aria-label
       >
-        <i class="pi pi-arrow-left"></i>
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
       </button>
       <button
         type="button"
@@ -39,7 +44,7 @@
         aria-label="Move the rocket right"
         i18n-aria-label
       >
-        <i class="pi pi-arrow-right"></i>
+        <i class="pi pi-arrow-right" aria-hidden="true"></i>
       </button>
       <button
         type="button"
@@ -48,7 +53,7 @@
         aria-label="Move the rocket down"
         i18n-aria-label
       >
-        <i class="pi pi-arrow-down"></i>
+        <i class="pi pi-arrow-down" aria-hidden="true"></i>
       </button>
     </div>
     <button type="button" class="rocket-panel-auto" (click)="automatic()" i18n>

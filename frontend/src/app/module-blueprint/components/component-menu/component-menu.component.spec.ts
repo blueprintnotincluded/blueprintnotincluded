@@ -199,6 +199,18 @@ describe("ComponentMenuComponent", () => {
     expect(checked()).toEqual(["rocket-interior:none"]);
   });
 
+  it("opens the arrows that move the rocket, only when there is one", () => {
+    const blueprintService = TestBed.inject(BlueprintService) as any;
+    const adjust = component.rocketPositionMenuItem;
+    expect(adjust.disabled).toBe(true);
+
+    blueprintService.metadata = { rocketInterior: "small" };
+    component.updateRocketInteriorIcon();
+    expect(adjust.disabled).toBe(false);
+    adjust.command!({});
+    expect(blueprintService.rocketPositionOpen).toBe(true);
+  });
+
   it("links every other language from the current locale's root", () => {
     expect(component.languagesMenuItems.map((item) => item.url)).toEqual([
       "/zh-Hans",

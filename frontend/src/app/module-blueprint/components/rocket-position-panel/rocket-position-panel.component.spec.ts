@@ -12,11 +12,11 @@ describe("RocketPositionPanelComponent", () => {
   beforeEach(async () => {
     messages = { add: vi.fn() };
     service = {
-      rocketPositionUncertain$: new Subject<void>(),
+      rocketPositionUncertain$: new Subject<string>(),
       rocketPositionOpen: true,
       metadata: { rocketInterior: "small" },
       moveRocketInterior: vi.fn(),
-      setRocketInterior: vi.fn(),
+      resetRocketPosition: vi.fn(),
     };
     await TestBed.configureTestingModule({
       declarations: [RocketPositionPanelComponent],
@@ -44,19 +44,21 @@ describe("RocketPositionPanelComponent", () => {
     }
   });
 
-  it("goes back to the automatic position by picking the module again", () => {
+  it("goes back to the automatic position", () => {
     find(".rocket-panel-auto")!.click();
-    expect(service.setRocketInterior).toHaveBeenCalledExactlyOnceWith("small");
+    expect(service.resetRocketPosition).toHaveBeenCalledTimes(1);
   });
 
   it("tells the author when the position is a guess", () => {
     expect(messages.add).not.toHaveBeenCalled();
-    service.rocketPositionUncertain$.next();
-    expect(messages.add).toHaveBeenCalledTimes(1);
+    service.rocketPositionUncertain$.next("ambiguous");
+    expect(messages.add.mock.lastCall![0].detail).toContain("several places");
+    service.rocketPositionUncertain$.next("overflows");
+    expect(messages.add.mock.lastCall![0].detail).toContain("do not fit");
 
     fixture.destroy();
-    service.rocketPositionUncertain$.next();
-    expect(messages.add).toHaveBeenCalledTimes(1);
+    service.rocketPositionUncertain$.next("ambiguous");
+    expect(messages.add).toHaveBeenCalledTimes(2);
   });
 
   it("shows only while open, on a blueprint with a rocket", () => {

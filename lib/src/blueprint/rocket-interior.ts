@@ -4,8 +4,8 @@ import { BlueprintHelpers } from './blueprint-helpers';
 import { ROCKET_CONTROL_STATION_ID } from './blueprint-analyzer';
 import { ROCKET_INTERIOR_LAYOUT_SOURCES } from './rocket-interior-layouts';
 
-// Rocket interiors: the fixed walls, windows, ports and door of a habitat module, drawn as scenery under a blueprint that was built inside
-// one.
+// Rocket interiors: the fixed walls, windows, ports and door of a habitat
+// module, drawn as scenery under a blueprint that was built inside one.
 //
 // The Blueprints mod ignores the rocket entirely: a blueprint made inside a
 // habitat holds the player's buildings, the RocketControlStation (captured even

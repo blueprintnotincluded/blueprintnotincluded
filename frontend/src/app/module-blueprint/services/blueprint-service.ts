@@ -318,8 +318,16 @@ export class BlueprintService implements IObsBlueprintChange {
   // -1 means "never clean" — resumed work is unsaved by definition.
   private cleanUndoIndex = 0;
   get isDirty(): boolean {
-    return this.undoIndex !== this.cleanUndoIndex;
+    return (
+      this.undoIndex !== this.cleanUndoIndex ||
+      this.rocketMoves !== this.cleanRocketMoves
+    );
   }
+
+  // Moving the rocket is not on the undo stack, but it is work to keep: how
+  // many times it was moved, and how many the saved state knows of.
+  private rocketMoves = 0;
+  private cleanRocketMoves = 0;
 
   // The one explicit "are you sure" in the editor: New, Upload and paste
   // replace what is on the canvas in place, so the user is asked before
@@ -479,6 +487,7 @@ export class BlueprintService implements IObsBlueprintChange {
     this.undoStates = [];
     this.undoIndex = 0;
     this.cleanUndoIndex = 0;
+    this.cleanRocketMoves = this.rocketMoves;
 
     this.blueprintChanged();
   }
@@ -613,6 +622,7 @@ export class BlueprintService implements IObsBlueprintChange {
           };
           // Measured afresh against this blueprint on its first change event
           this.stationOrigin = null;
+          this.rocketPositionOpen = false;
           this.requiredDlcs = response.requiredDlcs ?? [];
           blueprint.importFromMdb(response.data);
           // Serialize the opened content through the same serializer the
@@ -1144,12 +1154,11 @@ export class BlueprintService implements IObsBlueprintChange {
   // and the save dialog both offer it, and whichever one changed it, the
   // other's state has to follow. Emits the new value (null = none).
   //
-  // The hull's origin is resolved HERE, once, and stored with the choice: a
-  // blueprint with one control station is aligned on it either way, but one
-  // without would otherwise be re-centred on its bounding box every frame,
-  // and the hull would hop each time a brick was placed. Resolved from the
-  // blueprint as it is when the module is picked; the origin a station gives
-  // is stored too, so the hull stays put even if the station is later removed.
+  // The hull's origin is resolved HERE, once, and stored with the choice: it
+  // goes around what is built when the module is picked. Drawn without a
+  // stored origin, the hull would sit on the station wherever that was moved,
+  // or be re-centred on the bounding box every frame and hop each time a brick
+  // was placed.
   // A stored origin outranks the station when drawing (placeRocketInterior),
   // so followStation keeps a station-given origin moving with its station.
   // `origin` is for a caller that already knows it (the fitter's suggestion).
@@ -1159,30 +1168,30 @@ export class BlueprintService implements IObsBlueprintChange {
     origin?: RocketInteriorCell,
   ) {
     this.metadata.rocketInterior = module;
-    let certain = true;
+    let doubt: RocketPositionDoubt | null = null;
     if (module == null) this.metadata.rocketInteriorOrigin = null;
     else if (origin != null)
       this.metadata.rocketInteriorOrigin = { x: origin.x, y: origin.y };
     else {
       const resolved = this.resolveRocketInteriorOrigin(module);
       this.metadata.rocketInteriorOrigin = resolved?.origin ?? null;
-      certain = resolved?.certain ?? true;
+      doubt = resolved?.doubt ?? null;
     }
     this.stationOrigin = this.currentStationOrigin();
     if (module == null) this.rocketPositionOpen = false;
     this.rocketInteriorChanged$.next(module);
     // A guess: hand the author the arrows. Silent when they are already out.
-    if (!certain && !this.rocketPositionOpen) {
+    if (doubt != null && !this.rocketPositionOpen) {
       this.rocketPositionOpen = true;
-      this.rocketPositionUncertain$.next();
+      this.rocketPositionUncertain$.next(doubt);
     }
   }
 
   // Whether the panel that moves the rocket by hand is open.
   rocketPositionOpen = false;
 
-  // The rocket was just placed where it could as well be elsewhere.
-  readonly rocketPositionUncertain$ = new Subject<void>();
+  // The rocket was just placed on a guess, and why it is one.
+  readonly rocketPositionUncertain$ = new Subject<RocketPositionDoubt>();
 
   // Moves the hull behind the blueprint by whole cells (y up). Stored like the
   // choice itself, so a saved blueprint keeps it.
@@ -1196,6 +1205,16 @@ export class BlueprintService implements IObsBlueprintChange {
       this.metadata.rocketInteriorOrigin,
     );
     this.metadata.rocketInteriorOrigin = { x: origin.x + x, y: origin.y + y };
+    this.rocketMoves++;
+    this.persistUnsavedWork();
+  }
+
+  // Back from a position set by hand to the one the editor finds.
+  resetRocketPosition() {
+    const module = this.metadata.rocketInterior;
+    if (module == null) return;
+    this.setRocketInterior(module);
+    this.rocketMoves++;
     this.persistUnsavedWork();
   }
 
@@ -1253,9 +1272,10 @@ export class BlueprintService implements IObsBlueprintChange {
     this.metadata.rocketInteriorOrigin = { x: current.x, y: current.y };
   }
 
-  private resolveRocketInteriorOrigin(
-    module: RocketInteriorModule,
-  ): { origin: RocketInteriorCell; certain: boolean } | null {
+  private resolveRocketInteriorOrigin(module: RocketInteriorModule): {
+    origin: RocketInteriorCell;
+    doubt: RocketPositionDoubt | null;
+  } | null {
     if (this.blueprint == null) return null;
     // A hull the author drew out of tiles: put the template on it. Most rocket
     // blueprints stored before the facade existed are drawn like this, with
@@ -1265,7 +1285,7 @@ export class BlueprintService implements IObsBlueprintChange {
         module,
         this.blueprint.blueprintItems,
       );
-      if (drawn != null) return { origin: drawn, certain: true };
+      if (drawn != null) return { origin: drawn, doubt: null };
     }
     // An empty blueprint has nothing to centre on, so the hull goes in the
     // middle of the view the author is looking at — not the world origin,
@@ -1281,26 +1301,30 @@ export class BlueprintService implements IObsBlueprintChange {
             rocketInteriorLayout(module),
             centre,
           ),
-          certain: true,
+          doubt: null,
         };
     }
     // Around everything built, before the station: it may have been moved.
     const around = fitRocketInteriorAround(module, this.blueprint);
     if (around != null)
-      return { origin: around.origin, certain: around.unique };
+      return {
+        origin: around.origin,
+        doubt: around.overflows
+          ? "overflows"
+          : around.ambiguous
+            ? "ambiguous"
+            : null,
+      };
     const fromStation = rocketInteriorOriginFromStation(
       rocketInteriorLayout(module),
       this.blueprint.blueprintItems,
     );
-    if (fromStation != null) return { origin: fromStation, certain: false };
-    const placement = placeRocketInterior(
-      module,
-      this.blueprint,
-      this.metadata.rocketInteriorOrigin ?? null,
-    );
+    if (fromStation != null) return { origin: fromStation, doubt: "overflows" };
+    // No stored origin passed: it is the one being replaced.
+    const placement = placeRocketInterior(module, this.blueprint);
     return {
       origin: { x: placement.origin.x, y: placement.origin.y },
-      certain: empty,
+      doubt: empty ? null : "overflows",
     };
   }
 
@@ -1331,6 +1355,7 @@ export class BlueprintService implements IObsBlueprintChange {
     // The undo state being saved: the user can keep editing while the
     // request is in flight, and only this state becomes clean, not theirs
     const savedState = this.undoStates[this.undoIndex];
+    const savedRocketMoves = this.rocketMoves;
 
     const body = new SaveBlueprintMessage();
     body.overwrite = overwrite;
@@ -1376,8 +1401,8 @@ export class BlueprintService implements IObsBlueprintChange {
             // newer edits stay unsaved (and persisted)
             const savedIndex = this.undoStates.indexOf(savedState);
             this.cleanUndoIndex = savedIndex;
-            if (savedIndex === this.undoIndex)
-              this.unsavedWork.discardIfOwned();
+            this.cleanRocketMoves = savedRocketMoves;
+            if (!this.isDirty) this.unsavedWork.discardIfOwned();
           }
           return response;
         }),
@@ -1486,6 +1511,10 @@ export enum BlueprintFileType {
   JSON,
   BSON,
 }
+
+// Why the position given to the rocket is a guess: the build fits in several
+// places, or part of it is outside wherever the rocket goes.
+export type RocketPositionDoubt = "ambiguous" | "overflows";
 
 export interface IObsBlueprintChanged {
   blueprintChanged(blueprint: Blueprint): void;

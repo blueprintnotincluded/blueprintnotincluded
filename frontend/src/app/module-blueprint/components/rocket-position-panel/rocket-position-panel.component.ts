@@ -5,7 +5,7 @@ import { BlueprintService } from "../../services/blueprint-service";
 
 // Moves the rocket drawn behind the blueprint, one cell at a time, for when
 // the automatic placement guessed wrong. Opened from the Rocket interior menu,
-// or by itself, with a notice, when that placement was one of several.
+// or by itself, with a notice, when that placement was a guess.
 // Only the hull moves: the buildings stay where they are.
 @Component({
   selector: "app-rocket-position-panel",
@@ -20,11 +20,14 @@ export class RocketPositionPanelComponent {
   ) {
     blueprintService.rocketPositionUncertain$
       .pipe(takeUntilDestroyed())
-      .subscribe(() =>
+      .subscribe((doubt) =>
         messageService.add({
           severity: "info",
           summary: $localize`Rocket position uncertain`,
-          detail: $localize`Your buildings could fit in several places. You can adjust the rocket's position with the panel on the right.`,
+          detail:
+            doubt === "ambiguous"
+              ? $localize`Your buildings could fit in several places. You can adjust the rocket's position with the panel on the right.`
+              : $localize`Some of your buildings do not fit in the rocket. You can adjust its position with the panel on the right.`,
           life: 8000,
         }),
       );
@@ -43,8 +46,7 @@ export class RocketPositionPanelComponent {
   }
 
   automatic() {
-    const module = this.blueprintService.metadata.rocketInterior;
-    if (module != null) this.blueprintService.setRocketInterior(module);
+    this.blueprintService.resetRocketPosition();
   }
 
   close() {

@@ -170,6 +170,20 @@ describe("ComponentSaveDialogComponent", () => {
       });
     });
 
+    it("lets the service place a habitat only the station tells", () => {
+      const blueprintService = TestBed.inject(BlueprintService);
+      vi.spyOn(blueprintService, "suggestRocketInterior").mockReturnValue({
+        ...fit,
+        evidence: "station",
+      });
+      const set = vi.spyOn(blueprintService, "setRocketInterior");
+
+      component.showDialog();
+
+      expect(set).toHaveBeenCalledExactlyOnceWith("medium");
+      expect(component.saveBlueprintForm.value.rocketInterior).toBe("medium");
+    });
+
     it("keeps a module already picked from the Display menu", () => {
       const blueprintService = TestBed.inject(BlueprintService);
       const suggest = vi

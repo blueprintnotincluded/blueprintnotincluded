@@ -301,13 +301,15 @@ describe('Rocket interior fit', function () {
       ).to.deep.equal({ x: 2, y: 6 });
       expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({
         origin: { x: 2, y: 3 },
-        unique: true,
+        ambiguous: false,
+        overflows: false,
       });
       // Roomier: it comes down no further than the floor the build stands on,
       // and could sit elsewhere.
       expect(fitRocketInteriorAround('medium', blueprint)).to.deep.equal({
         origin: { x: 2, y: 4 },
-        unique: false,
+        ambiguous: true,
+        overflows: false,
       });
     });
 
@@ -339,11 +341,34 @@ describe('Rocket interior fit', function () {
     it('works without a station', () => {
       const blueprint = build(['Ladder', 0, 0], ['Ladder', 5, 0]);
       // Six cells apart: only the nose cone's three bottom rows are that wide.
-      const { origin, unique } = fitRocketInteriorAround('small', blueprint)!;
+      const { origin, ambiguous } = fitRocketInteriorAround('small', blueprint)!;
       const { x, y } = origin;
       expect(x).to.equal(2);
       expect([0, 1, 2]).to.include(y);
-      expect(unique).to.equal(false);
+      expect(ambiguous).to.equal(true);
+    });
+
+    it('stays on the station when something was built in place of a wall', () => {
+      // Station at home: origin (0, 0). The nose cone could move to take in
+      // the tile on its wall.
+      const { stationOrigin, bounds } = rocketInteriorLayout('small');
+      const wall = { x: bounds.left, y: bounds.bottom + 1 };
+      const blueprint = build(
+        [ROCKET_CONTROL_STATION_ID, stationOrigin.x, stationOrigin.y],
+        ['MetalTile', wall.x, wall.y]
+      );
+      const fit = fitRocketInteriorAround('small', blueprint)!;
+      expect(fit.origin).to.deep.equal({ x: 0, y: 0 });
+      expect(fit).to.include({ ambiguous: true, overflows: false });
+    });
+
+    it('says when part of the build is outside the rocket', () => {
+      const blueprint = build(...raisedStation(), ['Ladder', 20, 1]);
+      expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({
+        origin: { x: 2, y: 3 },
+        ambiguous: false,
+        overflows: true,
+      });
     });
 
     it('is not slowed down by a part left far away', function () {
