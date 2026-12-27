@@ -398,4 +398,53 @@ describe("BlueprintCardComponent", () => {
     expect(chip).not.toBeNull();
     expect(chip.nativeElement.textContent).toContain("85");
   });
+  describe("date, newness and category colour", () => {
+    const daysBack = (n: number) => new Date(Date.now() - n * 86400000);
+
+    it("shows how long ago it was posted, with the date itself on hover", () => {
+      component.item = makeItem({ createdAt: daysBack(1) });
+      fixture.detectChanges();
+      const date = fixture.debugElement.query(By.css(".card-date"))
+        .nativeElement as HTMLElement;
+      expect(date.textContent?.trim()).toBe("yesterday");
+      expect(date.getAttribute("title")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(date.getAttribute("datetime")).toBe(date.getAttribute("title"));
+    });
+
+    it("marks an unrated blueprint posted this week as New", () => {
+      component.item = makeItem({
+        createdAt: daysBack(2),
+        nbRatings: 0,
+        rating: 0,
+      });
+      fixture.detectChanges();
+      expect(
+        fixture.debugElement.query(By.css(".bni-chip--new")),
+      ).not.toBeNull();
+    });
+
+    it("says nothing about an older unrated blueprint, or a rated new one", () => {
+      component.item = makeItem({
+        createdAt: daysBack(30),
+        nbRatings: 0,
+        rating: 0,
+      });
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css(".bni-chip--new"))).toBeNull();
+
+      component.item = makeItem({ createdAt: daysBack(1), nbRatings: 2 });
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css(".bni-chip--new"))).toBeNull();
+    });
+
+    it("carries the category on its chip for the sticker colour", () => {
+      component.item = makeItem({ category: "food" });
+      fixture.detectChanges();
+      expect(
+        fixture.debugElement
+          .query(By.css(".bni-chip--cat"))
+          .nativeElement.getAttribute("data-cat"),
+      ).toBe("food");
+    });
+  });
 });

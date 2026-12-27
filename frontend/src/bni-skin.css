@@ -767,6 +767,106 @@
   color: var(--bni-tag-ink);
 }
 
+/* Each category has its own sticker colour, so a board of mixed builds can
+ * be read by colour before it is read by word. The fifteen are pale enough to
+ * carry one dark ink on every palette, light or dark, which is why they are
+ * fixed colours and not derived from the palette. The category travels as
+ * data-cat (its storage id), not as a class name assembled at run time. */
+.bni-chip--cat[data-cat],
+.bni-skin a.bni-chip--cat[data-cat],
+.bni-cat-dot {
+  background: var(--bni-cat, var(--bni-tag));
+  color: var(--bni-cat-ink, var(--bni-tag-ink));
+}
+
+.bni-skin a.bni-chip--cat[data-cat]:hover {
+  background: color-mix(in srgb, var(--bni-cat, var(--bni-tag)) 78%, #fff);
+  color: var(--bni-cat-ink, var(--bni-tag-ink));
+}
+
+[data-cat] {
+  --bni-cat-ink: #12141f;
+}
+
+[data-cat="oxygenGen"] {
+  --bni-cat: #7fddee;
+}
+
+[data-cat="power"] {
+  --bni-cat: #f6c453;
+}
+
+[data-cat="tamer"] {
+  --bni-cat: #f29b5c;
+}
+
+[data-cat="boiler"] {
+  --bni-cat: #e8705f;
+}
+
+[data-cat="cooling"] {
+  --bni-cat: #a8e3f5;
+}
+
+[data-cat="water"] {
+  --bni-cat: #6fa8f0;
+}
+
+[data-cat="storage"] {
+  --bni-cat: #c9b48a;
+}
+
+[data-cat="food"] {
+  --bni-cat: #9bd66b;
+}
+
+[data-cat="ranching"] {
+  --bni-cat: #f27fa5;
+}
+
+[data-cat="automation"] {
+  --bni-cat: #b89af0;
+}
+
+[data-cat="transit"] {
+  --bni-cat: #8fe0c0;
+}
+
+[data-cat="refining"] {
+  --bni-cat: #d0d6e8;
+}
+
+[data-cat="rooms"] {
+  --bni-cat: #f0c8a0;
+}
+
+[data-cat="decor"] {
+  --bni-cat: #f5a8d0;
+}
+
+[data-cat="rocketInterior"] {
+  --bni-cat: #9aa6f5;
+}
+
+/* the same colour as a swatch beside a category's name in a list */
+.bni-cat-dot {
+  flex: none;
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 7px;
+  border: var(--bni-line-w) solid var(--bni-outline);
+  border-radius: 4px;
+  vertical-align: -1px;
+}
+
+/* "New": the pop colour, the one chip that asks for a look */
+.bni-chip--new {
+  background: var(--bni-pop);
+  color: var(--bni-pop-ink);
+  cursor: default;
+}
+
 .bni-chip--ghost,
 .bni-chip--untagged,
 .bni-chip--room-more {
@@ -963,6 +1063,15 @@
 .bni-like:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* The details page lays rate, save and fork out on a grid; each fills its
+ * cell. Here and not in the page's stylesheet, because the controls are
+ * other components' elements. */
+.details-member .bni-btn,
+.details-member .bni-rate {
+  flex: 1 1 auto;
+  justify-content: center;
 }
 
 /* ---- muted icon links ---- */

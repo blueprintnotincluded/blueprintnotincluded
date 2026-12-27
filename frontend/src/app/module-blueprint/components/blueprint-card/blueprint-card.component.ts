@@ -1,4 +1,4 @@
-import { Component, Input } from "@angular/core";
+import { Component, Inject, Input, LOCALE_ID } from "@angular/core";
 import { BlueprintListItem } from "../../../../../../lib/index";
 import {
   baseGameTooltip,
@@ -12,8 +12,12 @@ import { dlcLabel, previewImageUrl } from "../../../../../../lib/index";
 import { roomTypeLabel } from "../../utils/room-labels";
 import { categoryLabel } from "../../utils/category-labels";
 import { ContentLocaleService } from "../../services/content-locale.service";
+import { daysAgo, exactDate, relativeDate } from "../../utils/relative-date";
 
 const MAX_ROOM_CHIPS = 3;
+// How long an unrated blueprint is "New". A week: long enough to be seen by
+// someone who visits weekly, short enough that the chip stays rare.
+const NEW_FOR_DAYS = 7;
 
 @Component({
   selector: "app-blueprint-card",
@@ -58,7 +62,31 @@ export class BlueprintCardComponent {
       : $localize`Machine-translated. Original: ${this.item.name}:originalTitle:`;
   }
 
-  constructor(private localeService: ContentLocaleService) {}
+  constructor(
+    private localeService: ContentLocaleService,
+    @Inject(LOCALE_ID) private locale: string,
+  ) {}
+
+  /** "yesterday", "3 months ago"; the date itself is the tooltip. */
+  get dateLabel(): string {
+    return relativeDate(this.item.createdAt, this.locale);
+  }
+
+  get dateTitle(): string {
+    return exactDate(this.item.createdAt);
+  }
+
+  /**
+   * What an unrated card says. Nothing, as a rule: most blueprints have no
+   * rating, and "No ratings yet" on each would be the row of zeros that was
+   * taken off the cards. The exception is a blueprint posted this week, where
+   * the absence has a reason worth a word, and the word invites a look.
+   */
+  get isNew(): boolean {
+    if ((this.item.nbRatings ?? 0) > 0) return false;
+    const days = daysAgo(this.item.createdAt);
+    return days != null && days < NEW_FOR_DAYS;
+  }
   @Input() loggedIn = false;
   @Input() showOwner = true;
   /** Router navigation state attached to the details link, e.g. to enable a history-aware back-link. */

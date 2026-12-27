@@ -40,3 +40,24 @@ export function resolveOpenBlueprintTarget(
 
   return { kind: "import", text };
 }
+
+// The shortest thing treated as a share string when it turns up in the
+// search field. A share string is base64 of a compressed blueprint: hundreds
+// of characters with no space in them. No search is 120 characters without
+// one.
+const SHARE_STRING_MIN_LENGTH = 120;
+
+/**
+ * What a paste into the *search* field should open, or null when it is just
+ * something to search for. Stricter than the box: there, any text that is not
+ * a link is taken for a blueprint; here only what cannot be a search is.
+ */
+export function resolveSearchPaste(raw: string): OpenBlueprintTarget | null {
+  const target = resolveOpenBlueprintTarget(raw);
+  if (target == null || target.kind === "saved") return target;
+  const text = target.text;
+  const looksLikeFile = text.startsWith("{") && text.endsWith("}");
+  const looksLikeShareString =
+    text.length >= SHARE_STRING_MIN_LENGTH && !/\s/.test(text);
+  return looksLikeFile || looksLikeShareString ? target : null;
+}

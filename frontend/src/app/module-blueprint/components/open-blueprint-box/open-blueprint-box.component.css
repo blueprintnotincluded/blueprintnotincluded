@@ -2,21 +2,13 @@
   display: block;
 }
 
-/* An inset field on the board, the same recess the search box sits in. A
- * drag over it lifts the rule to the mark colour so the drop target is
- * unmistakable without a second surface appearing. */
+/* An inset field on the board, the same recess the search box sits in. */
 .open-box {
   margin-bottom: 20px;
   padding: 12px 14px 10px;
   background: var(--bni-inset);
   border: var(--bni-line-w) dashed var(--bni-rule-hi);
   border-radius: var(--bni-radius);
-  transition: border-color 120ms ease;
-}
-
-.open-box--dragging {
-  border-color: var(--bni-mark);
-  background: var(--bni-mark-tint);
 }
 
 .open-box__label {
