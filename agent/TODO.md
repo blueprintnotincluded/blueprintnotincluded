@@ -35,6 +35,26 @@ them from saves and forks and no longer offering an uploaded file that holds the
 - **Bridges overlapping bridges** is taken from the editor's original rule and from the
   stored blueprints, not from a game we ran.
 
+## Legacy import (2026-12-26) - dry run shipped, import and claiming open
+
+A backup of the original site's `blueprints` collection (4,222 documents, November 2019 to
+16 January 2022, owner ids but no users) holds nothing the site has today: its oldest
+blueprint is from March 2023. `npm run legacy-import:dry-run` reports what an import would
+take. Against an empty site: 2,436 blueprints from 838 owners, after 783 deleted by their
+owners, 836 copies of content already in the backup, and 167 with a junk name or next to
+nothing built.
+
+- **Run it against a copy of production.** The two site rules (same content, same name)
+  need the real `blueprintsearch` rows. From public names alone, 417 of the 2,436 share a
+  name with a live blueprint, nearly all of them generic ("SPOM" 26 times, "Base" 22) over
+  different content; whether the name rule stays as broad is decided on that run.
+- **The import.** One placeholder owner, original ids (so old links resolve) and
+  `createdAt` kept, a marker for where a document came from and its old owner id, likes
+  dropped, previews rendered afterwards. `legacy-import` refuses to run without
+  `--dry-run` until this exists.
+- **Claiming.** A signed-in user takes over a legacy blueprint; logged, reversible by an
+  admin. Honour system: the backup cannot say who an owner was.
+
 ## Playful skin (2026-12-26)
 
 Shipped: the discover pages (browse, blueprint details, profile, mods, their dialogs) are
