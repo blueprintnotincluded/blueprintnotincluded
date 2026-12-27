@@ -1001,8 +1001,12 @@ export class BrowsePageComponent implements OnInit, OnDestroy {
         if (requestId === this.facetRequestId) this.facetCounts = counts;
       },
       error: () => {
-        // Ask again at the next transition rather than keep no counts.
-        if (requestId === this.facetRequestId) this.facetRequestKey = null;
+        if (requestId !== this.facetRequestId) return;
+        // Ask again at the next transition. Until then no counts, which leaves
+        // every filter enabled: the old ones answer other filters, or the
+        // archive tab, and would disable filters that do have results.
+        this.facetRequestKey = null;
+        this.facetCounts = null;
       },
     });
   }

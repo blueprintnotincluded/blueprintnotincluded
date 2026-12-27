@@ -135,6 +135,17 @@ describe("BrowsePageComponent", () => {
       expect(second[6]).toBeGreaterThan(0);
     });
 
+    it("does not keep the archive's counts when the next ones fail", () => {
+      fixture.detectChanges();
+      component.selectSort("archive");
+      expect(component.facetCounts).not.toBeNull();
+      blueprintService.getBlueprintFacets.mockReturnValue(
+        throwError(() => new Error("network")),
+      );
+      component.selectSort("recent");
+      expect(component.facetCounts).toBeNull();
+    });
+
     it("goes back to everybody's blueprints on another tab", () => {
       fixture.detectChanges();
       component.selectSort("archive");
