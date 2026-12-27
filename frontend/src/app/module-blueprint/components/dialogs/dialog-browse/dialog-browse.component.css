@@ -50,6 +50,11 @@
   height: 200px;
 }
 
+/* the card preview is 480x300; the box here is square */
+.thumbnail img {
+  object-fit: contain;
+}
+
 .search {
   margin-top: 10px;
 }

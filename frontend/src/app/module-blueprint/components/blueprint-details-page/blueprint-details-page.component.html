@@ -193,10 +193,10 @@
             <!-- The whole picture is the button that enlarges it. No
                  width/height attrs: the CSS only sets width + aspect-ratio,
                  so a height attribute would win over aspect-ratio and stretch
-                 the box to the intrinsic pixel height.
-                 appFittedImage: the 1200 px hero only where the box needs
-                 it; on a narrow screen the 480 px card covers it at about a
-                 tenth of the bytes. -->
+                 the box to the intrinsic pixel height. Always the 1200 px
+                 hero: the card is no longer the same picture smaller (it is
+                 cropped to the build), and this box is rarely under 480
+                 device pixels now that it is the page's main element. -->
             <button
               *ngIf="hasRealThumbnail()"
               type="button"
@@ -206,10 +206,7 @@
               (click)="lightbox.open()"
             >
               <img
-                [appFittedImage]="previewFailed ? null : heroSrcset()"
-                [fittedSrc]="
-                  previewFailed ? details.thumbnail : heroPreviewUrl()
-                "
+                [src]="previewFailed ? details.thumbnail : heroPreviewUrl()"
                 (error)="previewFailed = true"
                 [alt]="details.name"
               />

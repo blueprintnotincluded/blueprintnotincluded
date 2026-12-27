@@ -273,6 +273,7 @@ describe('Blueprint preview images', function () {
       expect(card.headers['content-type']).to.match(/image\/webp/);
       const cardMeta = await sharp(card.body).metadata();
       expect(cardMeta.width).to.equal(480);
+      expect(cardMeta.height).to.equal(300);
 
       const og = await TestSetup.request().get(`/api/blueprints/${blueprintId}/preview/og.png`);
       expect(og.status).to.equal(200);
@@ -1202,9 +1203,15 @@ describe('Blueprint preview images', function () {
         .toBuffer({ resolveWithObject: true });
       const cardAlphaAt = (x: number, y: number) =>
         cardData[(y * cardInfo.width + x) * cardInfo.channels + 3];
-      // Card is resized 64 -> 480 (scale 7.5): grid lines land at x = n*60.
-      expect(cardAlphaAt(60, 100)).to.be.greaterThan(15);
-      expect(cardAlphaAt(30, 100)).to.be.lessThan(15);
+      // Nothing to trim on a blank master, so the whole 64 px square is
+      // fitted into the card's 276 px of height (scale 4.3125) and centred:
+      // it starts at x = 102, y = 12, and a cell is 34.5 px. Lines land at
+      // x = 102 + n*34.5, and carry on across the card either side.
+      expect(cardInfo.width).to.equal(480);
+      expect(cardInfo.height).to.equal(300);
+      expect(cardAlphaAt(240, 100)).to.be.greaterThan(15); // n = 4
+      expect(cardAlphaAt(223, 100)).to.be.lessThan(15); // mid-cell
+      expect(cardAlphaAt(33, 100)).to.be.greaterThan(15); // n = -2, outside the square
 
       const hero = await service.getVariant(blueprintId, null, 'hero.webp', async () => ({
         items: [],
@@ -1244,6 +1251,58 @@ describe('Blueprint preview images', function () {
       expect(channels[3].max).to.equal(0);
     });
 
+    // The card is the build, not the frame the master drew it in: a small
+    // build in a corner of the master fills the card.
+    it('crops card.webp to the build and keeps the grid on cell boundaries', async function () {
+      this.timeout(10000);
+      const size = 64;
+      // A 32x16 opaque block (4x2 cells at tileSize 8) away from the corner.
+      const raw = Buffer.alloc(size * size * 4);
+      for (let y = 24; y < 40; y++) {
+        for (let x = 8; x < 40; x++) {
+          const i = (y * size + x) * 4;
+          raw[i + 1] = 200;
+          raw[i + 3] = 255;
+        }
+      }
+      const framing = { tileSize: 8, offsetPx: { x: 0, y: 0 } };
+      const service = new PreviewImageService({
+        cacheDir: tempCacheDir('preview-card-crop-'),
+        disabled: false,
+        renderMasterFn: async () => ({ raw, width: size, height: size, framing }),
+      });
+      const card = await service.getVariant(
+        new Types.ObjectId().toString(),
+        null,
+        'card.webp',
+        async () => ({
+          items: [],
+        })
+      );
+      const { data, info } = await sharp(card!.buffer)
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      expect(info.width).to.equal(480);
+      expect(info.height).to.equal(300);
+      const at = (x: number, y: number) => {
+        const i = (y * info.width + x) * info.channels;
+        return { g: data[i + 1], a: data[i + 3] };
+      };
+      // The block is twice as wide as tall, so the width limits it: 456 px
+      // wide (480 less the margins), 228 tall, centred: x 12..468, y 36..264.
+      expect(at(240, 150)).to.deep.include({ a: 255 });
+      expect(at(240, 150).g).to.be.greaterThan(150);
+      expect(at(20, 150).a).to.equal(255);
+      expect(at(460, 150).a).to.equal(255);
+      expect(at(240, 44).a).to.equal(255);
+      expect(at(240, 256).a).to.equal(255);
+      // Above it there is only the grid: a line on the cell boundary one
+      // cell (57 px) left of the block's centre line, none mid-cell.
+      expect(at(240, 20).a).to.be.greaterThan(15);
+      expect(at(212, 20).a).to.be.lessThan(15);
+    });
+
     // An unfurl has no CSS to paint a ground behind a transparent image, so
     // og.png carries the board ground and, where framing allows, the grid.
     it('puts og.png on the board ground, with the grid on cell boundaries', async function () {
@@ -1276,7 +1335,11 @@ describe('Blueprint preview images', function () {
       });
       const pixels = async (buffer: Buffer) =>
         sharp(buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      const at = (img: { data: Buffer; info: { width: number; channels: number } }, x: number, y: number) => {
+      const at = (
+        img: { data: Buffer; info: { width: number; channels: number } },
+        x: number,
+        y: number
+      ) => {
         const i = (y * img.info.width + x) * img.info.channels;
         return [img.data[i], img.data[i + 1], img.data[i + 2]];
       };
