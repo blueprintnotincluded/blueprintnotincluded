@@ -4,8 +4,7 @@ import { BlueprintHelpers } from './blueprint-helpers';
 import { ROCKET_CONTROL_STATION_ID } from './blueprint-analyzer';
 import { ROCKET_INTERIOR_LAYOUT_SOURCES } from './rocket-interior-layouts';
 
-// Rocket interiors: the fixed walls, windows, ports, control station and door
-// of a habitat module, drawn as scenery under a blueprint that was built inside
+// Rocket interiors: the fixed walls, windows, ports and door of a habitat module, drawn as scenery under a blueprint that was built inside
 // one.
 //
 // The Blueprints mod ignores the rocket entirely: a blueprint made inside a
@@ -399,10 +398,15 @@ export function expandBoundsForRocketInterior(
 // Pieces the loaded database does not know are skipped rather than failing:
 // the scenery is flavour, and a database that predates a prefab should lose
 // one wall, not the whole facade. Pieces draw as ROCKET_INTERIOR_ART says.
+//
+// The control station is left out: the game puts one in every habitat, but the
+// player can take it down and build it elsewhere, so it is only drawn where
+// the blueprint has one. The layout keeps its cell, for the alignment.
 export function buildRocketInteriorScenery(placement: RocketInteriorPlacement): Blueprint {
   const scenery = new Blueprint();
   scenery.pauseChangeEvents();
   for (const piece of rocketInteriorWorldPieces(placement)) {
+    if (piece.id === ROCKET_CONTROL_STATION_ID) continue;
     const artId = ROCKET_INTERIOR_ART[piece.id] ?? piece.id;
     const item = BlueprintHelpers.createInstance(artId);
     if (item == null) continue;

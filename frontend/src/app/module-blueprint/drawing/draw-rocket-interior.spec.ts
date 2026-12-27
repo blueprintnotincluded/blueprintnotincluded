@@ -178,13 +178,13 @@ describe("DrawRocketInterior", () => {
     expect(placement.origin).toEqual({ x: 4, y: 3 });
 
     const layout = rocketInteriorLayout("small");
-    expect(overlay.hullItems).toHaveLength(layout.pieces.length);
+    // Every piece but the control station, which is the blueprint's to draw.
+    const drawnPieces = layout.pieces.length - 1;
+    expect(overlay.hullItems).toHaveLength(drawnPieces);
     // Every hull item was drawn into the hull container through its own
     // camera: one PIXI container per item, plus the door sprite.
     const hull = blueprintContainer.children[0];
-    expect(hull.children.length).toBeGreaterThanOrEqual(
-      layout.pieces.length + 1,
-    );
+    expect(hull.children.length).toBeGreaterThanOrEqual(drawnPieces + 1);
 
     // Backdrop: three star layers, the moon, the vignette, the bands.
     const starUrls = ROCKET_BACKDROP.stars.map((l) => l.url);
@@ -249,7 +249,7 @@ describe("DrawRocketInterior", () => {
 
     overlay.draw("medium", blueprint, camera, viewport);
     expect(overlay.hullItems).toHaveLength(
-      rocketInteriorLayout("medium").pieces.length,
+      rocketInteriorLayout("medium").pieces.length - 1,
     );
   });
 });

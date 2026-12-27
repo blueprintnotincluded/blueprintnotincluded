@@ -470,7 +470,9 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   wall tiles, the real port art, overlay/display treatment), through a private camera into a
   container sorted under every building. Nothing is added to the blueprint: no cost, no
   export, and the blueprint's own building on a hull cell simply draws over the hull's
-  (which also covers the altered-hull case with no detection).
+  (which also covers the altered-hull case with no detection). The template's control station
+  is not drawn: the player can take it down and build it elsewhere, so it shows only where the
+  blueprint has one. The layout keeps its cell for the alignment.
 - **Stored choice** — `Blueprint.rocketInterior` on the website record (`'small' |
   'medium' | null`), author-picked in the save dialog or the editor's Rocket interior menu
   and sent with the other metadata; `null`/absent = none. Chosen over the file's `metadata`
