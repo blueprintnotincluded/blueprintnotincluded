@@ -1639,6 +1639,107 @@ describe("BlueprintService", () => {
     });
   });
 
+  // A file from the site opens with its rocket where the author left it.
+  describe("the rocket in an exported file", () => {
+    const FILE = JSON.stringify({
+      friendlyname: "Rocket",
+      buildings: [{ buildingdef: "SomeModBuilding", offset: { x: 1, y: 1 } }],
+      digcommands: [],
+    });
+    let saveSpy: any;
+    const saved = () => JSON.parse(saveSpy.mock.lastCall[0]);
+    const KEY = "bni/rocket";
+
+    beforeEach(() => {
+      saveSpy = vi
+        .spyOn(BlueprintService, "saveTextFile")
+        .mockImplementation(() => {});
+    });
+
+    it("is written into a generated file and a share string", async () => {
+      service.setRocketInterior("small", { x: 2, y: 3 });
+      service.exportBlueprintFile("Rocket");
+      const written = '{"v":1,"module":"small","x":2,"y":3}';
+      expect(saved().metadata[KEY]).toBe(written);
+
+      const writeText = vi.fn(async (_text: string) => {});
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+      await service.copyBlueprintShareString("Rocket");
+      const text = await decodeBniShareString(writeText.mock.calls[0][0]);
+      expect(JSON.parse(text).metadata[KEY]).toBe(written);
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+      });
+    });
+
+    it("comes back on import, as part of an unmodified blueprint", async () => {
+      await service.openBlueprintFromShareString(FILE);
+      service.setRocketInterior("medium", { x: 4, y: 5 });
+      service.exportBlueprintFile("Rocket");
+      const file = saveSpy.mock.lastCall[0];
+
+      await service.openBlueprintFromShareString(FILE);
+      expect(service.metadata.rocketInterior).toBeUndefined();
+
+      await service.openBlueprintFromShareString(file);
+      expect(service.metadata.rocketInterior).toBe("medium");
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 4, y: 5 });
+      expect(service.isDirty).toBe(false);
+      expect(service.getValidRawSource()!.text).toBe(file);
+    });
+
+    it("is written into an unedited import, which keeps everything else", async () => {
+      await service.openBlueprintFromShareString(FILE);
+      service.setRocketInterior("small", { x: 2, y: 3 });
+      service.moveRocketInterior(0, 1);
+
+      service.exportBlueprintFile("Rocket");
+
+      const { metadata, blueprintVersion, ...rest } = saved();
+      expect(rest).toEqual(JSON.parse(FILE));
+      expect(blueprintVersion).toBe(3);
+      expect(JSON.parse(metadata[KEY])).toMatchObject({ x: 2, y: 4 });
+
+      service.setRocketInterior(null);
+      service.exportBlueprintFile("Rocket");
+      expect(saveSpy.mock.lastCall[0]).toBe(FILE);
+    });
+
+    it("turns an imported share string into a file when it is written in", async () => {
+      await service.openBlueprintFromShareString(
+        await encodeBniShareString(FILE),
+      );
+      service.setRocketInterior("small", { x: 2, y: 3 });
+      service.exportBlueprintFile("Rocket");
+      expect(saveSpy.mock.lastCall[1]).toBe("Rocket.blueprint");
+      expect(saved().metadata[KEY]).toContain("small");
+    });
+
+    it("is written into the file the server holds", async () => {
+      service.id = "bp1";
+      service.serverHasRawSource = true;
+      (service as any).serverRawSourceFormat = "bpv2-json";
+      (service as any).serverRawSourceMdbJson = JSON.stringify(
+        service.blueprint.toMdbBlueprint(),
+      );
+      mockHttp.get.mockReturnValue(of(FILE));
+
+      service.exportBlueprintFile("Rocket");
+      await vi.waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+      expect(saveSpy.mock.lastCall[0]).toBe(FILE);
+
+      service.setRocketInterior("small", { x: 2, y: 3 });
+      service.exportBlueprintFile("Rocket");
+      await vi.waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
+      expect(saved().metadata[KEY]).toContain("small");
+      expect(saved().buildings).toEqual(JSON.parse(FILE).buildings);
+    });
+  });
+
   describe("copyBlueprintShareString()", () => {
     let writeText: any;
 

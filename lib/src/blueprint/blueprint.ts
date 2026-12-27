@@ -12,6 +12,8 @@ import { BniBuilding } from '../io/bni/bni-building';
 import { Overlay } from '../enums/overlay';
 import { DrawHelpers } from '../drawing/draw-helpers';
 import { UtilityConnectionTracker } from '../utility-connection';
+import { encodeRocketInterior, movedRocket, ROCKET_METADATA_KEY } from './rocket-metadata';
+import type { RocketInteriorChoice } from './rocket-metadata';
 import {
   BniTerrainFeature,
   decodeTerrainFeatures,
@@ -205,7 +207,8 @@ export class Blueprint {
 
     this.foreignMetadata = {};
     for (const [key, value] of Object.entries(metadata ?? {}))
-      if (key !== TERRAIN_METADATA_KEY && typeof value === 'string')
+      // The rocket is ours too, but the site keeps it beside the blueprint, not in it
+      if (key !== TERRAIN_METADATA_KEY && key !== ROCKET_METADATA_KEY && typeof value === 'string')
         this.foreignMetadata[key] = value;
   }
 
@@ -576,7 +579,12 @@ export class Blueprint {
   // of the blueprint model (the site keeps a description beside the data, not in
   // it), so the caller passes it; written only when there is one, as the mod omits
   // empty keys, and it is what the mod's own blueprint list shows under the name.
-  public toBniBlueprint(friendlyname: string, userdesc?: string | null): BniBlueprint {
+  // `rocket` is held beside the data too: the habitat the author chose, if any.
+  public toBniBlueprint(
+    friendlyname: string,
+    userdesc?: string | null,
+    rocket?: RocketInteriorChoice | null
+  ): BniBlueprint {
     let returnValue: BniBlueprint = {
       friendlyname: friendlyname,
       buildings: [],
@@ -633,7 +641,10 @@ export class Blueprint {
     // Written even when we have no terrain of our own: foreign keys must
     // survive a re-save, and encodeTerrainFeatures returns undefined (omitting
     // the block, as the mod does) only when nothing at all is left to write.
-    const metadata = encodeTerrainFeatures(this.foreignMetadata, terrainFeatures);
+    const metadata = encodeRocketInterior(
+      encodeTerrainFeatures(this.foreignMetadata, terrainFeatures),
+      movedRocket(rocket, offset)
+    );
     if (metadata != null) {
       returnValue.blueprintVersion = 3;
       returnValue.metadata = metadata;
