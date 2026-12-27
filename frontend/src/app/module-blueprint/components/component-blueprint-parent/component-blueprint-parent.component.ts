@@ -704,8 +704,38 @@ export class ComponentBlueprintParentComponent
   }
 
   saveImages(exportOptions: ExportImageOptions) {
-    this.canvas.saveImages(exportOptions);
+    this.canvas.saveImages(exportOptions).catch(this.exportImageFailed);
   }
+
+  saveImage(exportOptions: ExportImageOptions) {
+    this.canvas.saveImage(exportOptions).catch(this.exportImageFailed);
+  }
+
+  copyImage(exportOptions: ExportImageOptions) {
+    this.canvas
+      .copyImage(exportOptions)
+      .then(() =>
+        this.messageService.add({
+          severity: "success",
+          summary: $localize`Image copied`,
+          detail: $localize`Paste it wherever you want to share it`,
+        }),
+      )
+      .catch(() =>
+        this.messageService.add({
+          severity: "error",
+          summary: $localize`Could not copy image`,
+          detail: $localize`Your browser did not allow it, try the download button`,
+        }),
+      );
+  }
+
+  private exportImageFailed = () =>
+    this.messageService.add({
+      severity: "error",
+      summary: $localize`Could not export images`,
+      detail: $localize`Try again with fewer pixels per tile`,
+    });
 
   loadTemplateIntoCanvas(template: Blueprint) {
     this.canvas.loadNewBlueprint(template);

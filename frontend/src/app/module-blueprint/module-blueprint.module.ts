@@ -37,7 +37,6 @@ import { PanelModule } from "primeng/panel";
 import { CheckboxModule } from "primeng/checkbox";
 import { ToggleSwitchModule } from "primeng/toggleswitch";
 import { FieldsetModule } from "primeng/fieldset";
-import { ListboxModule } from "primeng/listbox";
 import { ToggleButtonModule } from "primeng/togglebutton";
 import { DrawerModule } from "primeng/drawer";
 import { RadioButtonModule } from "primeng/radiobutton";
@@ -233,7 +232,6 @@ import { BuildMenuComponent } from "./components/build-menu/build-menu.component
     ToggleSwitchModule,
     CheckboxModule,
     FieldsetModule,
-    ListboxModule,
     ToggleButtonModule,
     DrawerModule,
     RadioButtonModule,

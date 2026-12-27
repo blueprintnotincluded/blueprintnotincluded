@@ -27,6 +27,9 @@ export class DialogExportImagesComponent implements OnInit {
   }
 
   @Output() saveImages = new EventEmitter<ExportImageOptions>();
+  // One overlay, whether or not it is checked for the zip.
+  @Output() saveImage = new EventEmitter<ExportImageOptions>();
+  @Output() copyImage = new EventEmitter<ExportImageOptions>();
 
   get finalSize(): string {
     return this.blueprintSize == null
@@ -90,8 +93,8 @@ export class DialogExportImagesComponent implements OnInit {
     return DrawHelpers.getOverlayUrl(overlay);
   }
 
-  overlayString(overlay: Overlay) {
-    return DrawHelpers.overlayString[overlay];
+  onlyOverlay(overlay: Overlay): ExportImageOptions {
+    return { ...this.exportOptions, selectedOverlays: [overlay] };
   }
 
   downloadImages() {
