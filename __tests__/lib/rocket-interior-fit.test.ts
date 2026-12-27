@@ -319,7 +319,11 @@ describe('Rocket interior fit', function () {
         ['LiquidConduit', 3, 0],
         ['LiquidConduit', 3, -1]
       );
-      expect(fitRocketInteriorAround('small', blueprint)!.origin).to.deep.equal({ x: 2, y: 3 });
+      expect(fitRocketInteriorAround('small', blueprint)).to.deep.equal({
+        origin: { x: 2, y: 3 },
+        ambiguous: false,
+        overflows: false,
+      });
     });
 
     it('leaves a build spread in and out of the rocket to the station', () => {
