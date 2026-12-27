@@ -57,7 +57,10 @@ import {
   UnsavedWorkSnapshot,
 } from "../../services/unsaved-work.service";
 import { PendingImportService } from "../../services/pending-import.service";
-import { ComponentCanvasComponent } from "../component-canvas/component-canvas.component";
+import {
+  ClipboardError,
+  ComponentCanvasComponent,
+} from "../component-canvas/component-canvas.component";
 import {
   BrowseData,
   MenuCommand,
@@ -704,31 +707,50 @@ export class ComponentBlueprintParentComponent
   }
 
   saveImages(exportOptions: ExportImageOptions) {
-    this.canvas.saveImages(exportOptions).catch(this.exportImageFailed);
+    this.canvas
+      .saveImages(exportOptions)
+      .then(this.warnIfIncomplete)
+      .catch(this.exportImageFailed);
   }
 
   saveImage(exportOptions: ExportImageOptions) {
-    this.canvas.saveImage(exportOptions).catch(this.exportImageFailed);
+    this.canvas
+      .saveImage(exportOptions)
+      .then(this.warnIfIncomplete)
+      .catch(this.exportImageFailed);
   }
 
   copyImage(exportOptions: ExportImageOptions) {
     this.canvas
       .copyImage(exportOptions)
-      .then(() =>
-        this.messageService.add({
-          severity: "success",
-          summary: $localize`Image copied`,
-          detail: $localize`Paste it wherever you want to share it`,
-        }),
-      )
-      .catch(() =>
+      .then((complete) => {
+        if (complete)
+          this.messageService.add({
+            severity: "success",
+            summary: $localize`Image copied`,
+            detail: $localize`Paste it wherever you want to share it`,
+          });
+        else this.warnIfIncomplete(complete);
+      })
+      .catch((error) => {
+        // Downloading would fail too: only suggest it when the copy is at fault.
+        if (!(error instanceof ClipboardError)) return this.exportImageFailed();
         this.messageService.add({
           severity: "error",
           summary: $localize`Could not copy image`,
           detail: $localize`Your browser did not allow it, try the download button`,
-        }),
-      );
+        });
+      });
   }
+
+  private warnIfIncomplete = (complete: boolean) => {
+    if (!complete)
+      this.messageService.add({
+        severity: "warn",
+        summary: $localize`Image incomplete`,
+        detail: $localize`Some of the art did not load, try again`,
+      });
+  };
 
   private exportImageFailed = () =>
     this.messageService.add({

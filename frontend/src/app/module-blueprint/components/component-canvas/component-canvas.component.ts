@@ -117,6 +117,12 @@ const PAN_TILES = 1;
 const SOLID_GROUND = 0x909090;
 const BLUEPRINT_GROUND = 0x007ad9;
 
+// How long a download has to read its blob before the memory is given back.
+const DOWNLOAD_GRACE_MS = 60000;
+
+/** The browser has no usable clipboard, or refused the copy. */
+export class ClipboardError extends Error {}
+
 @Component({
   selector: "app-component-canvas",
   templateUrl: "./component-canvas.component.html",
@@ -1223,9 +1229,11 @@ export class ComponentCanvasComponent
     const a = document.createElement("a");
     document.body.append(a);
     a.download = filename;
-    a.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    a.href = url;
     a.click();
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_GRACE_MS);
   }
 
   updateThumbnail() {
@@ -1347,34 +1355,53 @@ export class ComponentCanvasComponent
     });
   }
 
+  // The three below resolve to false when some of the art could not be loaded,
+  // and so is missing from the images.
+
   /** Downloads the selected overlays, in one zip. */
-  async saveImages(exportOptions: ExportImageOptions) {
+  async saveImages(exportOptions: ExportImageOptions): Promise<boolean> {
+    const { images, complete } = await this.renderImages(exportOptions);
     const zip = new JSZip();
-    for (const { filename, blob } of await this.renderImages(exportOptions))
-      zip.file(filename, blob);
+    for (const { filename, blob } of images) zip.file(filename, blob);
     await this.downloadZip(zip, "export.zip");
+    return complete;
   }
 
   /** Downloads the first selected overlay, as a png. */
-  async saveImage(exportOptions: ExportImageOptions) {
-    const [{ filename, blob }] = await this.renderImages(exportOptions);
-    this.downloadBlob(blob, filename);
+  async saveImage(exportOptions: ExportImageOptions): Promise<boolean> {
+    const { images, complete } = await this.renderImages(exportOptions);
+    this.downloadBlob(images[0].blob, images[0].filename);
+    return complete;
   }
 
-  /** Puts the first selected overlay on the clipboard, as a png. */
-  async copyImage(exportOptions: ExportImageOptions) {
+  /**
+   * Puts the first selected overlay on the clipboard, as a png. Rejects with a
+   * ClipboardError when the copy itself is what failed.
+   */
+  async copyImage(exportOptions: ExportImageOptions): Promise<boolean> {
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write)
-      throw new Error("Clipboard API unavailable");
+      throw new ClipboardError("Clipboard API unavailable");
 
     // Handed over while still pending: Safari only honours a write that starts
     // inside the click.
-    const png = this.renderImages(exportOptions).then(([{ blob }]) => blob);
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    const rendering = this.renderImages(exportOptions);
+    const png = rendering.then(({ images }) => images[0].blob);
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": png }),
+      ]);
+    } catch (error) {
+      // The write also fails when the image does: that error comes first.
+      await png;
+      throw new ClipboardError(String(error));
+    }
+    return (await rendering).complete;
   }
 
-  private async renderImages(
-    exportOptions: ExportImageOptions,
-  ): Promise<{ filename: string; blob: Blob }[]> {
+  private async renderImages(exportOptions: ExportImageOptions): Promise<{
+    images: { filename: string; blob: Blob }[];
+    complete: boolean;
+  }> {
     const clone = this.blueprint.clone();
     if (clone.blueprintItems.length == 0)
       throw new Error("No buildings to export");
@@ -1514,9 +1541,18 @@ export class ComponentCanvasComponent
       });
       const rt = new PIXI.RenderTexture(brt);
 
-      this.drawPixi.pixiApp.renderer.render(exportCamera.container, rt, false);
-
-      const canvas = this.drawPixi.pixiApp.renderer.extract.canvas(rt);
+      let canvas: HTMLCanvasElement;
+      try {
+        this.drawPixi.pixiApp.renderer.render(
+          exportCamera.container,
+          rt,
+          false,
+        );
+        canvas = this.drawPixi.pixiApp.renderer.extract.canvas(rt);
+      } finally {
+        // The canvas has its own copy of the pixels.
+        rt.destroy(true);
+      }
       const filename = "export_" + DrawHelpers.overlayString[overlay] + ".png";
       return new Promise<{ filename: string; blob: Blob }>((resolve, reject) =>
         // No blob when the image is too large for the browser.
@@ -1533,8 +1569,8 @@ export class ComponentCanvasComponent
     // overlay once so that all are asked for, then render when they are in.
     overlays.forEach(drawOverlay);
     const loading = waitForTextures(exportCamera.container);
-    if (loading != null) await loading;
-    return Promise.all(overlays.map(renderOverlay));
+    const complete = loading == null || (await loading);
+    return { images: await Promise.all(overlays.map(renderOverlay)), complete };
   }
 
   drawAll() {

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { NEVER, Observable, of, throwError } from "rxjs";
 
 import { AuthenticationService } from "src/app/module-blueprint/services/authentification-service";
+import { ClipboardError } from "../component-canvas/component-canvas.component";
 import { ComponentBlueprintParentComponent } from "./component-blueprint-parent.component";
 import { BlueprintService } from "src/app/module-blueprint/services/blueprint-service";
 import { MessageService } from "primeng/api";
@@ -288,6 +289,64 @@ describe("ComponentBlueprintParentComponent.noticeRocketStacks", () => {
     component.exportBlueprint();
     expect(blueprintService.exportBlueprintFile).toHaveBeenCalled();
     expect(rocketToasts()).toHaveLength(0);
+  });
+});
+
+// What the user is told after an image export. Same recipe as above, with the
+// canvas stubbed: how the images are made is its own spec's business.
+describe("ComponentBlueprintParentComponent image export", () => {
+  let component: ComponentBlueprintParentComponent;
+  let messageService: { add: ReturnType<typeof vi.fn> };
+
+  beforeEach(async () => {
+    messageService = { add: vi.fn() };
+    component = (
+      await createParent(messageService, [
+        {
+          provide: BlueprintService,
+          useValue: {
+            unsubscribeBlueprintChanged: vi.fn(),
+            unsubscribeImportError: vi.fn(),
+            unsubscribeNotFound: vi.fn(),
+          },
+        },
+      ])
+    ).componentInstance;
+  });
+
+  const toastAfter = async (
+    action: "saveImages" | "saveImage" | "copyImage",
+    result: Promise<boolean>,
+  ) => {
+    messageService.add.mockClear();
+    component.canvas = { [action]: () => result } as any;
+    component[action]({} as any);
+    await new Promise((resolve) => setTimeout(resolve));
+    return messageService.add.mock.calls.map(([toast]) => toast.summary);
+  };
+
+  it("confirms a copy, and says nothing of a download", async () => {
+    expect(await toastAfter("copyImage", Promise.resolve(true))).toEqual([
+      "Image copied",
+    ]);
+    expect(await toastAfter("saveImage", Promise.resolve(true))).toEqual([]);
+    expect(await toastAfter("saveImages", Promise.resolve(true))).toEqual([]);
+  });
+
+  it("warns when some of the art is missing", async () => {
+    for (const action of ["copyImage", "saveImage", "saveImages"] as const)
+      expect(await toastAfter(action, Promise.resolve(false))).toEqual([
+        "Image incomplete",
+      ]);
+  });
+
+  it("blames the browser only when the copy itself failed", async () => {
+    expect(
+      await toastAfter("copyImage", Promise.reject(new ClipboardError("no"))),
+    ).toEqual(["Could not copy image"]);
+    expect(
+      await toastAfter("copyImage", Promise.reject(new Error("too large"))),
+    ).toEqual(["Could not export images"]);
   });
 });
 
