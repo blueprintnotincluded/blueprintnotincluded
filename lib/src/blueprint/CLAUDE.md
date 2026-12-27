@@ -478,6 +478,7 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   (which also covers the altered-hull case with no detection). The template's control station
   is not drawn: the player can take it down and build it elsewhere, so it shows only where the
   blueprint has one. The layout keeps its cell for the alignment.
+  `PREVIEW_RENDER_VERSION` went to 9 for this.
 - **Stored choice** — `Blueprint.rocketInterior` on the website record (`'small' |
   'medium' | null`), author-picked in the save dialog or the editor's Rocket interior menu
   and sent with the other metadata; `null`/absent = none. Chosen over the file's `metadata`
