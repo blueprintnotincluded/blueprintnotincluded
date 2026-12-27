@@ -443,42 +443,13 @@
           class="blueprint-grid"
           [class.blueprint-grid--leaving]="listSwitching"
         >
-          <ng-container *ngFor="let item of blueprintListItems; let i = index">
-            <app-blueprint-card
-              animate.enter="card-enter"
-              [style.--enter-delay]="enterDelay(i)"
-              [item]="item"
-              [loggedIn]="loggedIn"
-            ></app-blueprint-card>
-            <section
-              *ngIf="i === archiveRowAfter - 1 && item.id && showArchiveRow"
-              class="archive-row"
-              aria-labelledby="archive-row-heading"
-            >
-              <div class="archive-row__head">
-                <h2 id="archive-row-heading" i18n>From the archive</h2>
-                <p i18n>
-                  Builds from the original site, 2019 to 2022. New picks every
-                  day.
-                </p>
-                <a [routerLink]="['/profile', archivePicks[0].ownerName]" i18n
-                  >See the whole archive</a
-                >
-              </div>
-              <div
-                class="archive-row__cards"
-                role="group"
-                aria-labelledby="archive-row-heading"
-                tabindex="0"
-              >
-                <app-blueprint-card
-                  *ngFor="let pick of archivePicks"
-                  [item]="pick"
-                  [loggedIn]="loggedIn"
-                ></app-blueprint-card>
-              </div>
-            </section>
-          </ng-container>
+          <app-blueprint-card
+            *ngFor="let item of blueprintListItems; let i = index"
+            animate.enter="card-enter"
+            [style.--enter-delay]="enterDelay(i)"
+            [item]="item"
+            [loggedIn]="loggedIn"
+          ></app-blueprint-card>
         </div>
       </main>
     </div>

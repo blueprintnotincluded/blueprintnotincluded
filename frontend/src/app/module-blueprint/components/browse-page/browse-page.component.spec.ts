@@ -46,7 +46,6 @@ describe("BrowsePageComponent", () => {
     blueprintService = {
       getBlueprints: vi.fn().mockReturnValue(of(makeResponse())),
       getBlueprintFacets: vi.fn().mockReturnValue(of(makeFacets())),
-      getArchivePicks: vi.fn().mockReturnValue(of({ blueprints: [] })),
     };
 
     authService = {
@@ -107,68 +106,41 @@ describe("BrowsePageComponent", () => {
     vi.advanceTimersByTime(600);
   }
 
-  describe("From the archive", () => {
-    const cards = (count: number, ownerName = "alice") =>
-      Array.from({ length: count }, (_, i) => ({
-        id: `${ownerName}-${i}`,
-        name: `Blueprint ${i}`,
-        ownerName,
-      }));
-    const row = () => fixture.debugElement.query(By.css(".archive-row"));
+  describe("From the archive tab", () => {
+    const ARCHIVE = "5dbc1e400000000000000001";
 
-    // The loading placeholders stay up for a moment before the cards land.
-    function load() {
-      fixture.detectChanges();
-      settleListTransition();
-      fixture.detectChanges();
-    }
-
-    beforeEach(() => {
+    it("lists and counts only the archive, best rated first, page after page", () => {
       vi.useFakeTimers();
-      blueprintService.getArchivePicks.mockReturnValue(
-        of({ blueprints: cards(4, "legacy-archive") }),
-      );
+      fixture.detectChanges();
       blueprintService.getBlueprints.mockReturnValue(
-        of(makeResponse(cards(10), 20)),
+        of(makeResponse([{ id: "a" }, { id: "b" }], 8)),
       );
-    });
+      component.selectSort("archive");
+      settleListTransition();
 
-    it("sits under the first six cards of the front page", () => {
-      load();
-      const grid = fixture.debugElement.query(By.css(".blueprint-grid"));
-      expect(grid.children.indexOf(row())).toBe(6);
-      expect(row().queryAll(By.css("app-blueprint-card")).length).toBe(4);
-    });
-
-    it("makes way for a search, a filter, another sort and the feed", () => {
-      fixture.detectChanges();
-      expect(component.showArchiveRow).toBe(true);
-      component.filterName = "spom";
-      expect(component.showArchiveRow).toBe(false);
-      component.filterName = "";
-      component.filterDlcs = ["EXPANSION1_ID"];
-      expect(component.showArchiveRow).toBe(false);
-      component.filterDlcs = [];
-      component.sort = "recent";
-      expect(component.showArchiveRow).toBe(false);
-      component.sort = "trending";
-      component.viewMode = "feed";
-      expect(component.showArchiveRow).toBe(false);
-    });
-
-    it("stays for someone whose account hides a pack", () => {
-      fixture.detectChanges();
-      component.excludeDlcs = ["EXPANSION1_ID"];
-      expect(component.showArchiveRow).toBe(true);
-    });
-
-    it("is left out when the picks do not load", () => {
-      blueprintService.getArchivePicks.mockReturnValue(
-        throwError(() => new Error("network")),
+      const pages = blueprintService.getBlueprints.mock.calls.filter(
+        (call: unknown[]) => call[1] === ARCHIVE,
       );
-      load();
-      expect(row()).toBeNull();
-      expect(component.blueprintListItems[0].id).toBe("alice-0");
+      expect([pages[0][5], pages[0][6]]).toEqual(["popular", 0]);
+      expect(
+        blueprintService.getBlueprintFacets.mock.lastCall[0].filterUserId,
+      ).toBe(ARCHIVE);
+      expect(router.navigate.mock.lastCall[1].queryParams).toEqual({
+        sort: "archive",
+      });
+
+      component.loadMore();
+      const second = blueprintService.getBlueprints.mock.lastCall;
+      expect(second[1]).toBe(ARCHIVE);
+      expect(second[6]).toBeGreaterThan(0);
+    });
+
+    it("goes back to everybody's blueprints on another tab", () => {
+      fixture.detectChanges();
+      component.selectSort("archive");
+      component.selectSort("recent");
+      const call = blueprintService.getBlueprints.mock.lastCall;
+      expect([call[1], call[5]]).toEqual([null, "recent"]);
     });
   });
 

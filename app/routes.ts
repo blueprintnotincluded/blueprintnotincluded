@@ -99,7 +99,6 @@ export class Routes {
     app.route('/api/getblueprintmod/:id').get(this.uploadBlueprintController.getBlueprintMod);
     app.route('/api/getblueprints').get(this.uploadBlueprintController.getBlueprints);
     app.route('/api/blueprintfacets').get(this.uploadBlueprintController.getBlueprintFacets);
-    app.route('/api/archive-picks').get(this.uploadBlueprintController.getArchivePicks);
     app.route('/api/version').get(this.versionController.getVersion);
     app.route('/api/health').get(this.healthController.getHealth);
     app.route('/api/mods').get(this.modController.getMods);

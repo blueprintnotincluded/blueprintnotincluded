@@ -43,10 +43,9 @@ blueprint is from March 2023. `npm run legacy-import` brings it in, published, u
 original ids (so old links resolve) and dates, all owned by the `legacy-archive` account,
 whose bio says what it is.
 
-- **From the archive.** Their dates keep them out of Newest and Trending, so Discover's
-  front page shows four a day in a row of their own, under the first six cards
-  (`app/api/services/archive-picks-service.ts`). Search and the category filters include
-  them like any other blueprint.
+- **From the archive.** Their dates keep them out of Newest and Trending, so Discover has a
+  tab for them after the sorts (`/discover?sort=archive`): the archive account's blueprints,
+  best rated first. Search and the category filters on the other tabs include them too.
 - **Not done**: translating the titles (`derive-search`), which costs money.
 - **No claiming.** Decided against: the backup cannot say who an owner was, so anyone could
   take over everything and delete it.
