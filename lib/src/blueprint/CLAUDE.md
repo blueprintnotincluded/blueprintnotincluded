@@ -435,9 +435,8 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   in place leaves its origin alone, since it may have been set by hand.
   `fitRocketInteriorAround` leaves the fewest footprint and dig cells outside the room, and
   takes the placement nearest to the station's among equals, so a station moved up no longer
-  takes the hull with it. The station's own placement is kept as long as the build stays in
-  the rocket with only a few cells on its walls: a wall the player replaced must not move the
-  hull. An *empty*
+  takes the hull with it. When no placement holds everything, the station's own is kept as
+  long as only a few cells are on the walls (one may have been built over). An *empty*
   blueprint has nothing to centre on, so the service centres the hull on the middle of the
   editor viewport (`viewportCentreCell`). The author can correct it: "Adjust position…" in the
   Rocket interior menu opens arrows (`RocketPositionPanelComponent`) that edit this field.

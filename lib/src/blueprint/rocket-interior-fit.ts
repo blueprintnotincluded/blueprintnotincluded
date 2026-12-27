@@ -383,9 +383,9 @@ export interface RocketInteriorPlacementAround {
 // only right while it stands where the game first put it; an author who moved
 // it up would see the hull go up with it and the rest end up under the floor.
 //
-// But the station keeps the hull while the build stays in the rocket and only a
-// few cells are on its walls: the player may have built in place of a wall, and
-// the hull must not move to take that in.
+// When no placement holds everything, the station keeps the hull as long as only
+// a few cells are on its walls: something may have been built in place of one,
+// and the hull must not leave its station for a placement that is no cleaner.
 //
 // Cells are whole footprints, and the dig commands of a capture, which are
 // room cells too. Pipes and wires run through walls and do not count. Null
@@ -433,17 +433,18 @@ export function fitRocketInteriorAround(
   const overflows = (origin: RocketInteriorCell) =>
     [...cells.values()].some(c => !rocketCells.has(key(c.x - origin.x, c.y - origin.y)));
 
-  if (fromStation != null) {
-    const count = held.get(key(fromStation.x, fromStation.y))?.count ?? 0;
-    if (cells.size - count <= limit && !overflows(fromStation))
-      return {
-        origin: fromStation,
-        ambiguous: [...held.values()].filter(p => p.count >= count).length > 1,
-        overflows: false,
-      };
-  }
-
   const most = Math.max(...[...held.values()].map(p => p.count));
+  const atStation =
+    fromStation == null ? 0 : (held.get(key(fromStation.x, fromStation.y))?.count ?? 0);
+  const stationHolds =
+    fromStation != null && cells.size - atStation <= limit && !overflows(fromStation);
+  if (stationHolds && most < cells.size)
+    return {
+      origin: fromStation,
+      ambiguous: [...held.values()].filter(p => p.count >= atStation).length > 1,
+      overflows: false,
+    };
+
   if (cells.size - most > limit) return null;
   const distance = ({ x, y }: RocketInteriorCell) =>
     Math.abs(x - wanted.x) + Math.abs(y - wanted.y);
@@ -451,5 +452,11 @@ export function fitRocketInteriorAround(
     .filter(p => p.count === most)
     .map(p => p.origin)
     .sort((a, b) => distance(a) - distance(b) || a.x - b.x || a.y - b.y);
-  return { origin: best[0], ambiguous: best.length > 1, overflows: overflows(best[0]) };
+  // Leaving a station that would do as well, but for its walls, is a guess too.
+  const leftStation = stationHolds && distance(best[0]) > 0;
+  return {
+    origin: best[0],
+    ambiguous: best.length > 1 || leftStation,
+    overflows: overflows(best[0]),
+  };
 }

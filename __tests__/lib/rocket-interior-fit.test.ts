@@ -352,18 +352,49 @@ describe('Rocket interior fit', function () {
       expect(ambiguous).to.equal(true);
     });
 
-    it('stays on the station when something was built in place of a wall', () => {
-      // Station at home: origin (0, 0). The nose cone could move to take in
-      // the tile on its wall.
-      const { stationOrigin, bounds } = rocketInteriorLayout('small');
-      const wall = { x: bounds.left, y: bounds.bottom + 1 };
+    it('leaves the floor under a station that has tiles below it', () => {
+      for (const module of ['small', 'medium'] as const) {
+        const { stationOrigin } = rocketInteriorLayout(module);
+        // The station alone would sink both tiles into the floor.
+        const blueprint = build(
+          [ROCKET_CONTROL_STATION_ID, stationOrigin.x, stationOrigin.y],
+          ['MetalTile', stationOrigin.x, stationOrigin.y - 1],
+          ['MetalTile', stationOrigin.x + 1, stationOrigin.y - 1]
+        );
+        const fit = fitRocketInteriorAround(module, blueprint)!;
+        expect(fit.origin).to.deep.equal({ x: 0, y: -1 });
+        expect(fit.overflows).to.equal(false);
+      }
+    });
+
+    it('stays on the station when a wall was built over and nothing holds it all', () => {
+      // Station at home: origin (0, 0). The room is filled from side to side,
+      // so no placement takes in the tile on the wall as well.
+      const { stationOrigin, bounds, room } = rocketInteriorLayout('small');
+      const row = room.filter(cell => cell.y === bounds.bottom + 3);
       const blueprint = build(
         [ROCKET_CONTROL_STATION_ID, stationOrigin.x, stationOrigin.y],
-        ['MetalTile', wall.x, wall.y]
+        ...row.map(({ x, y }): [string, number, number] => ['Ladder', x, y]),
+        ['MetalTile', bounds.left, bounds.bottom + 1]
       );
       const fit = fitRocketInteriorAround('small', blueprint)!;
       expect(fit.origin).to.deep.equal({ x: 0, y: 0 });
-      expect(fit).to.include({ ambiguous: true, overflows: false });
+      expect(fit.overflows).to.equal(false);
+    });
+
+    it('calls it a guess when it leaves a station that only had a tile on a wall', () => {
+      // The bottom row of the room and the tile under it fit one cell lower
+      // only, but the tile may just as well have been built over the floor.
+      const { stationOrigin, bounds, room } = rocketInteriorLayout('small');
+      const row = room.filter(cell => cell.y === bounds.bottom + 1);
+      const blueprint = build(
+        [ROCKET_CONTROL_STATION_ID, stationOrigin.x, stationOrigin.y],
+        ...row.map(({ x, y }): [string, number, number] => ['Ladder', x, y]),
+        ['MetalTile', stationOrigin.x, bounds.bottom]
+      );
+      const fit = fitRocketInteriorAround('small', blueprint)!;
+      expect(fit.origin).to.deep.equal({ x: 0, y: -1 });
+      expect(fit.ambiguous).to.equal(true);
     });
 
     it('says when part of the build is outside the rocket', () => {
