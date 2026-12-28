@@ -111,6 +111,26 @@ describe('cellStack', function () {
     );
   });
 
+  it('orders logic bridges, automation wires, and logic gates frontmost first', () => {
+    const blueprint = new Blueprint();
+    place(blueprint, 'LogicGateAND', 0, 0);
+    place(blueprint, 'LogicWire', 0, 0);
+    place(blueprint, 'LogicWire', 3, 0);
+    place(blueprint, 'LogicWireBridge', 2, 0);
+
+    for (const overlay of [Overlay.Automation, Overlay.Base]) {
+      applyOverlay(blueprint, overlay);
+      expect(
+        describeStack(cellStack(blueprint, { x: 0, y: 0 }, ALL_VISIBLE)),
+        `wire over gate in ${Overlay[overlay]}`
+      ).to.deep.equal(['building:LogicWire', 'building:LogicGateAND']);
+      expect(
+        describeStack(cellStack(blueprint, { x: 3, y: 0 }, ALL_VISIBLE)),
+        `bridge over wire in ${Overlay[overlay]}`
+      ).to.deep.equal(['building:LogicWireBridge', 'building:LogicWire']);
+    }
+  });
+
   it('keeps a gas cell at the bottom although it draws above the buildings in Base', () => {
     const blueprint = new Blueprint();
     place(blueprint, 'Wire', 0, 0);

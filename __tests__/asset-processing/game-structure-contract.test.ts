@@ -55,7 +55,7 @@ describe('Game structure contract (representative buildings)', () => {
     { id: 'LiquidConduit', sceneLayer: ZIndex.LiquidConduits, viewMode: Overlay.Liquid, objectLayer: 16, solidIn: [Overlay.Liquid] },
     { id: 'GasConduit', sceneLayer: ZIndex.GasConduits, viewMode: Overlay.Gas, objectLayer: 12, solidIn: [Overlay.Gas] },
     { id: 'SolidConduit', sceneLayer: ZIndex.SolidConduits, viewMode: Overlay.Conveyor, objectLayer: 20, solidIn: [Overlay.Conveyor] },
-    // Automation: wires draw behind gates since U59 (LogicWires=13, LogicGates=14).
+    // Automation: U59 SceneLayer enum values (LogicWires=13, LogicGates=14); render depth is tested below.
     { id: 'LogicWire', sceneLayer: ZIndex.LogicWires, viewMode: Overlay.Automation, objectLayer: 31, solidIn: [Overlay.Automation] },
     { id: 'LogicGateAND', sceneLayer: ZIndex.LogicGates, viewMode: Overlay.Automation, objectLayer: 30, solidIn: [Overlay.Automation] },
     // Plain buildings and tiles: Base overlay only, unless viewMode adds one.
@@ -273,6 +273,94 @@ describe('Game structure contract (representative buildings)', () => {
       camera.overlay = Overlay.Automation;
       pixelPack.cameraChanged(camera);
       expect(pixelPack.isOpaque).to.equal(true);
+    });
+
+    it('automation wires and ribbons draw above every non-bridge logic gate', () => {
+      const gateIds = database.buildings
+        .filter(
+          (b: any) =>
+            b.sceneLayer === ZIndex.LogicGates &&
+            b.buildLocationRule !== BuildLocationRule.LogicBridge
+        )
+        .map((b: any) => b.prefabId);
+      expect(gateIds).to.include.members([
+        'LogicGateAND',
+        'LogicGateOR',
+        'LogicGateXOR',
+        'LogicGateNOT',
+        'LogicGateBUFFER',
+        'LogicGateFILTER',
+        'LogicGateMultiplexer',
+        'LogicGateDemultiplexer',
+        'LogicMemory',
+        'LogicCounter',
+        'LogicRibbonReader',
+        'LogicRibbonWriter',
+      ]);
+
+      const camera = new CameraService({});
+      for (const overlay of [Overlay.Automation, Overlay.Base, Overlay.Power]) {
+        camera.overlay = overlay;
+        for (const wireId of ['LogicWire', 'LogicRibbon']) {
+          const wire = new BlueprintItem(wireId);
+          wire.cameraChanged(camera);
+          for (const gateId of gateIds) {
+            const gate = new BlueprintItem(gateId);
+            gate.cameraChanged(camera);
+            expect(
+              wire.depth,
+              `${wireId}.depth vs ${gateId}.depth in ${Overlay[overlay]}`
+            ).to.be.greaterThan(gate.depth);
+          }
+        }
+      }
+    });
+
+    it('logic wire and ribbon bridges stay above automation wires and logic gates', () => {
+      const camera = new CameraService({});
+      for (const overlay of [Overlay.Automation, Overlay.Base]) {
+        camera.overlay = overlay;
+        const gate = new BlueprintItem('LogicGateAND');
+        const wire = new BlueprintItem('LogicWire');
+        const ribbon = new BlueprintItem('LogicRibbon');
+        const wireBridge = new BlueprintItem('LogicWireBridge');
+        const ribbonBridge = new BlueprintItem('LogicRibbonBridge');
+        for (const item of [gate, wire, ribbon, wireBridge, ribbonBridge])
+          item.cameraChanged(camera);
+
+        expect(
+          wireBridge.depth,
+          `LogicWireBridge vs LogicWire in ${Overlay[overlay]}`
+        ).to.be.greaterThan(wire.depth);
+        expect(
+          ribbonBridge.depth,
+          `LogicRibbonBridge vs LogicRibbon in ${Overlay[overlay]}`
+        ).to.be.greaterThan(ribbon.depth);
+        expect(
+          wire.depth,
+          `LogicWire vs LogicGateAND in ${Overlay[overlay]}`
+        ).to.be.greaterThan(gate.depth);
+      }
+    });
+
+    it('logic gates stay above secondary automation buildings in Automation and above WireBridgesFront when dimmed', () => {
+      const camera = new CameraService({});
+      const gate = new BlueprintItem('LogicGateAND');
+      const sensor = new BlueprintItem('LogicSwitch');
+      const floorSwitch = new BlueprintItem('FloorSwitch');
+      const jointPlate = new BlueprintItem('WireBridgeHighWattage');
+
+      camera.overlay = Overlay.Automation;
+      gate.cameraChanged(camera);
+      sensor.cameraChanged(camera);
+      floorSwitch.cameraChanged(camera);
+      expect(gate.depth).to.be.greaterThan(sensor.depth);
+      expect(gate.depth).to.be.greaterThan(floorSwitch.depth);
+
+      camera.overlay = Overlay.Liquid;
+      gate.cameraChanged(camera);
+      jointPlate.cameraChanged(camera);
+      expect(gate.depth).to.be.greaterThan(jointPlate.depth);
     });
   });
 

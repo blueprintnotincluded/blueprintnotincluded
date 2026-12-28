@@ -178,9 +178,8 @@ export class SelectTool implements ITool {
       if (blueprintItem.buildableElements.indexOf(buildableElement) != -1)
         this.addToCollection(blueprintItem);
 
-    // TODO this does not seem to sort
     this.sameItemCollections = this.sameItemCollections.sort((i1, i2) => {
-      return i2.oniItem.zIndex - i1.oniItem.zIndex;
+      return i2.items[0].depth - i1.items[0].depth;
     });
 
     this.currentMultipleSelectionIndex = 0;
