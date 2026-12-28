@@ -76,6 +76,16 @@ describe("KeyboardShortcutService", () => {
       expect(undo).toHaveBeenCalledOnce();
     });
 
+    it("undoes on the key labelled Z of an AZERTY keyboard", () => {
+      const undo = vi.fn();
+      service.register(ShortcutAction.editUndo, undo);
+
+      press(service, { code: "KeyZ", key: "w", ctrlKey: true });
+      expect(undo).not.toHaveBeenCalled();
+      press(service, { code: "KeyW", key: "z", ctrlKey: true });
+      expect(undo).toHaveBeenCalledOnce();
+    });
+
     it("ignores an action with no handler registered", () => {
       expect(press(service, { code: "KeyW" }).handled).toBe(false);
     });
