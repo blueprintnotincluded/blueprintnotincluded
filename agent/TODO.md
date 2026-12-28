@@ -35,6 +35,18 @@ them from saves and forks and no longer offering an uploaded file that holds the
 - **Bridges overlapping bridges** is taken from the editor's original rule and from the
   stored blueprints, not from a game we ran.
 
+## Automation overlay draw order (2026-12-28) - shipped, two things unchecked
+
+In the Automation overlay automation wires and ribbons draw over the logic gates, and in
+every other view the gate covers the wire, as in game (#306, #376 and its follow-up;
+`BlueprintItem.cameraChanged`). The order was settled by looking at the game: the scene
+layers put gates in front in both cases, and the overlay lifts its wires regardless.
+
+- **Wire highlight** - the game tints the overlay's wires pinkish; the site draws them in
+  their plain colour.
+- **A gate under another building** - in the overlay a gate sits at depth 112.5, over a
+  sensor or switch (69) sharing its cells. Not compared with the game.
+
 ## Legacy import (2026-12-27) - shipped, 2,426 blueprints on production
 
 A backup of the original site's `blueprints` collection (4,222 documents, November 2019 to

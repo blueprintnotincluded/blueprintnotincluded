@@ -275,7 +275,7 @@ describe('Game structure contract (representative buildings)', () => {
       expect(pixelPack.isOpaque).to.equal(true);
     });
 
-    it('automation wires and ribbons draw above every non-bridge logic gate', () => {
+    it('wires and ribbons draw above every non-bridge logic gate in the Automation overlay, below it elsewhere', () => {
       const gateIds = database.buildings
         .filter(
           (b: any) =>
@@ -307,16 +307,19 @@ describe('Game structure contract (representative buildings)', () => {
           for (const gateId of gateIds) {
             const gate = new BlueprintItem(gateId);
             gate.cameraChanged(camera);
+            // In game: the Automation overlay lifts its wires over the gates;
+            // every other view leaves the gate covering the wire under it.
+            const [front, back] = overlay == Overlay.Automation ? [wire, gate] : [gate, wire];
             expect(
-              wire.depth,
+              front.depth,
               `${wireId}.depth vs ${gateId}.depth in ${Overlay[overlay]}`
-            ).to.be.greaterThan(gate.depth);
+            ).to.be.greaterThan(back.depth);
           }
         }
       }
     });
 
-    it('logic wire and ribbon bridges stay above automation wires and logic gates', () => {
+    it('logic wire and ribbon bridges stay above automation wires in and out of the overlay', () => {
       const camera = new CameraService({});
       for (const overlay of [Overlay.Automation, Overlay.Base]) {
         camera.overlay = overlay;
@@ -336,10 +339,11 @@ describe('Game structure contract (representative buildings)', () => {
           ribbonBridge.depth,
           `LogicRibbonBridge vs LogicRibbon in ${Overlay[overlay]}`
         ).to.be.greaterThan(ribbon.depth);
+        const [front, back] = overlay == Overlay.Automation ? [wire, gate] : [gate, wire];
         expect(
-          wire.depth,
+          front.depth,
           `LogicWire vs LogicGateAND in ${Overlay[overlay]}`
-        ).to.be.greaterThan(gate.depth);
+        ).to.be.greaterThan(back.depth);
       }
     });
 
