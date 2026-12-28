@@ -784,6 +784,29 @@ describe("SelectTool", () => {
       expect(tool.sameItemCollections[0].items[0]).toBe(item1);
     });
 
+    it("orders collections by render depth rather than raw zIndex", () => {
+      const metal = { id: "Copper" } as any;
+      const gate = {
+        ...makeBlueprintItem({ ...makeOniItem("LogicGateAND"), zIndex: 14 }),
+        buildableElements: [metal],
+        depth: 112.5,
+      };
+      const wire = {
+        ...makeBlueprintItem({ ...makeOniItem("LogicWire"), zIndex: 13 }),
+        buildableElements: [metal],
+        depth: 113,
+      };
+      mockBlueprintService.blueprint.blueprintItems = [gate, wire];
+
+      tool.selectEveryElement(metal);
+
+      expect(tool.sameItemCollections.map((c) => c.oniItem.id)).toEqual([
+        "LogicWire",
+        "LogicGateAND",
+      ]);
+      expect(tool.selectedItem).toBe(wire);
+    });
+
     it("emits selectionChanged", () => {
       const obs = { selectionChanged: vi.fn() };
       tool.subscribeSelectionChanged(obs);

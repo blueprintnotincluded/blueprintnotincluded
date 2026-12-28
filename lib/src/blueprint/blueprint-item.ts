@@ -19,6 +19,8 @@ import { CameraService } from '../drawing/camera-service';
 import { Overlay } from '../enums/overlay';
 import { Display } from '../enums/display';
 import { Visualization } from '../enums/visualization';
+import { ZIndex } from '../enums/z-index';
+import { BuildLocationRule } from '../enums/build-location-rule';
 import { ConnectionHelper, EIGHT_DIRECTIONS, UtilityConnection } from '../utility-connection';
 import { ConnectionType } from '../enums/connection-type';
 import { SpriteInfo } from '../drawing/sprite-info';
@@ -845,9 +847,22 @@ export class BlueprintItem {
     if (this.isOpaque) this.alpha = 1;
     else this.alpha = 0.3;
 
-    if (this.oniItem.isOverlayPrimary(itemOverlay)) this.depth = this.oniItem.zIndex + 100;
-    else if (this.oniItem.isOverlaySecondary(itemOverlay)) this.depth = this.oniItem.zIndex + 50;
-    else this.depth = this.oniItem.zIndex;
+    // U59's Grid.SceneLayer places LogicWires (13) behind LogicGates (14), which
+    // lets logic bridges arch over crossing wires, but non-bridge logic gates
+    // (AND, FILTER, Memory, Ribbon Reader, ...) share LogicGates too and their
+    // opaque flat icons bury wires routed across or between adjacent gates.
+    // Place non-bridge LogicGates items just behind LogicWires (above
+    // WireBridgesFront = 12) so wire connections stay visible while
+    // LogicWireBridge and LogicRibbonBridge still arch over wires.
+    const baseDepth =
+      this.oniItem.zIndex == ZIndex.LogicGates &&
+      this.oniItem.buildLocationRule != BuildLocationRule.LogicBridge
+        ? ZIndex.LogicWires - 0.5
+        : this.oniItem.zIndex;
+
+    if (this.oniItem.isOverlayPrimary(itemOverlay)) this.depth = baseDepth + 100;
+    else if (this.oniItem.isOverlaySecondary(itemOverlay)) this.depth = baseDepth + 50;
+    else this.depth = baseDepth;
 
     // Wall-plane decals always render behind whatever they're placed against -
     // see BlueprintItem.backwallDepth above. Except in their own overlay, whose point is
