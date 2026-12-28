@@ -16,6 +16,21 @@ AI-assisted contributions are welcome. Please say so in the PR description
 excellent precisely because they disclosed what was verified by a human and
 what wasn't.
 
+## Picking something to work on
+
+**An open issue is a request, not an accepted task.** Issues are filed by
+players and are not always triaged, so one being open does not mean the
+maintainer agrees it should be built, or built the way it is described. The
+ones that have been looked at and agreed carry the `accepted` label.
+
+For anything without that label, leave a comment on the issue before you
+start, or say in your PR how you checked that the request holds. For how
+something is drawn or behaves, the check is the game itself: the editor
+mirrors what the game shows, view by view and overlay by overlay, and the
+game's code alone has turned out not to be enough to tell. A PR against an
+unlabelled issue is still welcome; it is simply the point at which the idea
+gets reviewed along with the code.
+
 ## Getting set up
 
 The full toolchain (Node, native build deps for `canvas`/`sharp`, MongoDB,
