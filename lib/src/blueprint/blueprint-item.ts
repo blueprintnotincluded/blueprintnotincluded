@@ -847,14 +847,14 @@ export class BlueprintItem {
     if (this.isOpaque) this.alpha = 1;
     else this.alpha = 0.3;
 
-    // U59's Grid.SceneLayer places LogicWires (13) behind LogicGates (14), which
-    // lets logic bridges arch over crossing wires, but non-bridge logic gates
-    // (AND, FILTER, Memory, Ribbon Reader, ...) share LogicGates too and their
-    // opaque flat icons bury wires routed across or between adjacent gates.
-    // Place non-bridge LogicGates items just behind LogicWires (above
-    // WireBridgesFront = 12) so wire connections stay visible while
-    // LogicWireBridge and LogicRibbonBridge still arch over wires.
+    // The game draws a logic gate over the wires under it (Grid.SceneLayer:
+    // LogicWires = 13, LogicGates = 14) everywhere but in the Automation overlay,
+    // which highlights the wires and draws them over the gates so that the
+    // connections can be read (seen in game, 2026-12-28; the scene layers alone
+    // do not say so). There the non-bridge gates go just behind LogicWires, while
+    // LogicWireBridge and LogicRibbonBridge still arch over the wires.
     const baseDepth =
+      itemOverlay == Overlay.Automation &&
       this.oniItem.zIndex == ZIndex.LogicGates &&
       this.oniItem.buildLocationRule != BuildLocationRule.LogicBridge
         ? ZIndex.LogicWires - 0.5

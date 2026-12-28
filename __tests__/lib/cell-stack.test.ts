@@ -120,10 +120,15 @@ describe('cellStack', function () {
 
     for (const overlay of [Overlay.Automation, Overlay.Base]) {
       applyOverlay(blueprint, overlay);
+      // The wire is over the gate only in the Automation overlay, as in game.
       expect(
         describeStack(cellStack(blueprint, { x: 0, y: 0 }, ALL_VISIBLE)),
-        `wire over gate in ${Overlay[overlay]}`
-      ).to.deep.equal(['building:LogicWire', 'building:LogicGateAND']);
+        `wire and gate in ${Overlay[overlay]}`
+      ).to.deep.equal(
+        overlay == Overlay.Automation
+          ? ['building:LogicWire', 'building:LogicGateAND']
+          : ['building:LogicGateAND', 'building:LogicWire']
+      );
       expect(
         describeStack(cellStack(blueprint, { x: 3, y: 0 }, ALL_VISIBLE)),
         `bridge over wire in ${Overlay[overlay]}`

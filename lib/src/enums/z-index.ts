@@ -14,7 +14,8 @@ export enum ZIndex {
   WireBridges = 11,
   WireBridgesFront = 12,
   // U59 Grid.SceneLayer ordering (was Gates=13/GatesFront=14/Wires=15);
-  // BlueprintItem.cameraChanged renders logic wires above non-bridge gates.
+  // in the Automation overlay BlueprintItem.cameraChanged draws the wires over
+  // the non-bridge gates, as the game does there.
   LogicWires = 13,
   LogicGates = 14,
   LogicGatesFront = 15,
