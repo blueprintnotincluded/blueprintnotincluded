@@ -15,6 +15,8 @@ Editor input goes through an action layer, never raw key comparisons.
 - **`key-chord.ts`** — chord model over `KeyboardEvent.code` (physical key, like
   the game), with pure parse/serialize/format helpers. Serialized modifier order is fixed
   (`Ctrl+Alt+Shift+Meta+Code`); a spec fails on any default written out of order.
+  With Ctrl or Cmd held, the letters AZERTY swaps (A/Q, Z/W) are read as typed, so Ctrl+Z
+  undoes there; plain keys and other layouts stay physical.
 - **`services/keybinding.service.ts`** — resolves chord → action, detects conflicts, and
   persists **only the user's diff from the defaults** (`localStorage['bpni-keybindings-v1']`)
   so future default changes still reach existing users.

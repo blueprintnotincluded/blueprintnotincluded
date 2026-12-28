@@ -7,6 +7,9 @@
 // and makes "press a key to rebind" capture unambiguous. The tradeoff is that
 // on a non-QWERTY layout the printed label may not match the physical key -
 // which is exactly the behaviour ONI itself has.
+//
+// One exception: with Ctrl or Cmd held, AZERTY's swapped letters are read as
+// typed (see azertyCode), since Ctrl+Z is learned as a letter, not a position.
 
 export interface KeyChord {
   code: string;
@@ -46,12 +49,29 @@ export function makeChord(
   };
 }
 
+// The two pairs of letters AZERTY swaps, as physical code -> letter typed.
+const AZERTY_LETTERS: Record<string, string> = {
+  KeyW: "z",
+  KeyZ: "w",
+  KeyQ: "a",
+  KeyA: "q",
+};
+
+// No browser API names the layout everywhere, but each press gives both the
+// physical key and the letter, and no other common layout pairs them this way.
+function azertyCode(event: KeyboardEvent): string {
+  const letter = event.key?.toLowerCase();
+  return letter && AZERTY_LETTERS[event.code] === letter
+    ? "Key" + letter.toUpperCase()
+    : event.code;
+}
+
 export function chordFromEvent(event: KeyboardEvent): KeyChord | null {
   if (event.code == null || event.code == "" || isModifierCode(event.code))
     return null;
 
   return {
-    code: event.code,
+    code: event.ctrlKey || event.metaKey ? azertyCode(event) : event.code,
     ctrl: event.ctrlKey,
     alt: event.altKey,
     shift: event.shiftKey,

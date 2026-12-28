@@ -35,6 +35,50 @@ describe("key-chord", () => {
       expect(chordFromEvent(keyEvent({ code: "ControlRight" }))).toBeNull();
     });
 
+    describe("on an AZERTY keyboard", () => {
+      it.each([
+        ["KeyW", "z", "KeyZ"],
+        ["KeyZ", "w", "KeyW"],
+        ["KeyQ", "a", "KeyA"],
+        ["KeyA", "q", "KeyQ"],
+      ])(
+        "reads Ctrl or Cmd + %s as the letter typed, %s",
+        (code, key, read) => {
+          expect(
+            chordFromEvent(keyEvent({ code, key, ctrlKey: true })),
+          ).toEqual(makeChord(read, { ctrl: true }));
+          expect(
+            chordFromEvent(keyEvent({ code, key, metaKey: true })),
+          ).toEqual(makeChord(read, { meta: true }));
+        },
+      );
+
+      it("reads the capital letter Shift gives", () => {
+        const event = { code: "KeyW", key: "Z", ctrlKey: true, shiftKey: true };
+        expect(chordFromEvent(keyEvent(event))).toEqual(
+          makeChord("KeyZ", { ctrl: true, shift: true }),
+        );
+      });
+
+      // Z Q S D sit where W A S D do, as in the game.
+      it("keeps the physical key without Ctrl or Cmd", () => {
+        expect(chordFromEvent(keyEvent({ code: "KeyW", key: "z" }))).toEqual(
+          makeChord("KeyW"),
+        );
+      });
+    });
+
+    it.each([
+      ["QWERTY", "KeyZ", "z"],
+      ["QWERTZ", "KeyY", "z"],
+      ["Dvorak", "KeyW", ","],
+      ["Russian", "KeyZ", "я"],
+    ])("leaves %s on the physical key", (_layout, code, key) => {
+      expect(chordFromEvent(keyEvent({ code, key, ctrlKey: true }))).toEqual(
+        makeChord(code, { ctrl: true }),
+      );
+    });
+
     it("returns null when the event carries no code", () => {
       expect(chordFromEvent(keyEvent({ code: "" }))).toBeNull();
     });
