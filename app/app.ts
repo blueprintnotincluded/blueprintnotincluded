@@ -94,7 +94,14 @@ class App {
             // inert until the zone injects it.
             'https://cloudflareinsights.com',
             '*.sentry.io',
-            'https://www.google-analytics.com',
+            // Google Analytics picks the host by where the visitor is and by the
+            // property's settings: EU visits go to region1.analytics.google.com
+            // and are lost if it is refused. A wildcard does not cover the bare
+            // name. The advertising hosts it also tries (stats.g.doubleclick.net,
+            // www.google.<tld>/ads) are left out: reports do not need them.
+            'https://*.google-analytics.com',
+            'https://analytics.google.com',
+            'https://*.analytics.google.com',
             'https://www.google.com',
             'https://www.gstatic.com',
           ],

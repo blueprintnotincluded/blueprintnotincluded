@@ -379,6 +379,9 @@ At deploy:
 - **Set `BROWSE_INCREMENT=24`** in production's and staging's `app.env` (the example file and
   the local compose file carry it).
 - Analytics: a visit that ends within about 2 s of load is no longer counted.
+- Analytics: the CSP used to refuse the host Google's tag uses for EU visits
+  (`region1.analytics.google.com`), so those page views were lost. Expect EU numbers to step up
+  on the day this reaches production; it is not new traffic.
 
 Open:
 
