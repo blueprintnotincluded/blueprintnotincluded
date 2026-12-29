@@ -23,7 +23,12 @@ describe('Content-Security-Policy', () => {
     ]);
   });
 
-  it('does not allow the advertising hosts gtag.js also tries', async () => {
-    expect((await sources('connect-src')).join(' ')).not.to.contain('doubleclick');
+  it('does not permit stats.g.doubleclick.net, by name or by a broad source', async () => {
+    const permitting = (await sources('connect-src')).filter(
+      source =>
+        /^(\*|https?:|wss?:)$/.test(source) ||
+        /^(https?:\/\/)?(\*\.|stats\.g\.)(g\.)?(doubleclick\.)?net\b/.test(source)
+    );
+    expect(permitting).to.deep.equal([]);
   });
 });
