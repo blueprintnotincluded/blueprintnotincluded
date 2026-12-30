@@ -430,7 +430,8 @@ async function run() {
   await mongoose.connect(mongoUri);
   initModels();
 
-  if (process.argv.includes('--if-empty') && (await BlueprintModel.model.exists({}))) {
+  // By name: mongo-init.js puts one placeholder document in every new database.
+  if (process.argv.includes('--if-empty') && (await BlueprintModel.model.exists({ name: { $exists: true } }))) {
     console.log('This database has blueprints already; nothing seeded.');
     await mongoose.disconnect();
     return;
