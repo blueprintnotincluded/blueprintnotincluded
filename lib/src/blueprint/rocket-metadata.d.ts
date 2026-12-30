@@ -8,6 +8,6 @@ export interface RocketInteriorChoice {
 }
 export declare function decodeRocketInterior(metadata: Record<string, string> | null | undefined): RocketInteriorChoice | null;
 export declare function encodeRocketInterior(metadata: Record<string, string> | null | undefined, rocket: RocketInteriorChoice | null | undefined): Record<string, string> | undefined;
-export declare function withRocketInterior(file: BniBlueprint, rocket: RocketInteriorChoice | null): BniBlueprint | null;
+export declare function withRocketInterior(file: BniBlueprint, rocket: RocketInteriorChoice | null, savedOrigin?: RocketInteriorCell | null): BniBlueprint | null;
 export declare function movedRocket(rocket: RocketInteriorChoice | null | undefined, offset: RocketInteriorCell | null): RocketInteriorChoice | null;
 //# sourceMappingURL=rocket-metadata.d.ts.map

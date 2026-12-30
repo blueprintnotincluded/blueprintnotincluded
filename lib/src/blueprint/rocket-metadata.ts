@@ -77,11 +77,22 @@ export function encodeRocketInterior(
 // is kept, buildings of unknown mods included, which a file generated from the
 // parsed blueprint would lose. Returns null when the file already says this,
 // so that the caller serves it untouched.
+//
+// `savedOrigin` is for a file the site stored: the origin saved along with it.
+// Writing the rocket may have moved that file out of the negative cells, while
+// the blueprint and its origin stayed there. The file alone cannot tell, but
+// its own origin against the saved one gives the move, and `rocket` follows it.
 export function withRocketInterior(
   file: BniBlueprint,
-  rocket: RocketInteriorChoice | null
+  rocket: RocketInteriorChoice | null,
+  savedOrigin?: RocketInteriorCell | null
 ): BniBlueprint | null {
   const current = decodeRocketInterior(file.metadata);
+  if (current?.origin != null && savedOrigin != null)
+    rocket = movedRocket(rocket, {
+      x: current.origin.x - savedOrigin.x,
+      y: current.origin.y - savedOrigin.y,
+    });
   if (
     current?.module === rocket?.module &&
     current?.origin?.x === rocket?.origin?.x &&
