@@ -118,7 +118,7 @@ export class Routes {
     // Fallback image for cards when the preview render errors — the stored
     // save-time thumbnail decoded from its data URI
     app.route('/api/blueprints/:id/thumbnail').get(this.uploadBlueprintController.getBlueprintThumbnail);
-    // Verbatim BlueprintsV2 upload (byte-exact round-trip); 404 when absent
+    // Verbatim BlueprintsV2 upload, with the blueprint's rocket; 404 when absent
     app.route('/api/blueprints/:id/raw').get(this.uploadBlueprintController.getBlueprintRawSource);
     app.route('/api/blueprints/:id/comments').get(this.commentController.list);
     app.route('/api/blueprints/:id/versions').get(this.blueprintVersionController.listVersions);

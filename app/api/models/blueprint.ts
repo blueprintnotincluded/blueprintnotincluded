@@ -108,8 +108,9 @@ export interface Blueprint extends Document {
   // — the byte-exact source of truth for re-download (spec/blueprintsv2-
   // import-spec.md §8). Present only while the stored `data` still matches
   // the imported content: any edit-save or version restore clears it, so a
-  // served raw file can never disagree with the rendered blueprint. Must be
-  // excluded from every list query (like `data`).
+  // served raw file can never disagree with the rendered blueprint. The rocket
+  // (rocketInterior above) is written in as it is served. Must be excluded
+  // from every list query (like `data`).
   rawSource?: string | null;
   rawSourceFormat?: RawSourceFormat | null;
   // Materialized trending score ("new but also good"), computed by

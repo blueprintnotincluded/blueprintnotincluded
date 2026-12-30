@@ -672,7 +672,8 @@ export class BlueprintService implements IObsBlueprintChange {
   // without disturbing the editor's currently-open blueprint state — used by
   // the details page, which never opens the blueprint into the editor.
   // When the server holds the verbatim uploaded file it is served byte-exact
-  // (spec/blueprintsv2-import-spec.md §8); otherwise the server generates it.
+  // (spec/blueprintsv2-import-spec.md §8) but for the blueprint's rocket, which
+  // the server writes in; otherwise the server generates it.
   //
   // Never generated here: only the editor loads the game database, so a
   // Blueprint built on the details page resolves no building id, skips every
@@ -846,7 +847,7 @@ export class BlueprintService implements IObsBlueprintChange {
   // opening it in the editor. With Ctrl+V paste in the Blueprints mod this is the
   // shortest path from the site into a running game.
   //
-  // Serves the stored raw upload when the server has one -- a share-string verbatim,
+  // Serves the stored raw upload when the server has one -- a share-string as served,
   // a .blueprint file as the share-string encoding of its exact text -- and a
   // generated export otherwise, the same preference downloadBlueprintFile applies
   // to the file. The raw copy is worth preferring: it still holds everything the
