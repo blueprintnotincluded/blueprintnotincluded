@@ -64,6 +64,20 @@ file, and `DB_URI` / `SMTP_HOST` in `.env` become `localhost` rather than the
 `AUTH_MODE="local"` in `.env` too, if you want the same login picker on the
 host.
 
+### File ownership on Linux
+
+The containers run as uid 1000, the first user of most Linux machines, and
+write to the checkout. Under another uid, or under rootless podman, `setup`
+stops and says so. For rootless podman, map yourself to that user in a file of
+your own and add it with a second `-f`:
+
+```yaml
+x-me: &me { userns_mode: "keep-id:uid=1000,gid=1000", user: "1000:1000" }
+services: { setup: *me, app: *me, api: *me, web: *me }
+```
+
+Docker Desktop maps ownership itself and needs none of this.
+
 ### Several checkouts side by side
 
 Every port is a knob, so two checkouts can run at once on one machine without
@@ -87,7 +101,12 @@ Tests read a gitignored `.env.test.local` before `.env.test`, which is how
 `setup` points the suite at the container's Mongo (`mongodb://database:27017/
 blueprintnotincluded_test`) rather than the committed `127.0.0.1` default.
 
-`MONGO_TAG` picks another MongoDB image than the one production runs. `PORT` /
+`MONGO_TAG` picks another MongoDB image than the one production runs. A local
+database made under MongoDB 7 and never raised to 8.0 will not open in 8.2:
+start it once with `MONGO_TAG=8.0.23`, run
+`db.adminCommand({ setFeatureCompatibilityVersion: "8.0", confirm: true })` in
+`mongosh`, and remove the setting. That needs a Linux kernel older than 6.19.
+If the data does not matter, `dc down -v` starts over. `PORT` /
 `BACKEND_PORT` matter only if you are running the app outside the container on
 a machine where 3000 is taken.
 

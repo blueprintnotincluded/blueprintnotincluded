@@ -16,6 +16,11 @@ needs_install() {
     [ "$1/package-lock.json" -nt "$1/node_modules/.package-lock.json" ]
 }
 
+if [ ! -w . ]; then
+  echo "setup: this checkout belongs to uid $(stat -c %u .), and the containers run as" >&2
+  echo "uid $(id -u), which cannot write to it. See README, \"File ownership on Linux\"." >&2
+  exit 1
+fi
 mkdir -p log
 
 if [ ! -f .env ]; then

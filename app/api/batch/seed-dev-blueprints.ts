@@ -419,6 +419,9 @@ async function runUserOnly(): Promise<void> {
   await mongoose.disconnect();
 }
 
+// Set once `--if-empty` has found the database empty.
+let seedingEmpty = false;
+
 async function run() {
   const mongoUri = process.env.DB_URI;
   if (!mongoUri) throw new Error('DB_URI not set in environment');
@@ -431,10 +434,13 @@ async function run() {
   initModels();
 
   // By name: mongo-init.js puts one placeholder document in every new database.
-  if (process.argv.includes('--if-empty') && (await BlueprintModel.model.exists({ name: { $exists: true } }))) {
-    console.log('This database has blueprints already; nothing seeded.');
-    await mongoose.disconnect();
-    return;
+  if (process.argv.includes('--if-empty')) {
+    if (await BlueprintModel.model.exists({ name: { $exists: true } })) {
+      console.log('This database has blueprints already; nothing seeded.');
+      await mongoose.disconnect();
+      return;
+    }
+    seedingEmpty = true;
   }
 
   await cleanupPrior();
@@ -666,7 +672,10 @@ async function run() {
 }
 
 const userOnly = process.argv.includes('--user-only');
-(userOnly ? runUserOnly() : run()).catch(err => {
+(userOnly ? runUserOnly() : run()).catch(async err => {
   console.error(err);
+  // Half a fixture would look like a database with blueprints next time. This
+  // one had none, so all there is to remove is what this run wrote.
+  if (seedingEmpty) await cleanupPrior().catch(e => console.error('cleanup failed too:', e));
   process.exit(1);
 });
