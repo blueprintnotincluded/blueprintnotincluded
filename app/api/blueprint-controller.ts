@@ -727,10 +727,10 @@ export class BlueprintController {
 
   // GET /api/blueprints/:id/raw — the verbatim BlueprintsV2 upload, served
   // byte-exact (spec/blueprintsv2-import-spec.md §8) but for the rocket the
-  // site holds, which is written into it (rawSourceWithRocket). 404 when the blueprint
-  // has no stored raw (never imported, or edited since import), or when the
-  // file holds exact duplicates (servesRawSource). Never
-  // regenerated from the parsed model.
+  // site holds, which is written into it (rawSourceWithRocket). 404 when the
+  // blueprint has no stored raw (never imported, or edited since import), or
+  // when the file holds exact duplicates (servesRawSource). Never regenerated
+  // from the parsed model.
   public async getBlueprintRawSource(req: Request, res: Response): Promise<void> {
     if (BlueprintModel.model == null) {
       res.status(503).send();
