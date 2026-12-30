@@ -55,6 +55,7 @@ import { deriveRooms } from './services/room-derivation-service';
 import { deriveMods } from './services/mod-derivation-service';
 import { deriveDlcs } from './services/dlc-derivation-service';
 import { dropDuplicateBuildings } from './services/duplicate-buildings-service';
+import { MAX_RAW_SOURCE_BYTES, rawSourceWithRocket } from './services/raw-source-service';
 import { detectLanguage } from './services/language-detection-service';
 import { TranslationService } from './services/translation-service';
 import {
@@ -94,11 +95,6 @@ export { PUBLISHED_FILTER };
 
 // How many "you might also like" cards the details page shows
 const RELATED_LIMIT = 6;
-
-// Upper bound for the verbatim BlueprintsV2 upload we store for byte-exact
-// re-download. Real .blueprint files are tens of KB; the cap only guards the
-// 16MB Mongo document limit (data + thumbnail + rawSource share it).
-const MAX_RAW_SOURCE_BYTES = 2 * 1024 * 1024;
 
 // Anonymous feed responses are viewer-independent, so Cloudflare can cache
 // them at the edge; slightly stale lists are fine. Responses to requests
@@ -730,7 +726,8 @@ export class BlueprintController {
   }
 
   // GET /api/blueprints/:id/raw — the verbatim BlueprintsV2 upload, served
-  // byte-exact (spec/blueprintsv2-import-spec.md §8). 404 when the blueprint
+  // byte-exact (spec/blueprintsv2-import-spec.md §8) but for the rocket the
+  // site holds, which is written into it (rawSourceWithRocket). 404 when the blueprint
   // has no stored raw (never imported, or edited since import), or when the
   // file holds exact duplicates (servesRawSource). Never
   // regenerated from the parsed model.
@@ -749,7 +746,9 @@ export class BlueprintController {
     try {
       const blueprint = await BlueprintModel.model
         .findOne({ _id: id, deletedAt: null })
-        .select('name owner isPublished rawSource rawSourceFormat data')
+        .select(
+          'name owner isPublished rawSource rawSourceFormat data rocketInterior rocketInteriorOrigin'
+        )
         .lean();
       if (
         !blueprint ||
@@ -759,6 +758,8 @@ export class BlueprintController {
         res.status(404).json(apiError(404, 'No raw blueprint source available'));
         return;
       }
+
+      const file = await rawSourceWithRocket(blueprint);
 
       // Fetching the original file is a download
       BlueprintController.recordCounter('download', req, blueprint);
@@ -774,7 +775,7 @@ export class BlueprintController {
         'Content-Disposition',
         attachmentDisposition(blueprint.name, isShareString ? '.txt' : '.blueprint')
       );
-      res.send(blueprint.rawSource);
+      res.send(file);
     } catch (err) {
       console.log('Blueprint raw source error');
       console.log(err);
