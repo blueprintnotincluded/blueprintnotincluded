@@ -437,6 +437,8 @@ export class BlueprintService implements IObsBlueprintChange {
   serverHasRawSource = false;
   private serverRawSourceFormat: string | null = null;
   private serverRawSourceMdbJson: string | null = null;
+  // The rocket's origin as saved with that file, which may sit elsewhere in it
+  private serverRocketOrigin: RocketInteriorCell | null = null;
 
   private clearRawSource() {
     this.rawSource = null;
@@ -446,6 +448,7 @@ export class BlueprintService implements IObsBlueprintChange {
     this.serverHasRawSource = false;
     this.serverRawSourceFormat = null;
     this.serverRawSourceMdbJson = null;
+    this.serverRocketOrigin = null;
   }
 
   // The held raw text, provided the open blueprint still serializes to
@@ -634,6 +637,7 @@ export class BlueprintService implements IObsBlueprintChange {
           this.clearRawSource();
           this.serverHasRawSource = response.hasRawSource === true;
           this.serverRawSourceFormat = response.rawSourceFormat ?? null;
+          this.serverRocketOrigin = response.rocketInteriorOrigin ?? null;
           this.metadata = {
             category: response.category ?? null,
             subcategory: response.subcategory ?? null,
@@ -774,12 +778,13 @@ export class BlueprintService implements IObsBlueprintChange {
         this.serverRawSourceFormat,
       );
       const rocket = this.rocketChoice;
+      const savedOrigin = this.serverRocketOrigin;
       this.http
         .get(`/api/blueprints/${this.id}/raw`, { responseType: "text" })
         .pipe(
           switchMap(async (raw) => {
             const { bni } = await BlueprintService.parseBniText(raw);
-            const withRocket = withRocketInterior(bni, rocket);
+            const withRocket = withRocketInterior(bni, rocket, savedOrigin);
             return withRocket != null
               ? { text: JSON.stringify(withRocket), extension: ".blueprint" }
               : { text: raw, extension };
@@ -1405,6 +1410,8 @@ export class BlueprintService implements IObsBlueprintChange {
             this.serverRawSourceFormat = validRaw?.format ?? null;
             this.serverRawSourceMdbJson =
               validRaw != null ? this.rawSourceMdbJson : null;
+            this.serverRocketOrigin =
+              validRaw != null ? (body.rocketInteriorOrigin ?? null) : null;
             // The server has the saved state now. If nothing changed
             // meanwhile there is nothing left to recover; otherwise the
             // newer edits stay unsaved (and persisted)

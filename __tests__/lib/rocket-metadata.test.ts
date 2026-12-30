@@ -125,5 +125,35 @@ describe('Rocket metadata', function () {
       expect(decodeTerrainFeatures(result.metadata)).to.deep.equal([{ id: 'OilWell', x: 2, y: 3 }]);
       expect(decodeRocketInterior(result.metadata)!.origin).to.deep.equal({ x: 4, y: 2 });
     });
+
+    // The site stores the moved file beside a blueprint and an origin that are not.
+    describe('and stored after it left the negative cells', () => {
+      const original = file({ buildings: [{ ...unknown, offset: { x: -2, y: -1 } } as any] });
+      const saved = { x: 4, y: 5 };
+      const stored = withRocketInterior(original, { module: 'small', origin: saved })!;
+
+      it('is left alone when the rocket did not change', () => {
+        expect(decodeRocketInterior(stored.metadata)!.origin).to.deep.equal({ x: 6, y: 6 });
+        const again = withRocketInterior(stored, { module: 'small', origin: { ...saved } }, saved);
+        expect(again).to.equal(null);
+      });
+
+      it('takes a rocket moved since, and the buildings stay put', () => {
+        const next = withRocketInterior(
+          stored,
+          { module: 'medium', origin: { x: 5, y: 5 } },
+          saved
+        )!;
+        expect(next.buildings).to.deep.equal(stored.buildings);
+        expect(decodeRocketInterior(next.metadata)).to.deep.equal({
+          module: 'medium',
+          origin: { x: 7, y: 6 },
+        });
+      });
+
+      it('loses it when the author chooses none', () => {
+        expect(withRocketInterior(stored, null, saved)).to.not.have.property('metadata');
+      });
+    });
   });
 });

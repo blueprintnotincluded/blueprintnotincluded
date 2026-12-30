@@ -1738,6 +1738,48 @@ describe("BlueprintService", () => {
       expect(saved().metadata[KEY]).toContain("small");
       expect(saved().buildings).toEqual(JSON.parse(FILE).buildings);
     });
+
+    // Writing the rocket moves such a file out of the negative cells, but not
+    // the blueprint and the origin saved beside it.
+    it("stays on the buildings when a file with negative cells is saved and reopened", async () => {
+      mockAuth.isLoggedIn.mockReturnValue(true);
+      mockHttp.post.mockReturnValue(of({ id: "bp1" }));
+      const buildings = [
+        { buildingdef: "SomeModBuilding", offset: { x: -2, y: -1 } },
+      ];
+      await service.openBlueprintFromShareString(
+        JSON.stringify({ ...JSON.parse(FILE), buildings }),
+      );
+      service.setRocketInterior("small", { x: 4, y: 5 });
+      service.saveBlueprint(false).subscribe();
+      const body = mockHttp.post.mock.calls[0][1];
+
+      mockHttp.get.mockImplementation((url: string) =>
+        of(
+          url.endsWith("/raw")
+            ? body.rawSource
+            : {
+                ...body,
+                id: "bp1",
+                data: body.blueprint,
+                hasRawSource: true,
+              },
+        ),
+      );
+      service.openBlueprintFromId("bp1");
+      expect(service.metadata.rocketInteriorOrigin).toEqual({ x: 4, y: 5 });
+
+      service.exportBlueprintFile("Rocket");
+      await vi.waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+      expect(saveSpy.mock.lastCall[0]).toBe(body.rawSource);
+      expect(JSON.parse(saved().metadata[KEY])).toMatchObject({ x: 6, y: 6 });
+
+      service.moveRocketInterior(1, 0);
+      service.exportBlueprintFile("Rocket");
+      await vi.waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
+      expect(saved().buildings[0].offset).toEqual({ x: 0, y: 0 });
+      expect(JSON.parse(saved().metadata[KEY])).toMatchObject({ x: 7, y: 6 });
+    });
   });
 
   describe("copyBlueprintShareString()", () => {
