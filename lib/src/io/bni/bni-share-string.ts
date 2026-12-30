@@ -6,7 +6,9 @@
 // Discriminator for the verbatim raw upload stored on a blueprint record
 // (§8): 'bpv2-json' = the .blueprint file text, 'bpv2-sharestring' = the
 // clipboard share-string text. Downloads serve the stored text
-// unmodified, but for the rocket the site holds (app raw-source-service.ts).
+// unmodified, unless the site holds a rocket it lacks (app
+// raw-source-service.ts). Writing that in serializes the file again, and may
+// move its contents out of the negative cells.
 export const RAW_SOURCE_FORMATS = ['bpv2-json', 'bpv2-sharestring'] as const;
 export type RawSourceFormat = (typeof RAW_SOURCE_FORMATS)[number];
 

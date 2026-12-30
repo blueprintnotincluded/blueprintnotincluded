@@ -505,8 +505,9 @@ scenery under the blueprint, with the game's landed backdrop, so a visitor sees 
   negative cells but not the stored blueprint, so a stored file is compared with the origin
   saved beside it (`savedOrigin`) before the rocket is written again. The server does the same
   when it serves a stored file (`app/api/services/raw-source-service.ts`), so one saved before
-  this key existed gets its rocket too. Files made in the game have no such key and are still
-  fitted.
+  this key existed gets its rocket too. It serves the file as uploaded when the rocket has no
+  stored position, when the file cannot be read, and when a share-string unpacks to more than
+  2 MB. Files made in the game have no such key and are still fitted.
 - **The look lives in one place** — `lib/src/drawing/rocket-backdrop.ts`: star layers
   (scale, parallax, alpha), moon (size in cells, crest above the floor, horizontal offset),
   vignette (radii and centre per module; the fade curve is baked into `vignette.png` by

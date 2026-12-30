@@ -126,22 +126,6 @@ describe('Rocket metadata', function () {
       expect(decodeRocketInterior(result.metadata)!.origin).to.deep.equal({ x: 4, y: 2 });
     });
 
-    it('stays in the negative cells when the rocket has no position', () => {
-      const original = file({ buildings: [{ ...unknown, offset: { x: -2, y: -1 } } as any] });
-
-      const served = withRocketInterior(original, { module: 'small', origin: null }, null)!;
-      expect(served.buildings).to.deep.equal(original.buildings);
-      expect(decodeRocketInterior(served.metadata)).to.deep.equal({
-        module: 'small',
-        origin: null,
-      });
-
-      // Placed in the editor afterwards, it still lands on the buildings.
-      const placed = withRocketInterior(served, { module: 'small', origin: { x: 4, y: 5 } }, null)!;
-      expect(placed.buildings[0].offset).to.deep.equal({ x: 0, y: 0 });
-      expect(decodeRocketInterior(placed.metadata)!.origin).to.deep.equal({ x: 6, y: 6 });
-    });
-
     // The site stores the moved file beside a blueprint and an origin that are not.
     describe('and stored after it left the negative cells', () => {
       const original = file({ buildings: [{ ...unknown, offset: { x: -2, y: -1 } } as any] });

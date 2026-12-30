@@ -102,10 +102,8 @@ export function withRocketInterior(
 
   const result: BniBlueprint = JSON.parse(JSON.stringify(file));
   // As in toBniBlueprint: the mod moves everything but `metadata` out of the
-  // negative cells, so that is done here and the metadata follows. Not for a
-  // rocket without a position: nothing has to follow, and a file moved without
-  // one written in it could not be told from one that never was.
-  const offset = rocket?.origin != null ? modSanitizeOffset(result) : null;
+  // negative cells, so that is done here and the metadata follows.
+  const offset = rocket != null ? modSanitizeOffset(result) : null;
   if (offset != null) {
     applySanitizeOffset(result, offset);
     const terrain = decodeTerrainFeatures(result.metadata);

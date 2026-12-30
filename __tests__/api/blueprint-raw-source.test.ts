@@ -148,8 +148,10 @@ describe('Blueprint raw source round-trip API', function () {
       expect(decodeRocketInterior(file.metadata)!.origin).to.deep.equal({ x: 4, y: 5 });
     });
 
-    it('leaves a file alone without a rocket, or when it already says so', async function () {
+    it('leaves a file alone without a placed rocket, or when it already says so', async function () {
       expect((await served({ rawSource: OLD_TEXT })).text).to.equal(OLD_TEXT);
+      const unplaced = { rawSource: OLD_TEXT, rocketInterior: 'small', overwrite: true };
+      expect((await served(unplaced)).text).to.equal(OLD_TEXT);
 
       // Moved out of its negative cells when the editor wrote the rocket; the
       // origin saved beside it was not.

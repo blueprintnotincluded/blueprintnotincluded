@@ -4,8 +4,9 @@ import { encodeBniShareString, withRocketInterior } from '../../../lib/index';
 import { Blueprint } from '../models/blueprint';
 
 // Upper bound for the verbatim BlueprintsV2 upload we store for byte-exact
-// re-download. Real .blueprint files are tens of KB; the cap only guards the
-// 16MB Mongo document limit (data + thumbnail + rawSource share it).
+// re-download, and for what a stored share-string may unpack to. Real .blueprint
+// files are tens of KB; the cap guards the 16MB Mongo document limit (data +
+// thumbnail + rawSource share it) and the server's memory.
 export const MAX_RAW_SOURCE_BYTES = 2 * 1024 * 1024;
 
 const gunzipAsync = promisify(gunzip);
@@ -17,7 +18,9 @@ const gunzipAsync = promisify(gunzip);
 //
 // Without a rocket, or when the file already says the same, the text comes back
 // byte-exact. So does a file that cannot be read: it is what the author
-// uploaded, and nothing checked its content when it was stored.
+// uploaded, and nothing checked its content when it was stored. And so it does
+// for a rocket with no stored position: writing one can move the file out of its
+// negative cells, and only the position in the file tells the editor how far.
 export async function rawSourceWithRocket(
   blueprint: Pick<
     Blueprint,
@@ -25,14 +28,13 @@ export async function rawSourceWithRocket(
   >
 ): Promise<string> {
   const text = blueprint.rawSource!;
-  if (blueprint.rocketInterior == null) return text;
+  const { rocketInterior: module, rocketInteriorOrigin: origin } = blueprint;
+  if (module == null || origin == null) return text;
 
   const isShareString = blueprint.rawSourceFormat === 'bpv2-sharestring';
-  const origin = blueprint.rocketInteriorOrigin ?? null;
   try {
     const file = JSON.parse(isShareString ? await decodeCapped(text) : text);
-    const rocket = { module: blueprint.rocketInterior, origin };
-    const withRocket = withRocketInterior(file, rocket, origin);
+    const withRocket = withRocketInterior(file, { module, origin }, origin);
     if (withRocket == null) return text;
     const json = JSON.stringify(withRocket);
     return isShareString ? await encodeBniShareString(json) : json;
