@@ -40,6 +40,11 @@ x-node: &node
     dockerfile: Dockerfile
     args:
       NODE_VERSION: '24.22.2'
+  # A real PID 1. Without one nothing reaps: a test run killed from outside (a
+  # timed-out exec, a dropped session) left every orphaned vitest fork a zombie
+  # in `app` and the live ones running. And `api` and `web` ignored the stop
+  # signal, so each restart waited ten seconds for the kill.
+  init: true
   environment: &node-env
     NODE_ENV: development
     npm_config_cache: /home/node/.npm
@@ -104,11 +109,6 @@ services:
   # runtime, so restarting a server never disturbs a session in here.
   app:
     <<: *node
-    # A real PID 1. `sleep infinity` never reaps, so a test run killed from
-    # outside (a timed-out exec, a dropped session) left every orphaned
-    # vitest fork a zombie here and the live ones running. The init process
-    # reaps them on any Compose runtime.
-    init: true
     command: sleep infinity
     stdin_open: true
     tty: true
