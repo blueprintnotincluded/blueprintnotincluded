@@ -42,10 +42,9 @@ services:
       - "${APP_PORT:-3000}:3000"
 
   database:
-    # MONGO_TAG: the 8.0 line (8.0.29 checked) refuses to start on Linux
-    # kernels 6.19 and newer (SERVER-121912); 8.2 does. Set MONGO_TAG=8.2 in
-    # .env on such a host rather than editing the default, which CI shares.
-    image: mongo:${MONGO_TAG:-8.0.23}
+    # The version production runs (deploy/compose.yml). Not the 8.0 line,
+    # which does not start on Linux kernels 6.19 and newer (SERVER-121912).
+    image: mongo:${MONGO_TAG:-8.2.12}
     environment:
       - "MONGO_INITDB_DATABASE=blueprintnotincluded"
     volumes:

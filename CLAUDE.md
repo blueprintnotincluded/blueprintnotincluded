@@ -43,9 +43,9 @@ The toolchain lives in `.devcontainer/` — Node, the native build deps for
 `canvas` and `sharp`, MongoDB and Mailpit. Everything below runs **inside the
 app container**; the host needs only a container runtime.
 
-- `docker compose --env-file .env -f .devcontainer/docker-compose.yml up -d` - Bring up the whole stack. `--env-file` is required: compose looks for `.env` beside the compose file, not at the repo root
+- `docker compose -f .devcontainer/docker-compose.yml up -d` - Bring up the whole stack. A `setup` service first installs dependencies, builds `lib/`, migrates and loads sample blueprints into an empty database (`scripts/dev-container-setup.sh`); `api` and `web` start when it has succeeded. A checkout with its own ports or `COMPOSE_PROJECT_NAME` in `.env` adds `--env-file .env`: compose looks beside the compose file, not at the repo root
 - `... exec app bash` - A shell in the container, where every command below runs. `app` runs no servers, so nothing you do in it disturbs one
-- `npm ci && (cd frontend && npm ci) && npm run build:lib && npm run migrate:up` - First run only. The migration is part of it: the schema the code expects is not the schema a fresh database has. The `api` and `web` services poll for the result and start serving on their own; do **not** run `npm run dev` or `npm start` by hand
+- `scripts/dev-container-setup.sh`, then `... restart api web` - After a change to a lockfile, `lib/` or `migrations/`. Do **not** run `npm run dev` or `npm start` by hand
 - `... logs -f api web` / `... restart api` - Watch or bounce a server
 - Frontend: http://localhost:4200, Backend: http://localhost:3000
 - From inside, the database is `database:27017` and mail is `mailhog:1025` — service names, not localhost
@@ -267,11 +267,11 @@ Copy `.env.sample` to `.env` and configure:
 - `MAILJET_API_KEY`/`MAILJET_SECRET_KEY`/`MAILJET_FROM_EMAIL` - Required in production for email
 - `SITE_URL` - Base URL included in password reset links
 - `PORT` - Backend listen port (default 3000). Links never derive from it — they use `HOST` / `SITE_URL` — so several checkouts can listen on different ports behind one hostname each
-- `WEB_PORT` / `API_PORT` / `MONGO_PORT` / `MAILPIT_SMTP_PORT` / `MAILPIT_UI_PORT` / `COMPOSE_PROJECT_NAME` - Read by `docker compose` from `.env` to publish the container's ports on other **host** ports and keep one checkout's containers and volumes apart from another's. Inside the container the ports never move (4200 and 3000), so `PORT` and `BACKEND_PORT` matter only for a host-side run. `MONGO_TAG` picks the database image (default `8.0.23`; `8.2` on Linux kernels ≥ 6.19, where 8.0.x will not start — SERVER-121912). Details in README "Several checkouts side by side"
+- `WEB_PORT` / `API_PORT` / `MONGO_PORT` / `MAILPIT_SMTP_PORT` / `MAILPIT_UI_PORT` / `COMPOSE_PROJECT_NAME` - Read by `docker compose` from `.env` to publish the container's ports on other **host** ports and keep one checkout's containers and volumes apart from another's. Inside the container the ports never move (4200 and 3000), so `PORT` and `BACKEND_PORT` matter only for a host-side run. `MONGO_TAG` picks the database image (default `8.2.12`, as in production). Details in README "Several checkouts side by side"
 
 ## Database
 
-Uses MongoDB 8.0.23 locally and 8.2 in CI — GitHub's runners moved to a kernel ≥ 6.19 on 2026-10-18, where 8.0.x will not start (SERVER-121912). Production and staging run `mongo:8.2.12` self-hosted on the Hetzner server (`deploy/compose.yml`, Ubuntu 26.04 = kernel 7.0; the data was restored there from a dump of the DigitalOcean 7.0.34 cluster at the 2026-10-25 cut-over, which was the upgrade — see `deploy/README.md`). Mongoose models in `app/api/models/`:
+Uses MongoDB 8.2 everywhere: 8.0.x does not start on Linux kernels ≥ 6.19 (SERVER-121912), which GitHub's runners have had since 2026-10-18. Production and staging run `mongo:8.2.12` self-hosted on the Hetzner server (`deploy/compose.yml`, Ubuntu 26.04 = kernel 7.0; the data was restored there from a dump of the DigitalOcean 7.0.34 cluster at the 2026-10-25 cut-over, which was the upgrade — see `deploy/README.md`). Mongoose models in `app/api/models/`:
 
 - `blueprint.ts` - Blueprint documents
 - `user.ts` - User accounts

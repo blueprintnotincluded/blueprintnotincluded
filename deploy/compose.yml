@@ -68,8 +68,8 @@ services:
     logging: *logging
 
   mongo:
-    # Pinned to the patch the dev container and CI run (MONGO_TAG=8.2 in the
-    # devcontainer, mongo:8.2 in backend-test.yml), so a deploy's `compose pull`
+    # Pinned to the patch the dev container and CI run (.devcontainer/,
+    # and mongo:8.2 in backend-test.yml), so a deploy's `compose pull`
     # never upgrades the database by accident: moving it is an edit here. Not
     # the 8.0 line: 8.0.x refuses to start on Linux kernels 6.19 through 7.0.13
     # (SERVER-121912, a TCMalloc rseq bug), and Ubuntu 26.04 ships kernel 7.0.

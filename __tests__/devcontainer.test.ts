@@ -32,7 +32,7 @@ describe('.devcontainer', () => {
     // The publish script reads the tag from this line; a second image line
     // would be a second toolchain.
     expect(compose.match(/^\s*image: .*blueprintnotincluded-dev/gm)).to.have.length(1);
-    for (const svc of ['app', 'api', 'web']) {
+    for (const svc of ['setup', 'app', 'api', 'web']) {
       expect(compose).to.match(new RegExp(`^ {2}${svc}:\\n(?: {4}#.*\\n)* {4}<<: \\*node$`, 'm'));
     }
   });

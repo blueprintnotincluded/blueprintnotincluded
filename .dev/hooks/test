@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# rickyard test [task] -- [mocha args]            the backend suite
+# rickyard test [task] -- frontend [ng test args] the frontend suite
+#
+# In the app container, against this stack's own test database. A killed
+# `exec` client leaves what it started running in the container, and test
+# pools stack up that way, so the run gets its own process group, which is
+# killed when this script ends for any reason it can catch, or after
+# TEST_TIMEOUT seconds (default 1800).
+set -euo pipefail
+. "$DEV_WORKTREE/.dev/lib.sh"
+shift # the task's name
+dir=/app
+if [ "${1:-}" = frontend ]; then dir=/app/frontend; shift; fi
+
+app=$(container app)
+[ -n "$app" ] || { echo "the app container is not running" >&2; exit 1; }
+
+pidfile=/tmp/test-run-$$-$(date +%s)
+stop() {
+  "$CLI" exec "$app" bash -c '
+    pid=$(cat "$1" 2>/dev/null) || exit 0
+    kill -TERM -- "-$pid" 2>/dev/null
+    for _ in 1 2 3 4 5; do kill -0 -- "-$pid" 2>/dev/null || break; sleep 1; done
+    kill -KILL -- "-$pid" 2>/dev/null
+    rm -f "$1"' _ "$pidfile" >/dev/null 2>&1 || true
+}
+trap stop EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# In the background and waited for, so a signal is acted on at once.
+"$CLI" exec -w "$dir" "$app" setsid --wait bash -c '
+  echo $$ > "$1"; limit=$2; shift 2
+  exec timeout --foreground --kill-after=10 "$limit" npm test -- "$@"
+' _ "$pidfile" "${TEST_TIMEOUT:-1800}" "$@" &
+wait $!

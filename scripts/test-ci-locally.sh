@@ -37,7 +37,7 @@ test_backend() {
     
     # Start MongoDB in Docker
     print_status "Starting MongoDB container..."
-    docker run -d --name test-mongo -p 27017:27017 mongo:8.0.23
+    docker run -d --name test-mongo -p 27017:27017 mongo:8.2.12
     
     # Wait for MongoDB to be ready
     print_status "Waiting for MongoDB to be ready..."

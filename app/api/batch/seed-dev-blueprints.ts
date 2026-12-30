@@ -5,6 +5,7 @@
 //
 // Usage:
 //   npm run seed:dev-blueprints   # full social-graph seed (destructive re-seed)
+//   npm run seed:dev-blueprints -- --if-empty   # ...only into a database with no blueprints
 //   npm run seed:dev-user         # ONLY ensure/restore the protected user + print its token
 //
 // Re-running is safe: it wipes the disposable @bpni.local fixture and recreates it.
@@ -428,6 +429,12 @@ async function run() {
 
   await mongoose.connect(mongoUri);
   initModels();
+
+  if (process.argv.includes('--if-empty') && (await BlueprintModel.model.exists({}))) {
+    console.log('This database has blueprints already; nothing seeded.');
+    await mongoose.disconnect();
+    return;
+  }
 
   await cleanupPrior();
 
