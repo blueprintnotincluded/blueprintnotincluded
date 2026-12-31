@@ -16,22 +16,21 @@ version, and compose pulls it (building locally only when the tag is not
 published). Open the folder in a devcontainer-aware editor, or drive it by hand:
 
 ```bash
-# One-time setup: copy environment configuration
-cp .env.sample .env
-
-# Bring the stack up. --env-file is not optional: compose looks for .env
-# beside the compose file, not at the repo root.
-dc() { docker compose --env-file .env -f .devcontainer/docker-compose.yml "$@"; }
-dc up -d          # add --build to try an edit to .devcontainer/Dockerfile
-
-# First run only: install and build, from inside the app container
-dc exec app bash -lc 'npm ci && (cd frontend && npm ci) && npm run build:lib && npm run migrate:up'
+dc() { docker compose -f .devcontainer/docker-compose.yml "$@"; }
+dc up -d
 ```
 
-That is the whole setup. `api` and `web` are services, not something you start
-by hand — they poll for `node_modules` and `lib/index.js` and begin serving the
-moment the install above finishes, live-reloading from the bind-mounted source
-after that. `dc logs -f api web` to watch them, `dc restart api` to bounce one.
+That is the whole setup. A one-time `setup` service installs the dependencies,
+builds `lib/`, runs the migrations, loads sample blueprints into an empty
+database and creates `.env` and `.env.test.local` if they are missing
+(`scripts/dev-container-setup.sh`). The first run takes a few minutes;
+`dc logs -f setup` shows it working. `api` and `web` start when it is done and
+live-reload from the bind-mounted source after that. `dc logs -f api web` to
+watch them, `dc restart api` to bounce one.
+
+After pulling a change to a lockfile, `lib/` or `migrations/`, run
+`dc up -d && dc restart api web`. To try an edit to `.devcontainer/Dockerfile`,
+give it a new tag (below) and run `dc up -d --build`.
 
 - **Frontend**: http://localhost:4200 (Angular dev server with API proxy)
 - **Backend API**: http://localhost:3000 (Express with ts-node-dev)
@@ -54,8 +53,9 @@ there disturbs one.
 No checkout ships real WorkOS keys, so the devcontainer sets `AUTH_MODE=local`
 on the container: the login page offers a one-click "Sign in as…" picker over
 two dev users (an admin and an ordinary account), seeded automatically at
-boot — no setup, no console paste. `npm run seed:dev-blueprints` adds the
-rest of the social-graph fixture on demand. See `AUTH_MODE` in `CLAUDE.md` "Environment Configuration".
+boot — no setup, no console paste. `npm run seed:dev-blueprints` puts the
+sample blueprints, forks, comments and follows back to their first state on
+demand. See `AUTH_MODE` in `CLAUDE.md` "Environment Configuration".
 
 To run the app straight on the host instead — Node 24.22.2 per `.nvmrc` —
 `./dev-setup.sh` starts just the database and mail from the production compose
@@ -63,6 +63,20 @@ file, and `DB_URI` / `SMTP_HOST` in `.env` become `localhost` rather than the
 `database` / `mailhog` service names the sample ships. Uncomment
 `AUTH_MODE="local"` in `.env` too, if you want the same login picker on the
 host.
+
+### File ownership on Linux
+
+The containers run as uid 1000, the first user of most Linux machines, and
+write to the checkout. Under another uid, or under rootless podman, `setup`
+stops and says so. For rootless podman, map yourself to that user in a file of
+your own and add it with a second `-f`:
+
+```yaml
+x-me: &me { userns_mode: "keep-id:uid=1000,gid=1000", user: "1000:1000" }
+services: { setup: *me, app: *me, api: *me, web: *me }
+```
+
+Docker Desktop maps ownership itself and needs none of this.
 
 ### Several checkouts side by side
 
@@ -75,16 +89,26 @@ Per checkout, in `.env`: `WEB_PORT` (the Angular dev server — the one you open
 `API_PORT`, `MONGO_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT`, and
 `COMPOSE_PROJECT_NAME` so the containers and volumes stay apart. `.env.sample`
 has the block, commented out; the defaults above are what you get when it stays
-that way.
+that way. Compose looks for `.env` beside the compose file, not at the repo
+root, so with any of these set every command needs the file named:
+`docker compose --env-file .env -f .devcontainer/docker-compose.yml …`.
 
-Tests read a gitignored `.env.test.local` before `.env.test`, which is how the
-suite is pointed at the container's Mongo (`mongodb://database:27017/
+[rickyard](https://github.com/by-de-sine/rickyard) does all of that for you,
+one git worktree and one stack per task; `.dev/` describes this project to it.
+It is optional, and nothing else here depends on it.
+
+Tests read a gitignored `.env.test.local` before `.env.test`, which is how
+`setup` points the suite at the container's Mongo (`mongodb://database:27017/
 blueprintnotincluded_test`) rather than the committed `127.0.0.1` default.
 
-Two knobs are about the host rather than the checkout: `MONGO_TAG`, because no
-MongoDB 8.0 image starts on Linux kernels 6.19 and newer (SERVER-121912) — set
-it to `8.2` on such a host — and `PORT` / `BACKEND_PORT`, which matter only if
-you are running the app outside the container on a machine where 3000 is taken.
+`MONGO_TAG` picks another MongoDB image than the one production runs. A local
+database made under MongoDB 7 and never raised to 8.0 will not open in 8.2:
+start it once with `MONGO_TAG=8.0.23`, run
+`db.adminCommand({ setFeatureCompatibilityVersion: "8.0", confirm: true })` in
+`mongosh`, and remove the setting. That needs a Linux kernel older than 6.19.
+If the data does not matter, `dc down -v` starts over. `PORT` /
+`BACKEND_PORT` matter only if you are running the app outside the container on
+a machine where 3000 is taken.
 
 ### Production Testing
 
@@ -204,7 +228,7 @@ Build the image
 
 Run mongodb
 
-`docker run -d -p 27017:27017 mongo:8.0.23`
+`docker run -d -p 27017:27017 mongo:8.2.12`
 
 Run the image and backend
 

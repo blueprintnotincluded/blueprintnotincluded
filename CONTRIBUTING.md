@@ -37,11 +37,8 @@ The full toolchain (Node, native build deps for `canvas`/`sharp`, MongoDB,
 Mailpit) lives in a dev container — the host needs only a container runtime:
 
 ```bash
-cp .env.sample .env
-docker compose --env-file .env -f .devcontainer/docker-compose.yml up -d
-docker compose --env-file .env -f .devcontainer/docker-compose.yml exec app bash
-# then, inside the container, first run only:
-npm ci && (cd frontend && npm ci) && npm run build:lib && npm run migrate:up
+docker compose -f .devcontainer/docker-compose.yml up -d       # the first run takes a few minutes
+docker compose -f .devcontainer/docker-compose.yml exec app bash   # a shell with the toolchain
 ```
 
 Frontend: http://localhost:4200 · Backend: http://localhost:3000

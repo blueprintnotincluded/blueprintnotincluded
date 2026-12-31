@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# On an `up` of a stack that was already running, `setup` may have changed
+# dependencies or lib/ under the servers, and compose leaves those running.
+set -euo pipefail
+. "$DEV_WORKTREE/.dev/lib.sh"
+"$CLI" restart $(container api) $(container web) >/dev/null

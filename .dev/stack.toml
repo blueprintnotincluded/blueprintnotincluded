@@ -1,0 +1,28 @@
+# How rickyard (https://github.com/by-de-sine/rickyard) runs one stack per git
+# worktree. Optional: README "Development" is the way without it. The stack
+# itself is .devcontainer's; this file only says which ports and settings
+# differ from one worktree to the next.
+[stack]
+driver  = "compose"
+compose = [".devcontainer/docker-compose.yml"]
+app     = "app"
+code    = ["setup", "api", "web"]
+images  = "pull"
+workdir = "/app"
+# through the Angular dev server's proxy, so it answers once both servers do
+ready   = { url = "{url}/api/version", status = 200, timeout = "10m" }
+
+[ports]
+web     = { from = 42010, step = 10, env = "WEB_PORT", preview = true }
+api     = { from = 42011, step = 10, env = "API_PORT" }
+mongo   = { from = 42012, step = 10, env = "MONGO_PORT" }
+smtp    = { from = 42013, step = 10, env = "MAILPIT_SMTP_PORT" }
+mail_ui = { from = 42014, step = 10, env = "MAILPIT_UI_PORT" }
+
+[env]
+file     = ".env"
+template = ".env.sample"
+set      = { COMPOSE_PROJECT_NAME = "{project}-{slug}", HOST = "{url}", SITE_URL = "{url}" }
+
+[hosts]
+mail = { port = "mail_ui", suffix = "-mail" }
